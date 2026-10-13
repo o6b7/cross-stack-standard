@@ -51,15 +51,15 @@ In a Claude Code session, in the repository you want to adopt:
   and `claude plugin install cross-stack-standard@cross-stack-standard --scope project`.
 
 The Claude Code hooks and project tool need Node.js 22.13 or later on your `PATH`. Without it the
-hooks cannot start; Claude Code reports a non-blocking hook error and the session carries on. The
-CI validator is pinned to Claude Code 2.1.296, and local strict validation passed on that version.
-A minimum supported version is not stated yet.
+hooks cannot start; Claude Code reports a non-blocking hook error and the session carries on. Use
+Claude Code 2.1.296 or later; CI validates the marketplace and plugin with 2.1.296. Earlier
+versions are outside the release test baseline.
 
-**Always-on context cost:** Claude Code's plugin projection is about 927 tokens, including five
-user-only skills whose descriptions stay out of runtime context. The core skill description is
-about 220 tokens; the SessionStart summary is about 90; the managed `CLAUDE.md` block is about 910
-in an adopted project. Runtime `/context` has not yet been measured in an authenticated session.
-Figures and method: [release guide](docs/maintainers/release.md#context-budget).
+**Always-on context cost:** Claude Code 2.1.296 reports a plugin projection of about 927 tokens,
+including five user-only skills whose descriptions stay out of runtime context. The core skill
+description is about 220 tokens; the SessionStart summary is about 90; the managed `CLAUDE.md`
+block is about 910 in an adopted project. Runtime `/context` has not yet been measured in an
+authenticated session. Figures and method: [release guide](docs/maintainers/release.md#context-budget).
 
 Next: [Getting started](docs/getting-started.md) walks through the first session.
 

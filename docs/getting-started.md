@@ -11,8 +11,8 @@ takes a few minutes. For the full adoption options (brownfield baselines, tiers,
 
 ## Before you start
 
-- **Claude Code.** The plugin is validated in CI with Claude Code 2.1.282. A minimum supported
-  version is not stated yet.
+- **Claude Code 2.1.296 or later.** CI validates the marketplace and plugin with 2.1.296; earlier
+  versions are outside the release test baseline.
 - **Node.js 22.13 or later** on your `PATH`. Every hook runs with `node`, including in
   Laravel-only projects.
 - **A supported project** (or an empty folder for a new one):
