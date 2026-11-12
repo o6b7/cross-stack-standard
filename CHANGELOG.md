@@ -18,9 +18,11 @@ Security. A release renames that section to the version and its date.
 - Model routing (ADR 0109): in a project with a manifest, a PreToolUse hook on the Agent tool
   gives a subagent call that names no model the project's default for its type, set in
   `hooks.preToolUse.agentModels`. The default runs Explore subagents on Haiku instead of the
-  session's model. A call that names its own model keeps it, forks are left alone, the hook makes
-  no permission decision, and it fails open. In auto mode, which can deny a call whose input a
-  hook changed, the hook leaves the call unchanged and asks Claude to name the model.
+  session's model, so an adopted project's searches change model after the upgrade; set
+  `agentModels` to `{}` to keep Claude Code's defaults. A call that names its own model keeps it,
+  forks are left alone, the hook makes no permission decision, and it fails open. In auto mode,
+  which can deny a call whose input a hook changed, the hook leaves the call unchanged and asks
+  Claude to name the model.
 - The `cross-stack-standard:mechanic` agent, which runs on Haiku and applies a fully specified
   mechanical change, such as a rename mapping or a moved import path, then reports the files it
   changed and the matches it skipped.
