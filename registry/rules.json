@@ -5746,7 +5746,7 @@
       "defaultEnabled": true,
       "since": "0.1.0",
       "configurable": ["hooks.preToolUse.browserHosts"],
-      "summary": "On every browser MCP action the PreToolUse hook asks unless the explicit URL opened, or the session's known current page, is http(s) on a local or browserHosts host; back navigation, page scripts, Playwright server-side code, uploads, request details and unknown tools always ask, and every call is denied without an explicit true in the consent record.",
+      "summary": "On every browser MCP action the PreToolUse hook asks unless the explicit URL opened, or the session's known current page, is http(s) on a local or browserHosts host; back navigation, page scripts, Playwright server-side code, uploads, request details and unknown tools always ask, and in a project with a manifest every call is denied without an explicit true in the consent record.",
       "adoption": "Nothing needed: development hosts beyond the built-in ones go in hooks.preToolUse.browserHosts."
     },
     {

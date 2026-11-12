@@ -235,15 +235,17 @@ What the plugin costs in an adopter's context window, measured before each relea
 values are character counts divided by four; `details` values come from Claude Code's own
 projection.
 
-| Component                    | When it loads                       | Measured with                                        | Tokens                                                                                   | Date       |
-| ---------------------------- | ----------------------------------- | ---------------------------------------------------- | ---------------------------------------------------------------------------------------- | ---------- |
-| SessionStart hook output     | Every session                       | Hook output, tokenized                               | ~90 (estimate: 346 characters for a Laravel + Next.js monorepo without a manifest)       | 2026-10-12 |
-| Skill names and descriptions | Every session                       | `claude plugin details cross-stack-standard`         | ~927 upper bound (`details`, Claude Code 2.1.296); core ~220, five user-only skills ~710 | 2026-10-12 |
-| Skills at runtime            | Every session                       | `/context` (Skills rows) in an authenticated session | not measured yet; needs an authenticated session                                         | —          |
-| `CLAUDE.md` managed block    | Every session in an adopted project | File size, tokenized                                 | ~910 (estimate: 60 lines, 3,655 characters)                                              | 2026-10-12 |
-| Core skill body (`SKILL.md`) | When the skill runs                 | File size, tokenized                                 | ~4,100 (`details` on-invoke; 245 lines, 17,408 characters)                               | 2026-10-12 |
-| Portable Agent Skill body    | When the skill runs                 | File size, tokenized                                 | ~1,180 (estimate: 68 lines, 4,715 characters)                                            | 2026-10-12 |
-| Track references             | When a track is read                | File size, tokenized                                 | ~3,700–4,450 each (estimate: Laravel 17,798, web 16,124, mobile 14,759 characters)       | 2026-10-12 |
+| Component                    | When it loads                       | Measured with                                        | Tokens                                                                                                                    | Date       |
+| ---------------------------- | ----------------------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| SessionStart hook output     | Every session                       | Hook output, tokenized                               | ~90 (estimate: 346 characters for a Laravel + Next.js monorepo without a manifest)                                        | 2026-10-12 |
+| Skill names and descriptions | Every session                       | `claude plugin details cross-stack-standard`         | ~1,400 upper bound (`details`, Claude Code 2.1.296 and 2.1.311); core ~310, `playwright` ~100, five user-only skills ~990 | 2026-11-12 |
+| Agent names and descriptions | Every session                       | `claude plugin details cross-stack-standard`         | ~80 (`details`, Claude Code 2.1.296 and 2.1.311): the `mechanic` agent                                                    | 2026-11-12 |
+| Agent model-default context  | Each Agent call the hook changes    | Hook output, tokenized                               | ~42 (estimate: 168 characters for an Explore call)                                                                        | 2026-11-12 |
+| Skills at runtime            | Every session                       | `/context` (Skills rows) in an authenticated session | not measured yet; needs an authenticated session                                                                          | —          |
+| `CLAUDE.md` managed block    | Every session in an adopted project | File size, tokenized                                 | ~910 (estimate: 60 lines, 3,655 characters)                                                                               | 2026-10-12 |
+| Core skill body (`SKILL.md`) | When the skill runs                 | File size, tokenized                                 | ~6,700 (`details` on-invoke, Claude Code 2.1.311; 253 lines, 18,641 characters)                                           | 2026-11-12 |
+| Portable Agent Skill body    | When the skill runs                 | File size, tokenized                                 | ~1,180 (estimate: 68 lines, 4,715 characters)                                                                             | 2026-10-12 |
+| Track references             | When a track is read                | File size, tokenized                                 | ~3,700–4,450 each (estimate: Laravel 17,798, web 16,124, mobile 14,759 characters)                                        | 2026-10-12 |
 
 `claude plugin details` counts skills that the runtime omits (for example user-only skills), so
 the table reports both the `details` figure and the runtime `/context` rows.

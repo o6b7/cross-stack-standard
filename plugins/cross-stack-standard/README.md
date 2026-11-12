@@ -39,15 +39,16 @@ dialog.
 
 ## What is in this folder
 
-| Path                                | Contents                                                                                                                                                      |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `.claude-plugin/plugin.json`        | The plugin manifest. Nothing else belongs in `.claude-plugin/`.                                                                                               |
-| `skills/`                           | The core `cross-stack-standard` skill, and the `adopt`, `upgrade`, `new-project`, `audit` and `doctor` skills that you run as `/cross-stack-standard:<name>`. |
-| `hooks/hooks.json`                  | Hook registrations. Every event runs one Node.js entry point that checks the project's opt-out first.                                                         |
-| `scripts/`                          | The hook entry point and its helpers (Node.js built-ins only).                                                                                                |
-| `templates/`                        | The kit that `adopt` copies into a project and `upgrade` reconciles: `shared`, `laravel`, `web`, `mobile`, `ci`, `claude`.                                    |
-| `templates/shared/cross-stack/bin/` | `cross-stack.mjs`, the project tool (see below).                                                                                                              |
-| `data/`                             | Runtime data generated from the repository's rule registry and schemas. Do not edit it by hand.                                                               |
+| Path                                | Contents                                                                                                                                                                                                                   |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `.claude-plugin/plugin.json`        | The plugin manifest. Nothing else belongs in `.claude-plugin/`.                                                                                                                                                            |
+| `skills/`                           | The core `cross-stack-standard` skill, the `playwright` skill that Claude loads for browser checks, and the `adopt`, `upgrade`, `new-project`, `audit` and `doctor` skills that you run as `/cross-stack-standard:<name>`. |
+| `agents/`                           | `mechanic`, a Haiku subagent that applies a fully specified mechanical change (a rename mapping, a moved import) and reports the files it touched.                                                                         |
+| `hooks/hooks.json`                  | Hook registrations. Every event runs one Node.js entry point that checks the project's opt-out first.                                                                                                                      |
+| `scripts/`                          | The hook entry point and its helpers (Node.js built-ins only).                                                                                                                                                             |
+| `templates/`                        | The kit that `adopt` copies into a project and `upgrade` reconciles: `shared` and `claude` today; the `laravel`, `web`, `mobile` and `ci` track kits arrive with their gates.                                              |
+| `templates/shared/cross-stack/bin/` | `cross-stack.mjs`, the project tool (see below).                                                                                                                                                                           |
+| `data/`                             | Runtime data generated from the repository's rule registry and schemas. Do not edit it by hand.                                                                                                                            |
 
 ### Generated data
 

@@ -79,10 +79,24 @@ prove the result with real output, keep duplication honest and keep exceptions e
       report it as passing.
 4. **Scripts over prose.** Deterministic work (version stamping, generated files, baseline updates,
    fixture runs) runs through the project's scripts; do not re-derive their steps by hand.
+5. **Route by cost** ([ADR 0109][0109]). Run each piece of work on the cheapest model that can do
+   it well:
+   1. deterministic work as a script or one inline command, such as a single `git mv`;
+   2. read-heavy sweeps whose answer is short in an Explore subagent, which the hook sets to Haiku
+      when the call names no model (in auto mode, name `model: "haiku"` yourself), and exact-spec
+      bulk edits in the `cross-stack-standard:mechanic` agent; a sweep that feeds a security,
+      tenancy or authorization decision, or must be exhaustive, names `model: "sonnet"` or
+      stronger, or runs inline;
+   3. routine work inside an established pattern in a `general-purpose` subagent on Sonnet;
+   4. planning, unknown territory, security, tenancy, review and the self-check on the session's
+      own model.
+
+   Do a handful of tool calls inline: a subagent's start costs more than it saves. Details:
+   [model-routing.md](model-routing.md).
 
 ## What the hooks feed back
 
-The plugin's hooks exist in 0.1.0 and run offline, from the project's own installed tools:
+The plugin's hooks run offline, from the project's own installed tools:
 
 - **After each edit** (PostToolUse): the project's formatter (Pint for PHP, Prettier for JavaScript,
   TypeScript, JSON, CSS and Markdown) formats the edited file when installed, then file-scoped
@@ -94,6 +108,11 @@ The plugin's hooks exist in 0.1.0 and run offline, from the project's own instal
 - **Before a gate file is edited or a gate-weakening command runs** (PreToolUse): the user is asked
   to confirm (PROC-013, PROC-026). Asking is the point: explain why the change is needed, or fix the
   code instead.
+- **Before a subagent starts** (PreToolUse on the Agent tool, in a project with a manifest): a call
+  that names no model gets the project's default for its subagent type,
+  `hooks.preToolUse.agentModels` (Explore on Haiku by default), and one line names it. A call that
+  names a model keeps it. In auto mode the call stays unchanged and the line asks you to name the
+  model yourself.
 
 ## DRY policy
 
@@ -174,9 +193,11 @@ each ID.
 - [ADR 0013][0013]: DRY policy: rule of three, extract at two for business rules, one-caller abstractions are defects
 - [ADR 0014][0014]: Working procedure: name the rule, stop and ask in unknown territory, report real gate output
 - [ADR 0067][0067]: Forms: installed form library first, required client validation, server field errors mapped to fields
+- [ADR 0109][0109]: Model routing: cheap defaults for subagents, judgment on the session model
 
 [0004]: https://github.com/o6b7/cross-stack-standard/blob/main/docs/decisions/0004-fail-then-pass.md
 [0005]: https://github.com/o6b7/cross-stack-standard/blob/main/docs/decisions/0005-explicit-exceptions.md
 [0013]: https://github.com/o6b7/cross-stack-standard/blob/main/docs/decisions/0013-dry-policy.md
 [0014]: https://github.com/o6b7/cross-stack-standard/blob/main/docs/decisions/0014-working-procedure.md
 [0067]: https://github.com/o6b7/cross-stack-standard/blob/main/docs/decisions/0067-forms.md
+[0109]: https://github.com/o6b7/cross-stack-standard/blob/main/docs/decisions/0109-model-routing.md

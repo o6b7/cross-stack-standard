@@ -13,6 +13,45 @@ Security. A release renames that section to the version and its date.
 
 ## [Unreleased]
 
+### Added
+
+- Model routing (ADR 0109): in a project with a manifest, a PreToolUse hook on the Agent tool
+  gives a subagent call that names no model the project's default for its type, set in
+  `hooks.preToolUse.agentModels`. The default runs Explore subagents on Haiku instead of the
+  session's model. A call that names its own model keeps it, forks are left alone, the hook makes
+  no permission decision, and it fails open. In auto mode, which can deny a call whose input a
+  hook changed, the hook leaves the call unchanged and asks Claude to name the model.
+- The `cross-stack-standard:mechanic` agent, which runs on Haiku and applies a fully specified
+  mechanical change, such as a rename mapping or a moved import path, then reports the files it
+  changed and the matches it skipped.
+- A "Route by cost" step in the core skill's working procedure, and a `model-routing.md`
+  reference that sets out which model runs which work, when delegating pays, and when to escalate.
+
+### Fixed
+
+- The README, FAQ and release guide state the measured always-on context cost again: about 1,480
+  tokens in `claude plugin details` on Claude Code 2.1.296, with the `playwright` skill and the
+  `mechanic` agent counted. The README's component table counts seven skills.
+- In a project without a manifest, a user-scope install no longer denies the user's own Figma,
+  browser, caveman and impeccable plugins: the consent and pin checks apply only where a manifest
+  records consent, while the browser and Figma asks (SEC-074, SEC-075) apply in every project. An
+  unreadable manifest still denies.
+- The PreToolUse protection no longer asks about ordinary commands that only mention a file
+  command's name, such as `curl -X PATCH …`, `npm version patch`, `git push origin fix/patch` or
+  `grep -n rm package.json`, and their PowerShell forms. When a command starts with a search,
+  listing or download program, a version bump or a git subcommand that runs nothing, its later
+  words are read as arguments; wrappers such as `sudo` and output piped into a shell are still
+  read in full.
+- PreToolUse input that cannot be read now asks instead of letting the call through unchecked.
+- The Stop gate no longer blocks again and again when it cannot fingerprint the project, for
+  example a project outside Git with more than 5,000 directories: after one block it lets the
+  stop through with a notice.
+- The adopt, audit and upgrade skills name the six GUARDED hook rules instead of saying every
+  rule is REVIEW.
+- The kit's example manifest passes `check-standard-config`: its `version` now matches its schema
+  URL, and `stamp-version` keeps the two in step. It also lists the `decision`, `browserHosts` and
+  `agentModels` hook settings at their defaults.
+
 ## [0.1.0] - 2026-10-13
 
 ### Added

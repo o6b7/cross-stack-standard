@@ -7,7 +7,7 @@
   },
   "metadata": {
     "description": "Gates, not guidelines. One enforceable engineering standard for Laravel, Next.js, React and React Native, built for Claude Code.",
-    "version": "0.1.0"
+    "version": "0.2.0-dev.0"
   },
   "plugins": [
     {

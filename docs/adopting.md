@@ -157,3 +157,11 @@ To pause the Standard, opt out ([README](../README.md#opting-out)). To remove it
 `.cross-stack/`, the managed block between its markers, the `.claude/rules/` files it added and its
 entries in `.claude/settings.json`, then disable or uninstall the plugin. Uninstalling the plugin
 does not touch files it wrote into your repository.
+
+```sh
+claude plugin uninstall cross-stack-standard@cross-stack-standard --scope project   # or --scope user
+claude plugin marketplace remove cross-stack-standard   # also uninstalls what you installed from it
+```
+
+Companions installed from the Standard's marketplace go with it when you remove the marketplace;
+reinstall any you want to keep from their own marketplaces.

@@ -36,6 +36,11 @@
  * recognise passes, so the protection is labelled GUARDED; the permission rules that `adopt`
  * writes and CODEOWNERS are the other layers.
  *
+ * Subagent calls (matcher `Agent`, ADR 0109, lib/agent-models.mjs): in a project with a manifest,
+ * a call that names no model gets the project's default model for its subagent type,
+ * `hooks.preToolUse.agentModels` (in auto mode, only a request to name it). This protects
+ * nothing, so it fails open and never answers a permission decision.
+ *
  * @module plugins/cross-stack-standard/scripts/handlers/pre-tool-use
  */
 
@@ -43,6 +48,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
+import { AGENT_TOOL, agentModelResult, defaultAgentModel } from "../lib/agent-models.mjs";
 import {
   appendLog,
   companionForTool,
@@ -302,6 +308,7 @@ export default async function preToolUse(ctx) {
   if (typeof toolName !== "string" || toolInput === null || typeof toolInput !== "object") {
     return {};
   }
+  if (toolName === AGENT_TOOL) return agentModelDefault(ctx, toolInput);
   if (toolName.startsWith("mcp__")) return companionToolGate(ctx, toolName, toolInput);
   if (toolName === "Skill") return companionSkillGate(ctx, toolInput);
   const dialect = Object.hasOwn(SHELL_TOOLS, toolName) ? SHELL_TOOLS[toolName] : null;
@@ -376,6 +383,27 @@ function inspect(ctx, toolName, toolInput, dialect) {
 }
 
 /**
+ * The default model of a subagent call, in a project with a manifest only. Fails open: an error
+ * leaves the call unchanged.
+ *
+ * @param {import("../hook.mjs").HookContext} ctx
+ * @param {Record<string, any>} toolInput
+ * @returns {import("../lib/io.mjs").HookResult}
+ */
+export function agentModelDefault(ctx, toolInput) {
+  try {
+    if (ctx.manifest === null || ctx.manifest === undefined) return {};
+    const choice = defaultAgentModel(ctx.config?.preToolUse?.agentModels, toolInput);
+    if (choice === null) return {};
+    ctx.log.debug(`${AGENT_TOOL}: ${choice.type} defaults to ${choice.model}`);
+    return agentModelResult(toolInput, choice, ctx.input.permission_mode);
+  } catch (error) {
+    ctx.log.debug(`${AGENT_TOOL}: model default skipped: ${error?.stack ?? error}`);
+    return {};
+  }
+}
+
+/**
  * The status inputs of the companion gates.
  *
  * @param {import("../hook.mjs").HookContext} ctx
@@ -426,6 +454,7 @@ export function companionToolGate(ctx, toolName, toolInput) {
     statuses,
     browserHosts: ctx.config?.preToolUse?.browserHosts ?? [],
     currentPage: readCurrentPage(ctx.dataDir, ctx.input.session_id, companion?.name),
+    hasManifest: ctx.manifest !== null && ctx.manifest !== undefined,
   });
   if (gate === null) return {};
   appendLog(ctx.dataDir, {
@@ -448,6 +477,8 @@ export function companionToolGate(ctx, toolName, toolInput) {
  */
 export function companionCommandGate(ctx, command) {
   if (typeof command !== "string" || !/\bclaude\s+plugins?\s/.test(command)) return null;
+  // Without a manifest there is no consent record to enforce (ADR 0106).
+  if (ctx.manifest === null || ctx.manifest === undefined) return null;
   const { companions, consent } = companionContext(ctx);
   const findings = inspectCompanionCommand({ command, companions, consent });
   if (findings.length === 0) return null;
@@ -476,6 +507,8 @@ export function companionCommandGate(ctx, command) {
  * @returns {import("../lib/io.mjs").HookResult}
  */
 export function companionSkillGate(ctx, toolInput) {
+  // Without a manifest there is no consent record to enforce (ADR 0106).
+  if (ctx.manifest === null || ctx.manifest === undefined) return {};
   const { companions, statuses } = companionContext(ctx);
   const gate = gateSkillCall({ skill: toolInput.skill, companions, statuses });
   if (gate === null) return {};

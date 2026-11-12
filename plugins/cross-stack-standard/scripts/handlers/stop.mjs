@@ -16,9 +16,10 @@
  *    the gate passed: exit 0.
  * 5. `stop_hook_active` is true (Claude is already continuing because this gate blocked the last
  *    stop): when the fingerprint equals the one recorded for that failing run, Claude changed
- *    nothing since the block, so blocking again could only loop: exit 0. Otherwise the gate runs
- *    again, so a fix that still fails is caught. Claude Code itself ends the turn after 8
- *    consecutive blocks; the hook adds no cap of its own.
+ *    nothing since the block, so blocking again could only loop: exit 0. When the fingerprint is
+ *    incomplete, the gate cannot tell, so it does not block again: exit 0 with a `systemMessage`.
+ *    Otherwise the gate runs again, so a fix that still fails is caught. Claude Code itself ends
+ *    the turn after 8 consecutive blocks; the hook adds no cap of its own.
  * 6. Each script runs in turn, as `process.execPath <npm-cli.js> run <name>` and
  *    `php <composer> run-script <name>` (never a `.cmd` or `.bat` shim, never a shell), with
  *    `CI=1` and the quiet, offline-friendly tool environment of lib/spawn.mjs.
@@ -454,10 +455,15 @@ export default async function stop(ctx) {
     return {};
   }
   if (active) {
-    if (
-      before.fingerprint !== null &&
-      readFailingFingerprint(storeOptions) === before.fingerprint
-    ) {
+    if (before.fingerprint === null) {
+      // Without a fingerprint the gate cannot tell a fix from no change, and blocking an
+      // unchanged state again could only loop.
+      return failOpen(
+        `the Stop gate blocked the last stop and cannot tell whether anything changed since ` +
+          `(${before.reason ?? "no fingerprint"}), so it does not block again; run ${command} manually.`,
+      );
+    }
+    if (readFailingFingerprint(storeOptions) === before.fingerprint) {
       log.debug("Stop: stop_hook_active is set and nothing changed since the blocked run");
       return {};
     }

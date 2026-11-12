@@ -50,7 +50,8 @@ declares Tier 2.
 The Standard's PreToolUse hook fails closed. It answers these calls with `ask` (the user confirms)
 or `deny`, logs each decision, and never approves a call on the user's behalf. Consent means an
 explicit `true` under `companions` in `.cross-stack/standard.json`; `false`, a missing or invalid
-value, and a missing or unreadable manifest all count as no consent.
+value, and an unreadable manifest all count as no consent. A project with no manifest has no
+consent record: the consent and pin rows below do not apply there, the browser and Figma rows do.
 
 | Call                                                                                                                                                                                                              | Decision            |
 | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- |

@@ -1,6 +1,6 @@
 {
-  "$schema": "https://raw.githubusercontent.com/o6b7/cross-stack-standard/v0.1.0/plugins/cross-stack-standard/data/standard.schema.json",
-  "version": "0.0.0",
+  "$schema": "https://raw.githubusercontent.com/o6b7/cross-stack-standard/v0.2.0-dev.0/plugins/cross-stack-standard/data/standard.schema.json",
+  "version": "0.2.0-dev.0",
   "tracks": ["laravel", "web", "mobile"],
   "profile": "next",
   "tier": 2,
@@ -10,7 +10,9 @@
     "bff-auth": true,
     "tenancy": false,
     "design": false,
-    "browser-check": { "enabled": false },
+    "browser-check": {
+      "enabled": false
+    },
     "observability": false
   },
   "locales": ["en", "ar"],
@@ -29,8 +31,13 @@
       "command": "check:fast"
     },
     "preToolUse": {
+      "decision": "ask",
       "protect": ["deploy/quality/**"],
-      "protectCommands": ["\\bmake\\s+baseline\\b"]
+      "protectCommands": ["\\bmake\\s+baseline\\b"],
+      "browserHosts": [],
+      "agentModels": {
+        "Explore": "haiku"
+      }
     }
   },
   "allowlistsDir": ".cross-stack/allowlists",

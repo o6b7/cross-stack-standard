@@ -19,7 +19,8 @@ read-only task. `${CLAUDE_PLUGIN_ROOT}` below is the installed plugin.
   `path:line` in the code. When you cannot tell, the status is "not assessed", with the reason.
 - **Honest labels.** A rule counts as gate-enforced only when `${CLAUDE_PLUGIN_ROOT}/data/rules.json`
   labels it FORCED or GUARDED. A REVIEW rule that the code follows is "followed", never "passed".
-  In 0.1.0 every rule is REVIEW: guidance with a planned gate.
+  Today only the plugin's hook gates are GUARDED (PROC-013, PROC-022, PROC-026, PROC-030, SEC-074,
+  SEC-075); every other rule is REVIEW: guidance with a planned gate.
 - **Cite IDs, not paraphrases.** Use the rule ID and its registry title.
 
 ## Step 1: Establish the scope

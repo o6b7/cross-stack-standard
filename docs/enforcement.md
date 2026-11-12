@@ -176,7 +176,7 @@ A rule applies to a project only when its track, tier and module apply
 
 - **Track scope.** `laravel`, `web` and `mobile` rules apply to projects with that track; `client`
   rules apply to web and mobile; `shared` rules apply to every project.
-- **Tier.** Tier 1 rules (127) apply to every adopting project; Tier 2 rules (256) apply once the
+- **Tier.** Tier 1 rules (127) apply to every adopting project; Tier 2 rules (258) apply once the
   project declares Tier 2 ([ADR 0008](decisions/0008-tiers-and-invariants.md)).
 - **Modules.** A module's rules apply while the module is on. A few rules cover an optional part
   of their module or track and have their own switch, named in the rule's `configurable` field.

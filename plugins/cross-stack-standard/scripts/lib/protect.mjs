@@ -2670,6 +2670,87 @@ const OPAQUE_PRODUCERS = new Set([
   "certutil",
 ]);
 
+/**
+ * Programs that never run their arguments as commands, when they start a segment: a verb word
+ * after them is a search pattern, part of a URL or a name (`grep -rn patch src`,
+ * `curl -X PATCH …`), not a command. Wrappers and echoing programs are not listed, so
+ * `sudo grep …` and `echo rm … | sh` are still read in full.
+ */
+const INERT_PROGRAMS = new Set([
+  "grep",
+  "egrep",
+  "fgrep",
+  "rg",
+  "ag",
+  "ack",
+  "ls",
+  "cat",
+  "head",
+  "tail",
+  "wc",
+  "stat",
+  "du",
+  "which",
+  "curl",
+  "wget",
+  "http",
+  "https",
+  "jq",
+]);
+const PS_INERT_PROGRAMS = new Set([
+  "invoke-restmethod",
+  "irm",
+  "invoke-webrequest",
+  "iwr",
+  "get-childitem",
+  "gci",
+  "dir",
+  "select-string",
+  "sls",
+  "get-content",
+  "gc",
+  "get-item",
+  "gi",
+  "test-path",
+  "resolve-path",
+]);
+/** Subcommands whose arguments are names or versions (`npm version patch`). */
+const INERT_SUBCOMMANDS = new Map([
+  ["npm", new Set(["version"])],
+  ["pnpm", new Set(["version"])],
+  ["yarn", new Set(["version"])],
+]);
+/**
+ * Git subcommands that never run their arguments (`git push origin fix/patch`); git's own
+ * effects are read by gitEffects whatever the subcommand.
+ */
+const INERT_GIT_SUBCOMMANDS = new Set([
+  "add",
+  "blame",
+  "branch",
+  "checkout",
+  "clone",
+  "commit",
+  "describe",
+  "diff",
+  "fetch",
+  "init",
+  "log",
+  "ls-files",
+  "merge",
+  "pull",
+  "push",
+  "remote",
+  "restore",
+  "rev-parse",
+  "shortlog",
+  "show",
+  "stash",
+  "status",
+  "switch",
+  "tag",
+]);
+
 /** Programs that list the entries of their operands (`ls dir | xargs rm -r`). */
 const LISTING_PRODUCERS = new Set(["ls", "dir"]);
 const PS_LISTING_PRODUCERS = new Set(["ls", "dir", "gci", "get-childitem", "gi", "get-item"]);
@@ -2696,6 +2777,18 @@ function verbName(word) {
   if (word.heredoc || /\s/.test(word.value) || word.value.length > MAX_VERB_CHARS) return null;
   const name = programName(word.value);
   return name === "" ? null : name;
+}
+
+/** Whether the program that starts a segment only takes arguments (see INERT_PROGRAMS). */
+function inertInvocation(args, start, dialect, git) {
+  const name = programName(args[start].value);
+  if (INERT_PROGRAMS.has(name)) return true;
+  if (dialect === "powershell" && PS_INERT_PROGRAMS.has(name)) return true;
+  if (name === "git") return git !== null && INERT_GIT_SUBCOMMANDS.has(git.sub);
+  const subcommands = INERT_SUBCOMMANDS.get(name);
+  if (subcommands === undefined) return false;
+  const sub = args.slice(start + 1).find((word) => !word.value.startsWith("-"));
+  return sub !== undefined && subcommands.has(sub.value);
 }
 
 function verbKind(name, dialect) {
@@ -4028,15 +4121,13 @@ function analyseSegment(ctx, index, parser) {
   // Only the first git word and the first other verb of a segment start a command: later ones
   // are its arguments (`echo git commit -n` is still read as git, `sudo rm` as rm).
   const gitAt = args.findIndex((word) => verbName(word) === "git");
-  if (gitAt !== -1) {
-    const invocation = gitInvocation(args, gitAt, ctx, cwds);
-    if (invocation !== null) {
-      info.gits.push(invocation);
-      for (const text of invocation.aliasCommands) {
-        parser.visitNested(text, "bash", segment.depth + 1, index, segment.soft);
-      }
-      if (!segment.soft) gitEffects(info, ctx, invocation);
+  const invocation = gitAt === -1 ? null : gitInvocation(args, gitAt, ctx, cwds);
+  if (invocation !== null) {
+    info.gits.push(invocation);
+    for (const text of invocation.aliasCommands) {
+      parser.visitNested(text, "bash", segment.depth + 1, index, segment.soft);
     }
+    if (!segment.soft) gitEffects(info, ctx, invocation);
   }
   if (segment.soft) return info;
   for (const word of prep.redirects) {
@@ -4048,6 +4139,13 @@ function analyseSegment(ctx, index, parser) {
       verb: ">",
       match: snippet(renderSegment(segment.tokens).text),
     });
+  }
+  const first = args.findIndex((word) => !isAssignment(word.value));
+  if (
+    first !== -1 &&
+    inertInvocation(args, first, segment.dialect, gitAt === first ? invocation : null)
+  ) {
+    return info;
   }
   for (let i = 0; i < args.length; i += 1) {
     const name = verbName(args[i]);

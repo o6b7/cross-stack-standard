@@ -15,8 +15,8 @@ The Claude Code layer runs: the hooks detect the project, format and lint each e
 validates the manifest and allowlists. Six rules are GUARDED, each backed by one of those hooks
 and proven by a passing and a failing fixture: PROC-013 and PROC-026 (asking before gate files or
 gate-weakening commands), PROC-022 (the Stop gate), PROC-030 (lint feedback after an edit), and
-SEC-074 and SEC-075 (asking before Chrome DevTools MCP leaves development hosts or the Figma
-companion changes a file).
+SEC-074 and SEC-075 (asking before either browser companion, Playwright MCP or Chrome DevTools
+MCP, leaves development hosts, or the Figma companion changes a file).
 The other 379 rules are REVIEW: Claude follows them through the skill, and
 `/cross-stack-standard:audit` and code review check them. The gates arrive track by track in 0.x releases; see the [roadmap](../ROADMAP.md).
 
@@ -144,15 +144,15 @@ Privately, as described in the [security policy](../SECURITY.md). Never in a pub
 
 ### What does it cost in context?
 
-Roughly 1,200 tokens in an adopted project: about 220 for the core skill's description, about 90
-for the SessionStart summary and about 910 for the managed `CLAUDE.md` block. Each release
-measures them again and records the figures in the
-[release guide](maintainers/release.md#context-budget).
+Roughly 1,500 tokens in an adopted project: about 310 for the core skill's description, about
+100 for the `playwright` skill's, about 80 for the `mechanic` agent's, about 90 for the
+SessionStart summary and about 910 for the managed `CLAUDE.md` block. Each release measures them
+again and records the figures in the [release guide](maintainers/release.md#context-budget).
 
-Only three things are always loaded: the core skill's name and description, the short SessionStart
-summary, and the managed `CLAUDE.md` block (kept under 200 lines). The five user skills put nothing
-in context until you run them, and the core skill's body and references load on demand
-([ADR 0022](decisions/0022-context-budget.md)).
+Only these are always loaded: the names and descriptions of the core skill, the `playwright`
+skill and the `mechanic` agent, the short SessionStart summary, and the managed `CLAUDE.md` block
+(kept under 200 lines). The five user skills put nothing in context until you run them, and the
+core skill's body and references load on demand ([ADR 0022](decisions/0022-context-budget.md)).
 
 ### Will it slow Claude down?
 
@@ -209,7 +209,8 @@ companion has not been exercised there.
 ### Why `/cross-stack-standard:doctor` and not `/doctor`?
 
 `/doctor` and `/upgrade` are built-in Claude Code commands. Use the plugin's skills by their full
-names: `/cross-stack-standard:adopt`, `upgrade`, `new-project`, `audit` and `doctor`.
+names: `/cross-stack-standard:adopt`, `upgrade`, `new-project`, `audit` and `doctor`. The core
+skill and `playwright` load on their own when a task needs them.
 
 ## Installing and updating
 

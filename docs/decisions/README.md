@@ -19,7 +19,7 @@ conventions in [0001](0001-record-architecture-decisions.md).
 - **Adding a record.** Take the next free number, name the file `NNNN-title-with-dashes.md`, start
   with `status: proposed`, and add a row to the table for its section.
 
-108 records: 96 accepted, 10 proposed, 2 superseded.
+109 records: 96 accepted, 11 proposed, 2 superseded.
 
 ## Foundations
 
@@ -68,6 +68,7 @@ conventions in [0001](0001-record-architecture-decisions.md).
 | [0106](0106-companion-plugins.md)                 | Companion plugins: caveman, impeccable, Figma MCP and Chrome DevTools MCP, pinned and offered at adoption         | Extended by [0108](0108-playwright-mcp-for-browser-checks.md) |
 | [0107](0107-pre-1-0-rule-promotion.md)            | Pre-1.0 releases may promote default-on REVIEW rules; 1.0 requires target levels                                  | Accepted                                                      |
 | [0108](0108-playwright-mcp-for-browser-checks.md) | Playwright MCP for routine browser checks; Chrome DevTools MCP for advanced diagnostics                           | Accepted                                                      |
+| [0109](0109-model-routing.md)                     | Model routing: cheap defaults for subagents, judgment on the session model                                        | Proposed                                                      |
 
 ## Laravel track, with the api-contract and tenancy modules
 

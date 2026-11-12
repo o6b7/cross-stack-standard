@@ -1337,6 +1337,13 @@
       "entries": [
         "git-index-steering"
       ]
+    },
+    {
+      "tool": "Bash",
+      "command": "echo ls rm phpstan.neon | sh",
+      "entries": [
+        "delete-protected-path"
+      ]
     }
   ],
   "silent": [
@@ -1653,6 +1660,30 @@
     {
       "tool": "Bash",
       "command": "git update-index --refresh"
+    },
+    {
+      "tool": "Bash",
+      "command": "curl -X PATCH http://localhost:3000/api/users/1"
+    },
+    {
+      "tool": "Bash",
+      "command": "npm version patch"
+    },
+    {
+      "tool": "Bash",
+      "command": "git push origin fix/patch"
+    },
+    {
+      "tool": "Bash",
+      "command": "grep -n rm phpstan.neon"
+    },
+    {
+      "tool": "PowerShell",
+      "command": "Invoke-RestMethod -Method Patch -Uri http://localhost:3000/api/users/1"
+    },
+    {
+      "tool": "PowerShell",
+      "command": "Select-String -Pattern rm phpstan.neon"
     }
   ]
 }

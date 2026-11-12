@@ -108,6 +108,7 @@ export const EVENT_FIXTURES = Object.freeze({
     "pre-tool-use/notebook-edit",
     "pre-tool-use/bash",
     "pre-tool-use/powershell",
+    "pre-tool-use/agent",
   ],
   PostToolUse: ["post-tool-use/edit", "post-tool-use/write", "post-tool-use/notebook-edit"],
   Stop: ["stop/stop", "stop/stop-active"],

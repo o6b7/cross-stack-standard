@@ -242,14 +242,15 @@ scripts that the hooks run behave as they always do, network access included. Th
 `node` on `PATH`; without it, Claude Code reports a non-blocking hook error and the hooks stay
 inactive.
 
-| Event              | What it does                                                                                                                                                                     | Rule (0.1.0 label)                             |
-| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
-| SessionStart       | Adds factual session context: the tracks, tier, a reminder to use the core skill, and an `adopt` hint when a stack is found without a manifest.                                  | none                                           |
-| PostToolUse        | After Claude edits a file, formats it with the project's formatter (Pint, Prettier) and lints it with ESLint; lint errors go back to Claude. PHPStan per file only when enabled. | PROC-030 (GUARDED)                             |
-| Stop               | When Claude finishes a turn, runs the project's fast check script within a time budget; a failure keeps Claude working, with the failing command and the end of its output.      | PROC-022 (GUARDED)                             |
-| PreToolUse         | Asks before Claude edits protected gate files or runs a shell command that skips or weakens a gate; also asks before risky browser or Figma companion actions.                   | PROC-013, PROC-026, SEC-074, SEC-075 (GUARDED) |
-| UserPromptSubmit   | Suspends the caveman companion's clipped prose while Claude is in plan mode.                                                                                                     | none                                           |
-| PostToolUseFailure | Records failed companion MCP calls and gives Claude the failure plus a fallback to offer the user.                                                                               | none                                           |
+| Event              | What it does                                                                                                                                                                                                                | Rule (0.1.0 label)                             |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| SessionStart       | Adds factual session context: the tracks, tier, a reminder to use the core skill, and an `adopt` hint when a stack is found without a manifest.                                                                             | none                                           |
+| PostToolUse        | After Claude edits a file, formats it with the project's formatter (Pint, Prettier) and lints it with ESLint; lint errors go back to Claude. PHPStan per file only when enabled.                                            | PROC-030 (GUARDED)                             |
+| Stop               | When Claude finishes a turn, runs the project's fast check script within a time budget; a failure keeps Claude working, with the failing command and the end of its output.                                                 | PROC-022 (GUARDED)                             |
+| PreToolUse         | Asks before Claude edits protected gate files or runs a shell command that skips or weakens a gate; also asks before risky browser or Figma companion actions.                                                              | PROC-013, PROC-026, SEC-074, SEC-075 (GUARDED) |
+| PreToolUse (Agent) | In a project with a manifest, gives a subagent call that names no model the project's default for its type (Explore on Haiku), with no permission decision; in auto mode it only asks Claude to name the model. Fails open. | none                                           |
+| UserPromptSubmit   | Suspends the caveman companion's clipped prose while Claude is in plan mode.                                                                                                                                                | none                                           |
+| PostToolUseFailure | Records failed companion MCP calls and gives Claude the failure plus a fallback to offer the user.                                                                                                                          | none                                           |
 
 The Stop hook runs the script named by `hooks.stop.command` with Composer
 (`composer run-script <name>`) and npm (`npm run <name>`), wherever the project's `composer.json`
@@ -263,20 +264,29 @@ Settings live under `hooks` in the manifest. An environment variable overrides t
 the manifest overrides the default. A value that fails validation is ignored in favour of the
 default; it never stops a hook.
 
-| Setting                            | Values                             | Default      | Environment variable                                |
-| ---------------------------------- | ---------------------------------- | ------------ | --------------------------------------------------- |
-| `hooks.sessionStart.detect`        | boolean                            | `true`       | `CROSS_STACK_STANDARD_SESSION_START_DETECT`         |
-| `hooks.postToolUse.phpstan`        | boolean                            | `false`      | `CROSS_STACK_STANDARD_POST_TOOL_USE_PHPSTAN`        |
-| `hooks.postToolUse.budgetSeconds`  | integer, 1 to 600                  | `20`         | `CROSS_STACK_STANDARD_POST_TOOL_USE_BUDGET_SECONDS` |
-| `hooks.stop.enabled`               | boolean                            | `true`       | `CROSS_STACK_STANDARD_STOP_GATE`                    |
-| `hooks.stop.budgetSeconds`         | integer, 1 to 600                  | `90`         | `CROSS_STACK_STANDARD_STOP_BUDGET_SECONDS`          |
-| `hooks.stop.command`               | a script name, not a shell command | `check:fast` | `CROSS_STACK_STANDARD_STOP_COMMAND`                 |
-| `hooks.preToolUse.protect`         | project-relative globs             | none         | none                                                |
-| `hooks.preToolUse.protectCommands` | JavaScript regular expressions     | none         | none                                                |
-| `hooks.preToolUse.decision`        | `ask` or `deny`                    | `ask`        | none                                                |
-| `hooks.preToolUse.browserHosts`    | host names, `*.` for subdomains    | none         | none                                                |
+| Setting                            | Values                                                | Default                | Environment variable                                |
+| ---------------------------------- | ----------------------------------------------------- | ---------------------- | --------------------------------------------------- |
+| `hooks.sessionStart.detect`        | boolean                                               | `true`                 | `CROSS_STACK_STANDARD_SESSION_START_DETECT`         |
+| `hooks.postToolUse.phpstan`        | boolean                                               | `false`                | `CROSS_STACK_STANDARD_POST_TOOL_USE_PHPSTAN`        |
+| `hooks.postToolUse.budgetSeconds`  | integer, 1 to 600                                     | `20`                   | `CROSS_STACK_STANDARD_POST_TOOL_USE_BUDGET_SECONDS` |
+| `hooks.stop.enabled`               | boolean                                               | `true`                 | `CROSS_STACK_STANDARD_STOP_GATE`                    |
+| `hooks.stop.budgetSeconds`         | integer, 1 to 600                                     | `90`                   | `CROSS_STACK_STANDARD_STOP_BUDGET_SECONDS`          |
+| `hooks.stop.command`               | a script name, not a shell command                    | `check:fast`           | `CROSS_STACK_STANDARD_STOP_COMMAND`                 |
+| `hooks.preToolUse.protect`         | project-relative globs                                | none                   | none                                                |
+| `hooks.preToolUse.protectCommands` | JavaScript regular expressions                        | none                   | none                                                |
+| `hooks.preToolUse.decision`        | `ask` or `deny`                                       | `ask`                  | none                                                |
+| `hooks.preToolUse.browserHosts`    | host names, `*.` for subdomains                       | none                   | none                                                |
+| `hooks.preToolUse.agentModels`     | subagent type to `haiku`, `sonnet`, `opus` or `fable` | `{"Explore": "haiku"}` | none                                                |
 
 - The PostToolUse budget default is set by the hook; the schema declares none.
+- `hooks.preToolUse.agentModels` (0.2.0 and later) applies only in a project with a manifest,
+  only to Agent calls that name no model, and never to a fork. A project's map replaces the
+  default rather than merging with it, and `{}` turns the defaults off. A call without a subagent
+  type counts as `general-purpose`. The listed model is set on the call, so it also takes
+  precedence over a `model` in that subagent's own definition. In auto mode the hook does not
+  change the call, because auto mode can deny a call whose input a hook changed after review; it
+  asks Claude to name the model instead. Routing guidance is in the core skill's
+  `references/model-routing.md` ([ADR 0109](decisions/0109-model-routing.md)).
 - `hooks.stop.command` must match `^[A-Za-z0-9][A-Za-z0-9:._-]*$`: a script name such as
   `check:fast`, never a command line.
 - Boolean environment variables accept `1`, `true`, `yes` or `on`, and `0`, `false`, `no` or

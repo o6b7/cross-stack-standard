@@ -207,7 +207,7 @@ Known evasions:
 
 **Ask before browser companions leave development hosts or run unsafe actions.**
 
-On every browser MCP action the PreToolUse hook asks unless the explicit URL opened, or the session's known current page, is http(s) on a local or browserHosts host; back navigation, page scripts, Playwright server-side code, uploads, request details and unknown tools always ask, and every call is denied without an explicit true in the consent record.
+On every browser MCP action the PreToolUse hook asks unless the explicit URL opened, or the session's known current page, is http(s) on a local or browserHosts host; back navigation, page scripts, Playwright server-side code, uploads, request details and unknown tools always ask, and in a project with a manifest every call is denied without an explicit true in the consent record.
 
 | Property | Value |
 | --- | --- |

@@ -188,7 +188,7 @@ describe("hooks.json", () => {
       groups("PreToolUse")
         .map((group) => group.matcher)
         .sort(),
-      ["Bash|PowerShell", "Edit|Write|NotebookEdit", "Skill", COMPANION_MATCHER],
+      ["Agent", "Bash|PowerShell", "Edit|Write|NotebookEdit", "Skill", COMPANION_MATCHER],
     );
     assert.deepEqual(
       groups("PostToolUse").map((group) => group.matcher),
@@ -338,7 +338,7 @@ describe("input", () => {
     ["array", /input is not a JSON object/],
     ["empty", /empty input/],
   ]) {
-    test(`${name} stdin fails open with a notice (exit 0, JSON systemMessage)`, async (t) => {
+    test(`${name} stdin fails open with a notice; PreToolUse asks`, async (t) => {
       const project = makeProject(t);
       for (const event of EVENTS) {
         const result = await runHook({
@@ -346,7 +346,11 @@ describe("input", () => {
           stdin: invalidStdinFixture(name),
           projectDir: project.root,
         });
-        assertNotice(result, reason);
+        if (event === "PreToolUse") {
+          assert.match(assertProtectionUnavailable(result).permissionDecisionReason, reason);
+        } else {
+          assertNotice(result, reason);
+        }
       }
     });
   }
@@ -490,6 +494,46 @@ describe("failing open", () => {
     const output = assertProtectionUnavailable(result);
     assert.match(output.permissionDecisionReason, /time limit/);
     assert.ok(result.durationMs < 15_000, `stopped after ${result.durationMs} ms`);
+  });
+
+  test("an Agent call fails open: its hook only sets a default model and protects nothing", async (t) => {
+    const project = makeProject(t);
+    const stdin = stdinFixture("pre-tool-use/agent", fixtureVars(project.root));
+    const run = (plugin) =>
+      runHook({ event: "PreToolUse", stdin, projectDir: project.root, entry: plugin.entry });
+
+    const crashing = copyPlugin(t);
+    crashing.replaceHandler(
+      "PreToolUse",
+      "export default function () {\n" +
+        '  setTimeout(() => { throw new Error("boom"); }, 0);\n' +
+        "  return new Promise(() => {});\n" +
+        "}\n",
+    );
+    assertNotice(await run(crashing), /the PreToolUse hook failed \(boom\) and was skipped/);
+
+    const broken = copyPlugin(t);
+    broken.replaceHandler("PreToolUse", "export default function ( {\n");
+    assertNotice(await run(broken), /the PreToolUse hook failed \(.+\) and was skipped/);
+
+    const hanging = copyPlugin(t);
+    hanging.replaceHandler("PreToolUse", "export default () => new Promise(() => {});\n");
+    const result = await run(hanging);
+    assertNotice(result, /the PreToolUse hook ran past its time limit/);
+    assert.ok(result.durationMs < 15_000, `stopped after ${result.durationMs} ms`);
+  });
+
+  test("an Agent call whose input cannot be read still fails closed (ask)", async (t) => {
+    const plugin = copyPlugin(t);
+    fs.rmSync(path.join(plugin.root, "scripts", "lib", "io.mjs"));
+    const project = makeProject(t);
+    const result = await runHook({
+      event: "PreToolUse",
+      stdin: stdinFixture("pre-tool-use/agent", fixtureVars(project.root)),
+      projectDir: project.root,
+      entry: plugin.entry,
+    });
+    assertProtectionUnavailable(result);
   });
 
   test("missing plugin data fails open instead of breaking the session", async (t) => {
@@ -722,7 +766,13 @@ describe("bootstrap: the entry point protects itself", () => {
     );
   });
 
-  for (const lib of ["resolve-tool.mjs", "opt-out.mjs", "io.mjs", "protect.mjs"]) {
+  for (const lib of [
+    "resolve-tool.mjs",
+    "opt-out.mjs",
+    "io.mjs",
+    "protect.mjs",
+    "agent-models.mjs",
+  ]) {
     test(`PreToolUse without lib/${lib} fails closed (ask)`, async (t) => {
       const plugin = pluginWithout(t, lib);
       const project = makeProject(t, projectFixture("laravel-next-monorepo"));

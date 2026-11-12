@@ -320,13 +320,12 @@ the user, with the fix.
    enables the project-scope companions for the whole team). Never `.claude/settings.local.json` or `CLAUDE.local.md`. Suggest a
    Conventional Commits message such as `chore: adopt the Cross-Stack Standard v<version>`; commit
    only if the user asks.
-3. **Honest status:** state the counts from Step 1; they are authoritative. In 0.1.0 every rule
-   in the registry is REVIEW: guidance that Claude and code review apply, with a planned gate. The
-   plugin's hooks run (the session reminder, the confirmation prompt before gate files are edited,
-   lint feedback after an edit, and the fast gate at the end of a turn once the project defines a
-   `check:fast` script), but the registry keeps their rules at REVIEW until fixtures prove each
-   gate. Never say a rule is enforced by a gate unless `${CLAUDE_PLUGIN_ROOT}/data/rules.json`
-   labels it FORCED or GUARDED.
+3. **Honest status:** state the counts from Step 1; they are authoritative. Only the rules the
+   plugin's hooks enforce are GUARDED (PROC-013, PROC-022, PROC-026, PROC-030, SEC-074, SEC-075):
+   the confirmation prompt before gate files are edited, the fast gate at the end of a turn once
+   the project defines a `check:fast` script, and the companion gates. Every other rule is REVIEW:
+   guidance that Claude and code review apply, with a planned gate. Never say a rule is enforced
+   by a gate unless `${CLAUDE_PLUGIN_ROOT}/data/rules.json` labels it FORCED or GUARDED.
    Track gate configurations (ESLint, PHPStan, Pest architecture tests, CI workflows) are not part
    of this version, so existing violations have nothing to be baselined against yet; they arrive
    through `/cross-stack-standard:upgrade`.

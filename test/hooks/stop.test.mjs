@@ -1139,6 +1139,20 @@ describe("stop_hook_active: the gate checks Claude's fix", () => {
     assertBlocked(await runStop(box, project, { active: true }));
     assert.equal(box.runs().length, 1);
   });
+
+  test("an incomplete fingerprint: the gate blocks once, then lets the stop through with a notice", async (t) => {
+    const box = sandbox(t);
+    box.env = { ...box.env, ...nodeOnlyPath(box) };
+    const project = makeProject(t, { ...stopFixture("npm"), "src/app.js": BROKEN });
+    for (let i = 0; i <= FINGERPRINT_LIMITS.maxDirs; i += 1) {
+      fs.mkdirSync(project.path(`src/many/${i}`), { recursive: true });
+    }
+    assertBlocked(await runStop(box, project));
+    const again = await runStop(box, project, { active: true });
+    assert.equal(again.exitCode, 0, again.stderr);
+    assert.match(again.json?.systemMessage ?? "", /cannot tell whether anything changed/);
+    assert.equal(box.runs().length, 1, "the gate did not run again");
+  });
 });
 
 describe("a write that lands while the gate runs", () => {

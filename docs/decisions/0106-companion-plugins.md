@@ -76,11 +76,13 @@ leaving every tool the user's choice.
   `not-installed`, `disabled` or `unpinned`, plus any duplicate copy. The SessionStart hook reports
   it at startup, `companions.mjs status` on demand. A companion's first tool call is its health
   check: PostToolUse records success, PostToolUseFailure records the failure.
-- **Before each call, failing closed.** Only an explicit `true` in the consent record permits a
-  companion: `false`, a missing or invalid value, or a missing or unreadable manifest deny its MCP
-  tools, its skills (the Skill tool) and its shell installs and enables. The PreToolUse hook asks
-  before a call to a copy not at its pin, disabled, or beside another copy, including hand copies
-  in `~/.claude/skills` and `~/.claude/agents`. The core skill uses a
+- **Before each call, failing closed.** In a project with a manifest, only an explicit `true` in
+  the consent record permits a companion: `false`, a missing or invalid value, or an unreadable
+  manifest deny its MCP tools, its skills (the Skill tool) and its shell installs and enables. The
+  PreToolUse hook asks before a call to a copy not at its pin, disabled, or beside another copy,
+  including hand copies in `~/.claude/skills` and `~/.claude/agents`. A project without a manifest
+  has no consent record, so these checks do not apply there and a user-scope install leaves the
+  user's own copies usable; the least-privilege asks below apply in every project. The core skill uses a
   companion only when its state is `ready` or `unverified`, and only when the task needs it; the
   companions' skills and MCP tools load on demand.
 - **Least privilege.** The PreToolUse hook asks before the browser companion opens a page whose

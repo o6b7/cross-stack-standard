@@ -49,7 +49,8 @@ export const VALIDATOR_FILE = path.join(
 /**
  * Environment variables that override `hooks` settings. Values: `1`/`true`/`yes`/`on` and
  * `0`/`false`/`no`/`off` for switches, digits for seconds, the script name for commands. Lists
- * (`preToolUse.protect`, `preToolUse.protectCommands`) have no override.
+ * (`preToolUse.protect`, `preToolUse.protectCommands`) and maps (`preToolUse.agentModels`) have
+ * no override.
  */
 export const ENV_OVERRIDES = Object.freeze([
   { name: "CROSS_STACK_STANDARD_SESSION_START_DETECT", event: "sessionStart", key: "detect" },
@@ -254,7 +255,7 @@ async function loadValidator() {
  * @property {{ detect: boolean }} sessionStart
  * @property {{ phpstan: boolean, budgetSeconds: number }} postToolUse
  * @property {{ enabled: boolean, budgetSeconds: number, command: string }} stop
- * @property {{ protect: string[], protectCommands: string[] }} preToolUse
+ * @property {{ protect: string[], protectCommands: string[], agentModels: Record<string, string> }} preToolUse
  */
 
 /**

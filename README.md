@@ -55,10 +55,11 @@ hooks cannot start; Claude Code reports a non-blocking hook error and the sessio
 Claude Code 2.1.296 or later; CI validates the marketplace and plugin with 2.1.296. Earlier
 versions are outside the release test baseline.
 
-**Always-on context cost:** Claude Code 2.1.296 reports a plugin projection of about 927 tokens,
-including five user-only skills whose descriptions stay out of runtime context. The core skill
-description is about 220 tokens; the SessionStart summary is about 90; the managed `CLAUDE.md`
-block is about 910 in an adopted project. Runtime `/context` has not yet been measured in an
+**Always-on context cost:** Claude Code 2.1.296 reports a plugin projection of about 1,480
+tokens, including about 990 for five user-only skills whose descriptions stay out of runtime
+context. The core skill description is about 310 tokens, the `playwright` skill about 100 and the
+`mechanic` agent about 80; the SessionStart summary is about 90; the managed `CLAUDE.md` block is
+about 910 in an adopted project. Runtime `/context` has not yet been measured in an
 authenticated session. Figures and method: [release guide](docs/maintainers/release.md#context-budget).
 
 Next: [Getting started](docs/getting-started.md) walks through the first session.
@@ -162,7 +163,7 @@ plugin's hooks still run.
 | [Mobile](docs/tracks/mobile.md)   | Expo: folder contract, storage, API client, RTL contract               | ESLint with eslint-config-expo and the Standard's own plugin, dependency-cruiser, Jest tests, i18n parity checker                                                              | 52 mobile rules plus 44 shared web and mobile rules, all REVIEW; gates planned                                |
 | All tracks                        | Secrets, supply chain, exceptions, CI, working procedure               | gitleaks, dependency audits, lefthook, commitlint, reusable CI workflows, the project tool `.cross-stack/bin/cross-stack.mjs`                                                  | Shared: 50 rules, 6 GUARDED and 44 REVIEW; the project tool's manifest and allowlist checks ship              |
 | Agent Skills layer                | Provider-neutral instructions and rule references                      | `skills/cross-stack-standard/`                                                                                                                                                 | Available to Gemini CLI, Codex and other Agent Skills hosts; no Claude-specific hooks or commands             |
-| Claude Code layer                 | Detection, per-edit feedback, fast gate, gate-file protection          | The plugin's six hook events and six skills                                                                                                                                    | Hooks and skills ship; four core rules and SEC-074 / SEC-075 for companion consent are GUARDED by CI fixtures |
+| Claude Code layer                 | Detection, per-edit feedback, fast gate, gate-file protection          | The plugin's six hook events, seven skills and one agent                                                                                                                       | Hooks and skills ship; four core rules and SEC-074 / SEC-075 for companion consent are GUARDED by CI fixtures |
 
 The Claude Code hooks do their work in 0.1.0: SessionStart names the project's tracks and tier,
 PostToolUse formats and lints each edited file with your installed tools, Stop runs your `check:fast`
@@ -221,12 +222,12 @@ The [rule catalog](docs/rules/README.md) is generated from the single registry,
 | Level   | Enforcement in 0.1.0 | Target |
 | ------- | -------------------- | ------ |
 | FORCED  | 0                    | 100    |
-| GUARDED | 4                    | 225    |
+| GUARDED | 6                    | 227    |
 | REVIEW  | 379                  | 58     |
 
 321 rules are waiting for their gate; 58 stay code-review rules by design. By scope: Laravel 151,
-web 88, mobile 52, web and mobile 44, shared 48. 127 rules are Tier 1 (every adopting project);
-256 are Tier 2 (multi-tenant, team or long-lived projects).
+web 88, mobile 52, web and mobile 44, shared 50. 127 rules are Tier 1 (every adopting project);
+258 are Tier 2 (multi-tenant, team or long-lived projects).
 
 ## Arabic and RTL, first-class
 
@@ -255,6 +256,7 @@ and the Expo config check) are on the [ROADMAP](ROADMAP.md). Details:
 | One project, from configuration | `"disabled": true` in `.cross-stack/standard.json`                                                           |
 | One session or shell            | `CROSS_STACK_STANDARD_DISABLE=1 claude`                                                                      |
 | Only the Stop gate              | `CROSS_STACK_STANDARD_STOP_GATE=0`, or `"hooks": { "stop": { "enabled": false } }` in the manifest           |
+| Only the subagent model default | `"hooks": { "preToolUse": { "agentModels": {} } }` in the manifest                                           |
 | The whole plugin, for you       | `"cross-stack-standard@cross-stack-standard": false` under `enabledPlugins` in `.claude/settings.local.json` |
 
 An opted-out project gets no hook output and no child processes. The first three switches silence

@@ -88,6 +88,7 @@ Read the references for what is in scope:
 | Credentials, secrets, uploads, logging, supply chain        | [security.md](references/security.md)                                                                    |
 | Companion plugins, `design` or `browser-check`, UI checks   | [companions.md](references/companions.md); `/cross-stack-standard:playwright` for routine browser checks |
 | Adoption, upgrades, the manifest, CI and workflow templates | [adopting-and-upgrading.md](references/adopting-and-upgrading.md)                                        |
+| Subagents, delegation, which model runs a task              | [model-routing.md](references/model-routing.md)                                                          |
 
 ## Step 1: stack-first
 
@@ -182,6 +183,13 @@ Follow these steps on every change ([ADR 0014][0014]).
    - never claim a check passed without running it; if one could not run, name it and say why.
 4. **Feedback loop.** Lint errors reported after an edit and a failing Stop gate come back to you
    (PROC-030, PROC-022). Fix the code; never weaken the gate.
+5. **Route by cost** ([ADR 0109][0109]). Deterministic work runs as a script or one inline
+   command (a single `git mv`). Read-heavy sweeps go to an Explore subagent, which the hook sets
+   to Haiku when the call names no model (in auto mode, name `model: "haiku"` yourself);
+   exact-spec bulk edits go to the `cross-stack-standard:mechanic` agent. A sweep that feeds a
+   security, tenancy or authorization decision, or must be exhaustive, names `model: "sonnet"` or
+   stronger, or runs inline. Keep planning, review and the self-check on your own model. Details:
+   [model-routing.md](references/model-routing.md).
 
 Details: [working-procedure.md](references/working-procedure.md).
 
@@ -221,7 +229,8 @@ One level deep; each lists its rules with registry titles, the sanctioned patter
 
 - Core: [stack-first.md](references/stack-first.md),
   [tiers-and-invariants.md](references/tiers-and-invariants.md),
-  [working-procedure.md](references/working-procedure.md).
+  [working-procedure.md](references/working-procedure.md),
+  [model-routing.md](references/model-routing.md).
 - Tracks: [laravel.md](references/laravel.md), [web.md](references/web.md),
   [mobile.md](references/mobile.md).
 - Modules: [api-contract.md](references/api-contract.md), [tenancy.md](references/tenancy.md),
@@ -243,3 +252,4 @@ One level deep; each lists its rules with registry titles, the sanctioned patter
 [0018]: https://github.com/o6b7/cross-stack-standard/blob/main/docs/decisions/0018-project-detection.md
 [0021]: https://github.com/o6b7/cross-stack-standard/blob/main/docs/decisions/0021-gate-file-protection.md
 [0023]: https://github.com/o6b7/cross-stack-standard/blob/main/docs/decisions/0023-adopter-manifest-and-upgrade.md
+[0109]: https://github.com/o6b7/cross-stack-standard/blob/main/docs/decisions/0109-model-routing.md
