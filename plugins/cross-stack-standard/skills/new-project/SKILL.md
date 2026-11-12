@@ -79,11 +79,12 @@ prefixes.
 ### Next.js web app
 
 ```sh
-npx create-next-app@16.3.8 web --ts --eslint --tailwind --app --src-dir --import-alias "@/*" --use-npm --disable-git --yes
+npx create-next-app@16.4.6 web --ts --eslint --tailwind --app --src-dir --import-alias "@/*" --use-npm --disable-git --yes
 ```
 
 - `--yes` applies saved preferences before the defaults, so every option is passed explicitly.
-- It writes `AGENTS.md` and a `CLAUDE.md` that imports it; adoption merges into them.
+- It writes `AGENTS.md` but no `CLAUDE.md` (create-next-app 16.4 stopped writing one); adoption
+  creates `CLAUDE.md` with `@AGENTS.md` and the Standard's block.
 - `--disable-git` leaves version control to the project root (Step 4).
 
 ### Expo mobile app

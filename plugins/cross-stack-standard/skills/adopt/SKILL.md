@@ -182,8 +182,8 @@ starts with the line `<!-- cross-stack-standard:begin -->` and ends with the lin
 - If the file already holds the markers, replace the lines from the begin marker through the end
   marker with the template. If the markers are repeated, unclosed or reversed, stop and ask.
 - If `CLAUDE.md` exists without the markers (including the one-line `@AGENTS.md` file that
-  `create-next-app` and `create-expo-app` write, and the Laravel skeleton's file), append a blank
-  line and the block at the end. Keep every other byte.
+  `create-expo-app` and `create-next-app` before 16.4 write, and the Laravel skeleton's file),
+  append a blank line and the block at the end. Keep every other byte.
 - If there is no `CLAUDE.md` but there is an `AGENTS.md`, create `CLAUDE.md` with the line
   `@AGENTS.md`, a blank line and the block, so Claude still loads `AGENTS.md`.
 - If neither exists, create `CLAUDE.md` with the block alone.

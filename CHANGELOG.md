@@ -59,6 +59,16 @@ Security. A release renames that section to the version and its date.
   URL, and `stamp-version` keeps the two in step. It also lists the `decision`, `browserHosts` and
   `agentModels` hook settings at their defaults.
 
+### Security
+
+- The `new-project` skill scaffolds the Next.js app with create-next-app 16.4.6 instead of 16.3.8.
+  Next.js 16.3.8 is affected by two critical unauthenticated remote code execution advisories
+  (GHSA-673q-mjm6-r5xr, GHSA-2464-fhr4-w9xw) and a high-severity denial of service
+  (GHSA-p3m5-59mp-jv5r), fixed in 16.4.1, and by seven moderate advisories fixed in 16.4.5. A web
+  app scaffolded with 0.1.0 should upgrade `next` and `eslint-config-next` to 16.4.5 or later.
+  create-next-app 16.4 no longer writes a `CLAUDE.md`; adoption creates one that imports
+  `AGENTS.md`.
+
 ## [0.1.0] - 2026-10-13
 
 ### Added

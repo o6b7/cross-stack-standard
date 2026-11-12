@@ -46,8 +46,8 @@ number in step.
 - **One source when the gate ships.** When SEC-045 is implemented, the minimum patched version will
   live in one data file shipped with the plugin. The docs, the templates' `next` range and the floor
   check will all read it. SEC-045 is still REVIEW in 0.1.0, so that shared data file and check do not
-  ship yet. The current Next.js scaffold pins create-next-app 16.3.8, the patched release published
-  on 2026-09-30. Re-check the upstream security release announced for 2026-10-14 before tagging.
+  ship yet. The current Next.js scaffold pins create-next-app 16.4.6, above the floor set by the
+  2026-10-14 and 2026-11-03 security releases (16.4.5 on 16.x, 15.5.29 on 15.x).
 - **Independent of databases.** The floor is set from the framework's own advisories and security
   release posts, not from what `npm audit` or OSV report. Audits still run as a second net
   ([0084](0084-secret-scanning-and-dependency-audits.md)).
