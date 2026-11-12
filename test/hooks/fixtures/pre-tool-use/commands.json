@@ -1344,6 +1344,90 @@
       "entries": [
         "delete-protected-path"
       ]
+    },
+    {
+      "tool": "Bash",
+      "command": "curl -o phpstan-baseline.neon https://example.com/x",
+      "entries": [
+        "write-to-protected-path"
+      ]
+    },
+    {
+      "tool": "Bash",
+      "command": "curl -sSLo phpstan-baseline.neon https://example.com/x",
+      "entries": [
+        "write-to-protected-path"
+      ]
+    },
+    {
+      "tool": "Bash",
+      "command": "curl --output=phpstan-baseline.neon https://example.com/x",
+      "entries": [
+        "write-to-protected-path"
+      ]
+    },
+    {
+      "tool": "Bash",
+      "command": "curl -O https://example.com/raw/phpstan-baseline.neon",
+      "entries": [
+        "write-to-protected-path"
+      ]
+    },
+    {
+      "tool": "Bash",
+      "command": "curl -D phpstan.neon https://example.com/x",
+      "entries": [
+        "write-to-protected-path"
+      ]
+    },
+    {
+      "tool": "Bash",
+      "command": "sudo curl -o phpstan-baseline.neon https://example.com/x",
+      "entries": [
+        "write-to-protected-path"
+      ]
+    },
+    {
+      "tool": "Bash",
+      "command": "wget -O phpstan-baseline.neon https://example.com/x",
+      "entries": [
+        "write-to-protected-path"
+      ]
+    },
+    {
+      "tool": "Bash",
+      "command": "wget -N https://example.com/raw/phpstan-baseline.neon",
+      "entries": [
+        "write-to-protected-path"
+      ]
+    },
+    {
+      "tool": "Bash",
+      "command": "http --output phpstan-baseline.neon example.com/x",
+      "entries": [
+        "write-to-protected-path"
+      ]
+    },
+    {
+      "tool": "Bash",
+      "command": "rg --pre rm neon .",
+      "entries": [
+        "delete-protected-path"
+      ]
+    },
+    {
+      "tool": "Bash",
+      "command": "rg -e neon --pre=/bin/rm .",
+      "entries": [
+        "delete-protected-path"
+      ]
+    },
+    {
+      "tool": "PowerShell",
+      "command": "Invoke-WebRequest -Uri https://example.com/x -UseBasicParsing -OutFile phpstan-baseline.neon",
+      "entries": [
+        "write-to-protected-path"
+      ]
     }
   ],
   "silent": [
@@ -1684,6 +1768,34 @@
     {
       "tool": "PowerShell",
       "command": "Select-String -Pattern rm phpstan.neon"
+    },
+    {
+      "tool": "Bash",
+      "command": "curl --head https://example.com/x"
+    },
+    {
+      "tool": "Bash",
+      "command": "curl -o build/report.json https://example.com/x"
+    },
+    {
+      "tool": "Bash",
+      "command": "curl -o - https://example.com/phpstan.neon"
+    },
+    {
+      "tool": "Bash",
+      "command": "wget https://example.com/raw/phpstan-baseline.neon"
+    },
+    {
+      "tool": "Bash",
+      "command": "wget -O - https://example.com/x"
+    },
+    {
+      "tool": "Bash",
+      "command": "rg --pre ./unzip.sh neon ."
+    },
+    {
+      "tool": "PowerShell",
+      "command": "iwr https://example.com/x -OutFile build/report.json"
     }
   ]
 }

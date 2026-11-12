@@ -2323,16 +2323,18 @@ function wildcardTarget(candidate, ctx, cwd, { containment, test, names: knownNa
 
 /**
  * GNU-style options: short clusters (`-rf`), long options with unambiguous prefixes, values
- * attached or in the next word, `--` ending the options.
+ * attached or in the next word, `--` ending the options. `exact` turns prefixes off, for
+ * programs that do not accept them (`curl --head` is not `--header`).
  *
  * @param {ShellWord[]} args
  * @param {number} start
- * @param {{ short?: string, long?: string[] }} [spec] Options that take a value.
+ * @param {{ short?: string, long?: string[], exact?: boolean }} [spec] Options that take a value.
  * @returns {{ options: Array<{ name: string, value: string | true, word: ShellWord }>, operands: ShellWord[], afterDashDash: number }}
  */
 function parseOptions(args, start, spec = {}) {
   const shortValues = spec.short ?? "";
   const longValues = spec.long ?? [];
+  const prefixes = spec.exact !== true;
   const options = [];
   const operands = [];
   let afterDashDash = -1;
@@ -2352,7 +2354,9 @@ function parseOptions(args, start, spec = {}) {
       const name = eq === -1 ? value.slice(2) : value.slice(2, eq);
       const canonical =
         longValues.find((long) => long === name) ??
-        (name.length >= 3 ? longValues.find((long) => long.startsWith(name)) : undefined);
+        (prefixes && name.length >= 3
+          ? longValues.find((long) => long.startsWith(name))
+          : undefined);
       if (eq !== -1) {
         options.push({ name: canonical ?? name, value: value.slice(eq + 1), word });
       } else if (canonical !== undefined && k + 1 < args.length) {
@@ -2387,6 +2391,15 @@ function hasOption(parsed, ...names) {
 
 function optionWords(parsed, ...names) {
   return parsed.options.filter((option) => names.includes(option.name)).map((o) => o.word);
+}
+
+/** The values of options as words of their own (`--output=FILE` gives `FILE`). */
+function optionValues(parsed, ...names) {
+  return parsed.options
+    .filter((option) => names.includes(option.name) && typeof option.value === "string")
+    .map((option) =>
+      option.word.value === option.value ? option.word : derivedWord(option.value, option.word),
+    );
 }
 
 const PS_SWITCHES = new Set([
@@ -2468,6 +2481,51 @@ const PS_CMDLETS = {
     names: ["path", "literalpath", "filter", "include", "exclude", "depth", "attributes"],
     positional: ["path", "filter"],
   },
+  webrequest: {
+    names: [
+      "uri",
+      "outfile",
+      "method",
+      "body",
+      "headers",
+      "infile",
+      "contenttype",
+      "sessionvariable",
+      "websession",
+      "credential",
+      "authentication",
+      "token",
+      "timeoutsec",
+      "maximumredirection",
+      "maximumretrycount",
+      "retryintervalsec",
+      "proxy",
+      "proxycredential",
+      "useragent",
+      "transferencoding",
+      "certificate",
+      "certificatethumbprint",
+      "form",
+      "custommethod",
+      "httpversion",
+    ],
+    positional: ["uri"],
+    switches: [
+      "usebasicparsing",
+      "usedefaultcredentials",
+      "disablekeepalive",
+      "skipcertificatecheck",
+      "skipheadervalidation",
+      "skiphttperrorcheck",
+      "allowunencryptedauthentication",
+      "allowinsecureredirect",
+      "preservehttpmethodonredirect",
+      "preserveauthorizationonredirect",
+      "proxyusedefaultcredentials",
+      "noproxy",
+      "resume",
+    ],
+  },
 };
 
 const PS_PARAMETER_ALIASES = { pspath: "literalpath", lp: "literalpath", fullname: "path" };
@@ -2478,13 +2536,14 @@ const PS_PARAMETER_ALIASES = { pspath: "literalpath", lp: "literalpath", fullnam
  *
  * @param {ShellWord[]} args
  * @param {number} start
- * @param {{ names: string[], positional: string[], aliases?: Record<string, string> }} spec
+ * @param {{ names: string[], positional: string[], aliases?: Record<string, string>, switches?: string[] }} spec
  * @returns {Map<string, ShellWord[]>}
  */
 function psParameters(args, start, spec) {
   const named = new Map();
   const positional = [];
-  const known = [...spec.names, ...PS_SWITCHES, ...PS_COMMON];
+  const switches = new Set([...PS_SWITCHES, ...(spec.switches ?? [])]);
+  const known = [...spec.names, ...switches, ...PS_COMMON];
   const resolve = (name) => {
     if (spec.aliases?.[name]) return spec.aliases[name];
     if (PS_PARAMETER_ALIASES[name]) return PS_PARAMETER_ALIASES[name];
@@ -2512,7 +2571,7 @@ function psParameters(args, start, spec) {
       }
       const canonical = resolve(name.toLowerCase());
       if (inline !== null && inline !== "") add(canonical, derivedWord(inline, args[k]));
-      else if (PS_SWITCHES.has(canonical) && !spec.names.includes(canonical)) add(canonical, null);
+      else if (switches.has(canonical) && !spec.names.includes(canonical)) add(canonical, null);
       else if (k + 1 < args.length) {
         add(canonical, args[k + 1]);
         k += 1;
@@ -2612,6 +2671,11 @@ const VERB_KINDS = new Map([
   ["dd", "dd"],
   ["patch", "patch"],
   ["find", "find"],
+  ["rg", "search"],
+  ["curl", "download"],
+  ["wget", "download"],
+  ["http", "download"],
+  ["https", "download"],
   ["git", "git"],
   ["node", "interpreter"],
   ["nodejs", "interpreter"],
@@ -2633,7 +2697,155 @@ const PS_VERB_KINDS = new Map([
   ["rmdir", "delete-ps"],
   ["tee", "tee-ps"],
   ["sc", "content-ps"],
+  ["invoke-webrequest", "download-ps"],
+  ["iwr", "download-ps"],
+  ["invoke-restmethod", "download-ps"],
+  ["irm", "download-ps"],
 ]);
+
+/** curl options that take a value; curl accepts no abbreviated long options. */
+const CURL_OPTIONS = {
+  exact: true,
+  short: "AbcCdDeEFHKmoPQrtTuUwxXyYz",
+  long: [
+    "output",
+    "output-dir",
+    "dump-header",
+    "cookie-jar",
+    "trace",
+    "trace-ascii",
+    "stderr",
+    "etag-save",
+    "libcurl",
+    "hsts",
+    "alt-svc",
+    "url",
+    "header",
+    "data",
+    "data-raw",
+    "data-binary",
+    "data-urlencode",
+    "data-ascii",
+    "json",
+    "form",
+    "form-string",
+    "request",
+    "user",
+    "user-agent",
+    "referer",
+    "proxy",
+    "proxy-user",
+    "cookie",
+    "write-out",
+    "max-time",
+    "connect-timeout",
+    "retry",
+    "range",
+    "upload-file",
+    "config",
+    "cacert",
+    "cert",
+    "key",
+    "resolve",
+    "connect-to",
+    "continue-at",
+    "oauth2-bearer",
+    "variable",
+  ],
+};
+/** curl options naming a file curl writes besides the download itself. */
+const CURL_FILE_OPTIONS = [
+  "D",
+  "dump-header",
+  "c",
+  "cookie-jar",
+  "trace",
+  "trace-ascii",
+  "stderr",
+  "etag-save",
+  "libcurl",
+  "hsts",
+  "alt-svc",
+];
+/** wget options that take a value (GNU getopt, so abbreviations work). */
+const WGET_OPTIONS = {
+  short: "OoaPeiBtTwQUlARDIX",
+  long: [
+    "output-document",
+    "output-file",
+    "append-output",
+    "directory-prefix",
+    "save-cookies",
+    "load-cookies",
+    "execute",
+    "input-file",
+    "base",
+    "tries",
+    "timeout",
+    "wait",
+    "quota",
+    "user-agent",
+    "level",
+    "accept",
+    "reject",
+    "domains",
+    "include-directories",
+    "exclude-directories",
+    "header",
+    "user",
+    "password",
+    "post-data",
+    "post-file",
+    "body-data",
+    "body-file",
+    "method",
+    "referer",
+    "limit-rate",
+  ],
+};
+/** HTTPie (`http`, `https`) options that take a value. */
+const HTTPIE_OPTIONS = {
+  exact: true,
+  short: "aAops",
+  long: ["output", "auth", "auth-type", "print", "style", "session", "session-read-only", "verify"],
+};
+/** ripgrep options that take a value; it accepts no abbreviated long options. */
+const RG_OPTIONS = {
+  exact: true,
+  short: "ABCEMTdefgjmrt",
+  long: [
+    "pre",
+    "pre-glob",
+    "after-context",
+    "before-context",
+    "context",
+    "encoding",
+    "max-columns",
+    "type-not",
+    "max-depth",
+    "regexp",
+    "file",
+    "glob",
+    "iglob",
+    "threads",
+    "max-count",
+    "replace",
+    "type",
+    "type-add",
+    "type-clear",
+    "color",
+    "colors",
+    "context-separator",
+    "field-context-separator",
+    "field-match-separator",
+    "path-separator",
+    "ignore-file",
+    "max-filesize",
+    "engine",
+    "sort",
+    "sortr",
+  ],
+};
 
 const PYTHON = /^(?:python|pypy)[0-9.]*$/;
 
@@ -2674,7 +2886,8 @@ const OPAQUE_PRODUCERS = new Set([
  * Programs that never run their arguments as commands, when they start a segment: a verb word
  * after them is a search pattern, part of a URL or a name (`grep -rn patch src`,
  * `curl -X PATCH …`), not a command. Wrappers and echoing programs are not listed, so
- * `sudo grep …` and `echo rm … | sh` are still read in full.
+ * `sudo grep …` and `echo rm … | sh` are still read in full. What the program itself writes or
+ * runs is still read (`curl -o FILE`, `rg --pre rm`).
  */
 const INERT_PROGRAMS = new Set([
   "grep",
@@ -4107,8 +4320,113 @@ function analyseVerb(info, ctx, args, verbIndex, name) {
       }
       return;
     }
+    case "download": {
+      for (const word of downloadWrites(name, args, verbIndex)) target(word, "write");
+      if (dialect === "powershell" && (name === "curl" || name === "wget")) {
+        // Windows PowerShell 5.1 runs Invoke-WebRequest for these names.
+        const named = psParameters(args, verbIndex + 1, PS_CMDLETS.webrequest);
+        for (const word of psValues(named, "outfile")) target(word, "write");
+      }
+      return;
+    }
+    case "download-ps": {
+      const named = psParameters(args, verbIndex + 1, PS_CMDLETS.webrequest);
+      for (const word of psValues(named, "outfile")) target(word, "write");
+      return;
+    }
+    case "search": {
+      // rg --pre PROGRAM runs PROGRAM on every file it searches: `rg --pre rm x .` deletes them.
+      const parsed = parseOptions(args, verbIndex + 1, RG_OPTIONS);
+      const pre = optionValues(parsed, "pre").at(-1);
+      const effectKind = pre === undefined ? null : classifyCommand([pre], 0);
+      if (effectKind === null) return;
+      const patternGiven = hasOption(parsed, "e", "regexp", "f", "file", "files", "type-list");
+      const paths = parsed.operands.slice(patternGiven ? 0 : 1);
+      addEffect(info, {
+        kind: effectKind,
+        role: "found",
+        roots: paths.length > 0 ? paths : [derivedWord(".")],
+        filters: [],
+        complex: false,
+        depth: WALK_MAX_DEPTH,
+        verb,
+        match,
+      });
+      return;
+    }
     default:
   }
+}
+
+/**
+ * The file name a download tool saves a URL under: the last segment of its path, or null when
+ * the path names a directory.
+ *
+ * @param {string} url
+ */
+function urlFileName(url) {
+  const bare = url.replace(/[?#].*$/s, "").replace(/^[A-Za-z][A-Za-z0-9+.-]*:\/\/[^/]*/, "");
+  const name = bare.slice(bare.lastIndexOf("/") + 1);
+  return name === "" || name === "." || name === ".." ? null : name;
+}
+
+/** A file word placed inside a directory option's value (`--output-dir`, `-P`), unless absolute. */
+function inDirectory(dir, word) {
+  if (dir === null || dir.value === "" || /^(?:\/|[A-Za-z]:\/|~)/.test(word.pathValue)) {
+    return word;
+  }
+  return derivedWord(`${dir.value.replace(/[\\/]+$/, "")}/${word.value}`, word);
+}
+
+/** The files curl, wget or HTTPie writes (`-` is standard output). */
+function downloadWrites(name, args, verbIndex) {
+  let writes;
+  if (name === "curl") {
+    const parsed = parseOptions(args, verbIndex + 1, CURL_OPTIONS);
+    const dir = optionValues(parsed, "output-dir").at(-1) ?? null;
+    writes = [
+      ...optionValues(parsed, "o", "output").map((word) => inDirectory(dir, word)),
+      ...optionValues(parsed, ...CURL_FILE_OPTIONS),
+    ];
+    if (hasOption(parsed, "O", "remote-name", "remote-name-all")) {
+      for (const url of [...parsed.operands, ...optionValues(parsed, "url")]) {
+        const file = urlFileName(url.value);
+        if (file !== null) writes.push(inDirectory(dir, derivedWord(file, url)));
+      }
+    }
+  } else if (name === "wget") {
+    // -nc, -nd, -nH, -np, -nv and -nr are single options, not clusters of -n.
+    const noDirectories = args
+      .slice(verbIndex + 1)
+      .some((word) => word.value === "-nd" || word.value === "--no-directories");
+    const words = args.slice(verbIndex + 1).filter((word) => !/^-n[A-Za-z]$/.test(word.value));
+    const parsed = parseOptions(words, 0, WGET_OPTIONS);
+    writes = optionValues(
+      parsed,
+      "O",
+      "output-document",
+      "o",
+      "output-file",
+      "a",
+      "append-output",
+      "save-cookies",
+    );
+    // Without -O, wget saves an existing name as name.1, unless it resumes or refreshes the file
+    // in place (or recurses without directories).
+    const inPlace =
+      hasOption(parsed, "N", "timestamping", "c", "continue") ||
+      (noDirectories && hasOption(parsed, "r", "recursive", "p", "page-requisites"));
+    if (!hasOption(parsed, "O", "output-document") && inPlace) {
+      const dir = optionValues(parsed, "P", "directory-prefix").at(-1) ?? null;
+      for (const url of parsed.operands) {
+        const file = urlFileName(url.value);
+        if (file !== null) writes.push(inDirectory(dir, derivedWord(file, url)));
+      }
+    }
+  } else {
+    writes = optionValues(parseOptions(args, verbIndex + 1, HTTPIE_OPTIONS), "o", "output");
+  }
+  return writes.filter((word) => word.value !== "-");
 }
 
 /** Effects and git invocations of one segment. */
@@ -4145,6 +4463,8 @@ function analyseSegment(ctx, index, parser) {
     first !== -1 &&
     inertInvocation(args, first, segment.dialect, gitAt === first ? invocation : null)
   ) {
+    const name = verbName(args[first]);
+    if (name !== null && name !== "git") analyseVerb(info, ctx, args, first, name);
     return info;
   }
   for (let i = 0; i < args.length; i += 1) {

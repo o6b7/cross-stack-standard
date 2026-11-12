@@ -42,6 +42,11 @@ Security. A release renames that section to the version and its date.
   listing or download program, a version bump or a git subcommand that runs nothing, its later
   words are read as arguments; wrappers such as `sudo` and output piped into a shell are still
   read in full.
+- The PreToolUse protection now asks before a download overwrites a protected file: the output
+  file of `curl` (`-o`, `-O` with `--output-dir`, `-D` and the other file options), `wget`
+  (`-O`, and `-N` or `-c` without it), HTTPie (`-o`) and PowerShell's `Invoke-WebRequest` and
+  `Invoke-RestMethod` (`-OutFile`). It also asks before `rg --pre` runs a deleting or writing
+  program over protected files. 0.1.0 let all of these through.
 - PreToolUse input that cannot be read now asks instead of letting the call through unchecked.
 - The Stop gate no longer blocks again and again when it cannot fingerprint the project, for
   example a project outside Git with more than 5,000 directories: after one block it lets the
