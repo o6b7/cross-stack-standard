@@ -24,12 +24,13 @@ const TOOLS_NOTICE = /^Cross-Stack Standard: the hooks run this project's own to
 const LARAVEL = { require: { "laravel/framework": "^13.0" } };
 const NEXT = { dependencies: { next: "16.3.6", react: "19.2.0" } };
 
-function sessionStart(project, { cwd, env, source = "startup" } = {}) {
+function sessionStart(project, { cwd, env, source = "startup", cpu = false } = {}) {
   return runHook({
     event: "SessionStart",
     stdin: stdinFixture(`session-start/${source}`, fixtureVars(project.root, cwd ?? project.root)),
     projectDir: project.root,
     env,
+    cpu,
   });
 }
 
@@ -54,6 +55,20 @@ function lines(result) {
     assert.equal(result.json.hookSpecificOutput.hookEventName, "SessionStart");
   }
   return contextText(result).split("\n").filter(Boolean);
+}
+
+/**
+ * A SessionStart run whose fallback walk was not cut short by its 150 ms time cap, from up to
+ * three attempts. Several test suites at once can stall a walk that takes a few milliseconds on
+ * an idle machine; only the time cap is retried, every other bound is the test's subject.
+ */
+async function walkedSessionStart(project, options) {
+  let result;
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    result = await sessionStart(project, options);
+    if (!contextText(result).includes("Detection stopped early (time limit)")) break;
+  }
+  return result;
 }
 
 function assertSilent(result) {
@@ -471,7 +486,7 @@ describe("without a manifest (fallback detection)", () => {
       files[`apps/app-${String(index).padStart(2, "0")}/package.json`] = NEXT;
     }
     const project = makeProject(t, files);
-    const result = await sessionStart(project);
+    const result = await walkedSessionStart(project);
     const output = lines(result);
     assert.equal(
       output[1],
@@ -642,7 +657,7 @@ describe("fallback detection through SessionStart: bounds and timing", () => {
   test("a large flat directory next to the tracks: every track is reported, no early-stop line", async (t) => {
     const project = makeProject(t, { "composer.json": LARAVEL, "apps/web/package.json": NEXT });
     for (let index = 0; index < 25_000; index += 1) project.write(`assets/i${index}.svg`, "");
-    const output = lines(await sessionStart(project));
+    const output = lines(await walkedSessionStart(project));
     const tracks = output.find((line) => line.startsWith("Tracks: ")) ?? "";
     assert.match(tracks, /\blaravel\b/, output.join("\n"));
     assert.match(tracks, /\bweb\b/, output.join("\n"));
@@ -650,22 +665,27 @@ describe("fallback detection through SessionStart: bounds and timing", () => {
   });
 
   /**
-   * Best of five whole runs (Node.js start, entry point, detection, output). Measured on an
-   * 8-core macOS machine with Node.js 22: about 90-120 ms per run with the machine idle and a
-   * best of 120 ms with 16 busy processes competing for the cores. The local bound keeps the
-   * 200 ms detection target in reach with room for start-up; CI runners (`CI` set, Windows
-   * included, whose process start is slower) get 1 s. Either still fails on a regression that
-   * adds real work to every session start.
+   * Best of five whole runs (Node.js start, entry point, detection, output), in CPU time. With
+   * three test suites running at once the wall-clock best of five ranged from 119 to 384 ms,
+   * while the CPU time was 89-96 ms in 21 such runs; idle it is about 60 ms (8-core macOS
+   * machine, Node.js 22). The local bound is about twice the loaded reading; CI runners (`CI`
+   * set, Windows included, whose process start costs more) get 600 ms. Either still fails on a
+   * regression that adds real work to every session start; the wall-clock test above catches a
+   * run that waits.
    */
-  const E2E_BOUND_MS = process.env.CI ? 1_000 : 300;
+  const E2E_CPU_BOUND_MS = process.env.CI ? 600 : 200;
 
-  test(`a whole SessionStart run, process start included: best of 5 under ${E2E_BOUND_MS} ms`, async (t) => {
+  test(`a whole SessionStart run, process start included: best of 5 under ${E2E_CPU_BOUND_MS} ms of CPU time`, async (t) => {
     const project = makeProject(t, projectFixture("laravel-next-monorepo"));
     await sessionStart(project);
-    const durations = [];
-    for (let run = 0; run < 5; run += 1) durations.push((await sessionStart(project)).durationMs);
-    const best = Math.min(...durations);
-    t.diagnostic(`SessionStart end to end: best of 5 = ${best} ms (bound ${E2E_BOUND_MS} ms)`);
-    assert.ok(best < E2E_BOUND_MS, `SessionStart took at best ${best} ms`);
+    const runs = [];
+    for (let run = 0; run < 5; run += 1) runs.push(await sessionStart(project, { cpu: true }));
+    for (const run of runs) assert.ok(Number.isInteger(run.cpuMs), "the CPU time was recorded");
+    const best = Math.min(...runs.map((run) => run.cpuMs));
+    const wall = Math.min(...runs.map((run) => run.durationMs));
+    t.diagnostic(
+      `SessionStart end to end: best of 5 = ${best} ms CPU, ${wall} ms wall (bound ${E2E_CPU_BOUND_MS} ms CPU)`,
+    );
+    assert.ok(best < E2E_CPU_BOUND_MS, `SessionStart used at best ${best} ms of CPU time`);
   });
 });

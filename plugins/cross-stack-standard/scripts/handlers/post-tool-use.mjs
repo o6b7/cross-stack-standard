@@ -188,12 +188,15 @@ export default async function postToolUse(ctx) {
     return result;
   };
 
-  const overrun = (toolName) => {
+  /** The notice when the budget ran out while `toolName` ran, or before it could start. */
+  const overrun = (toolName, started = true) => {
     const seconds = Math.round(budget.totalMs / 1000);
+    const when = started
+      ? `ran past the PostToolUse budget of ${seconds} s while ${toolName} was running and were stopped`
+      : `used up the PostToolUse budget of ${seconds} s before ${toolName} could start`;
     return failOpen(
       [
-        `the checks of ${target} ran past the PostToolUse budget of ${seconds} s while ` +
-          `${toolName} was running and were stopped, so this edit got no lint feedback. ` +
+        `the checks of ${target} ${when}, so this edit got no lint feedback. ` +
           `hooks.postToolUse.budgetSeconds in ${MANIFEST_PATH} sets the budget.`,
         ...notes,
       ].join(" "),
@@ -220,7 +223,7 @@ export default async function postToolUse(ctx) {
       ? planPhpstan({ file, projectDir })
       : null;
   if (linter !== null) {
-    if (budget.expired()) return overrun(linter.name);
+    if (budget.expired()) return overrun(linter.name, false);
     const result = await run(linter);
     if (result.timedOut) return overrun(linter.name);
     const { problems, failure } = interpretLint(linter, result, target);

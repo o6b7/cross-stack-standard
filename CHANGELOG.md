@@ -73,6 +73,8 @@ Security. A release renames that section to the version and its date.
 
 ### Fixed
 
+- When the PostToolUse budget runs out after the formatter, before the linter starts, the notice
+  now says so; it said the linter was running and had been stopped.
 - A hook whose stdin never closes answers after 3 s instead of 10 s. The wait matched the 10 s
   platform timeout, so a stalled PreToolUse run was stopped by the platform, which lets the tool
   call through, before it could ask (ADR 0019).
@@ -135,6 +137,13 @@ Security. A release renames that section to the version and its date.
 
 ### Security
 
+- The repository's own Markdown lint moves from markdownlint-cli2 0.23.3 to 0.24.1, which clears
+  the high-severity markdown-it advisories (GHSA-r7fv-28h4-cvq7, GHSA-vfgh-jcmw-g37q,
+  GHSA-gfr2-rv44-r23c) and the moderate smol-toml one (GHSA-r4xh-jqrq-34v2); fast-uri moves to
+  3.1.9 for two moderate advisories. One low KaTeX advisory remains, reported through four
+  packages: it needs KaTeX 0.18.2, which no markdownlint release depends on yet. 0.24.2 was two
+  days old, inside the three-day cooldown the repository applies to updates (ADR 0033).
+  Repository tooling only: nothing ships in the plugin.
 - The `new-project` skill scaffolds the Next.js app with create-next-app 16.4.6 instead of 16.3.8.
   Next.js 16.3.8 is affected by two critical unauthenticated remote code execution advisories
   (GHSA-673q-mjm6-r5xr, GHSA-2464-fhr4-w9xw) and a high-severity denial of service

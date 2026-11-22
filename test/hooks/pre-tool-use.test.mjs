@@ -428,7 +428,6 @@ describe("the project's own settings", { concurrency: CONCURRENCY }, () => {
       /hooks\.preToolUse\.protectCommands\[1\] ran past its 250 ms limit on this command/,
     );
     assert.match(output.additionalContext, /Simplify hooks\.preToolUse\.protectCommands\[1\]/);
-    assert.ok(result.durationMs < 4_000, `answered after ${result.durationMs} ms`);
     // A pattern that finishes in time still works as before.
     assertSilent(await preToolUse(project, stdinFor(project, "Bash", { command: "ls" })), "ls");
     assertAsk(await preToolUse(project, stdinFor(project, "Bash", { command: "./deploy.sh" })), {

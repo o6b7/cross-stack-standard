@@ -23,6 +23,9 @@ export const ENTRY = path.join(PLUGIN_DIR, "scripts", "hook.mjs");
 /** The preload that records handler loads and child processes (see spy-preload.mjs). */
 const SPY_PRELOAD_FILE = new URL("./spy-preload.mjs", import.meta.url);
 
+/** The preload that records the run's CPU time (see cpu-preload.mjs). */
+const CPU_PRELOAD_FILE = new URL("./cpu-preload.mjs", import.meta.url);
+
 const DROPPED_PREFIXES = ["CLAUDE", "CROSS_STACK_STANDARD_"];
 const DROPPED_NAMES = new Set([
   "AI_AGENT",
@@ -31,6 +34,7 @@ const DROPPED_NAMES = new Set([
   "NODE_OPTIONS",
   "NODE_TEST_CONTEXT",
   "HOOK_TEST_SPY_LOG",
+  "HOOK_TEST_CPU_LOG",
 ]);
 
 /**
@@ -140,6 +144,7 @@ export function fixtureVars(projectDir, cwd = projectDir) {
  * @property {any} json Parsed stdout when it is one JSON object, else undefined.
  * @property {string[]} spy Lines the spy recorded (with `spy: true`).
  * @property {number} durationMs
+ * @property {number | null} cpuMs The run's user plus system CPU time (with `cpu: true`).
  */
 
 /**
@@ -156,6 +161,7 @@ export function fixtureVars(projectDir, cwd = projectDir) {
  * @param {string} [options.dataDir] `CLAUDE_PLUGIN_DATA`.
  * @param {boolean} [options.spy] Preload the spy and return what it recorded.
  * @param {string} [options.spyLog] Where the spy writes (required with `spy`).
+ * @param {boolean} [options.cpu] Record the run's CPU time (`cpuMs`).
  * @param {number} [options.timeoutMs]
  * @returns {Promise<HookRun>}
  */
@@ -169,9 +175,13 @@ export function runHook({
   dataDir,
   spy = false,
   spyLog,
+  cpu = false,
   timeoutMs = 30_000,
 }) {
   const pluginRoot = path.dirname(path.dirname(entry));
+  const cpuLog = cpu
+    ? path.join(fs.mkdtempSync(path.join(os.tmpdir(), "cross-stack-cpu-")), "cpu.txt")
+    : null;
   const childEnv = cleanEnv({
     // Never the developer's own Claude Code configuration: companion status reads it.
     CLAUDE_CONFIG_DIR: path.join(os.tmpdir(), "cross-stack-hooks-no-claude-config"),
@@ -179,9 +189,13 @@ export function runHook({
     CLAUDE_PLUGIN_ROOT: pluginRoot,
     CLAUDE_PLUGIN_DATA: dataDir,
     ...(spy ? { HOOK_TEST_SPY_LOG: spyLog } : {}),
+    ...(cpu ? { HOOK_TEST_CPU_LOG: cpuLog } : {}),
     ...env,
   });
-  const nodeArgs = spy ? ["--import", SPY_PRELOAD_FILE.href] : [];
+  const nodeArgs = [
+    ...(spy ? ["--import", SPY_PRELOAD_FILE.href] : []),
+    ...(cpu ? ["--import", CPU_PRELOAD_FILE.href] : []),
+  ];
   const args = [...nodeArgs, entry, ...(event === undefined ? [] : [event])];
   const started = performance.now();
   return new Promise((resolve, reject) => {
@@ -220,6 +234,11 @@ export function runHook({
       if (spy && fs.existsSync(spyLog)) {
         spyLines = fs.readFileSync(spyLog, "utf8").split("\n").filter(Boolean);
       }
+      let cpuMs = null;
+      if (cpu) {
+        cpuMs = fs.existsSync(cpuLog) ? Number(fs.readFileSync(cpuLog, "utf8")) : null;
+        fs.rmSync(path.dirname(cpuLog), { recursive: true, force: true });
+      }
       resolve({
         exitCode,
         signal,
@@ -228,6 +247,7 @@ export function runHook({
         json,
         spy: spyLines,
         durationMs: Math.round(performance.now() - started),
+        cpuMs,
       });
     });
     child.stdin.on("error", () => {

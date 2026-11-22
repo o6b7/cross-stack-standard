@@ -844,19 +844,22 @@ describe("PostToolUse: PHPStan", { skip: PHP_SKIP }, () => {
 
 describe("PostToolUse: time budget", () => {
   test("a linter past the budget is stopped with its process tree; exit 0 with a notice", async (t) => {
+    // ESLint alone, so the whole budget is the linter's: on a loaded machine a formatter that
+    // took the 3 s would leave none for the linter, which is the next test's case.
     const project = postProject(t, "web-app", { "src/slow.ts": "// STUB:eslint-hang-tree\n" });
-    installWebStubs(project);
+    installNodeStub(project, "eslint");
     const result = await runPost(t, project, {
       file: "src/slow.ts",
-      env: { CROSS_STACK_STANDARD_POST_TOOL_USE_BUDGET_SECONDS: "1" },
+      env: { CROSS_STACK_STANDARD_POST_TOOL_USE_BUDGET_SECONDS: "3" },
     });
     assertNotice(
       result,
-      /the checks of src\/slow\.ts ran past the PostToolUse budget of 1 s while ESLint was running and were stopped, so this edit got no lint feedback\. hooks\.postToolUse\.budgetSeconds in \.cross-stack\/standard\.json sets the budget\.$/,
+      /the checks of src\/slow\.ts ran past the PostToolUse budget of 3 s while ESLint was running and were stopped, so this edit got no lint feedback\. hooks\.postToolUse\.budgetSeconds in \.cross-stack\/standard\.json sets the budget\.$/,
     );
+    // Stopped by the budget, before the entry point's watchdog (the budget plus 5 s).
     assert.ok(result.durationMs < 8_000, `finished in ${result.durationMs} ms`);
-    assert.deepEqual(tools(result), ["prettier", "eslint"]);
-    const { pid, childPid } = result.calls[1];
+    assert.deepEqual(tools(result), ["eslint"]);
+    const { pid, childPid } = result.calls[0];
     assert.ok(Number.isInteger(childPid), "the stub started a child process");
     assert.equal(await processGone(pid, 5_000), true, "the linter was stopped");
     assert.equal(await processGone(childPid, 5_000), true, "its child process was stopped");
@@ -993,6 +996,27 @@ describe("PostToolUse: paths", () => {
     assert.match(
       debug.stderr,
       /PostToolUse: nothing to check \(not a file the hook formats or lints\)/,
+    );
+  });
+
+  test("a budget used up before the linter starts says so, and the linter never starts", async (t) => {
+    const project = postProject(t, "web-app");
+    installWebStubs(project);
+    const result = await postToolUse({
+      input: { tool_input: { file_path: project.path("src/errors.ts") } },
+      env: {},
+      cwd: project.root,
+      projectDir: project.root,
+      manifest: { manifest: { tracks: ["web"] } },
+      config: { postToolUse: { phpstan: false, budgetSeconds: 1 } },
+      // Time enough for Prettier, then nothing left.
+      budget: { totalMs: 1_000, timeoutFor: () => 60_000, expired: () => true },
+      log: { debug: () => {} },
+    });
+    assert.equal(result.exitCode, 0);
+    assert.match(
+      result.json.systemMessage,
+      /the checks of src\/errors\.ts used up the PostToolUse budget of 1 s before ESLint could start, so this edit got no lint feedback\./,
     );
   });
 
