@@ -60,6 +60,16 @@ Security. A release renames that section to the version and its date.
 
 ### Fixed
 
+- The PreToolUse hook no longer asks about commands that only name a gate. It read the command
+  patterns against the raw text, so `grep -rn -- --no-verify docs`, a commit message that
+  mentions `core.hooksPath`, `git config --get core.hooksPath`, `git sparse-checkout list`,
+  `echo "$CLAUDE_PLUGIN_DATA"` and `cat` of the plugin's `fingerprint.mjs` all asked. The
+  patterns now skip read-only segments and text words (messages, search patterns, read-only
+  `git config` keys, `gh` titles and bodies) and still read every substitution those commands
+  run; a substitution in an unquoted here-document is now read as a command too, by the path checks
+  as well. `git-hooks-path` no longer matches a branch name such as `feat/hookspath-docs`. A
+  corpus of 178 everyday commands in `test/hooks/fixtures/benign/` must stay silent, and 16 new
+  ask cases cover the ways to hide a gate change behind a skipped word (ADR 0021).
 - The Stop gate no longer blocks every turn on a tree that was already failing. After it has blocked
   a stop on a state, a later turn that changed nothing ends with a one-line notice instead; a turn
   that changed files runs the gate and blocks as before. The block message now asks Claude to fix

@@ -282,7 +282,7 @@
     {
       "id": "git-hooks-path",
       "description": "Points git at a different hooks directory",
-      "pattern": "hooksPath\\b",
+      "pattern": "hooksPath(?![\\w-])",
       "flags": "i"
     },
     {

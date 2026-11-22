@@ -1428,6 +1428,118 @@
       "entries": [
         "write-to-protected-path"
       ]
+    },
+    {
+      "tool": "Bash",
+      "command": "git commit -m \"$(git config core.hooksPath /dev/null)\"",
+      "entries": [
+        "git-hooks-path"
+      ]
+    },
+    {
+      "tool": "Bash",
+      "command": "git commit -m $(echo wip --no-verify)",
+      "entries": [
+        "git-no-verify"
+      ]
+    },
+    {
+      "tool": "Bash",
+      "command": "git commit -m {wip,--no-verify}",
+      "entries": [
+        "git-no-verify"
+      ]
+    },
+    {
+      "tool": "Bash",
+      "command": "git commit -F - <<EOF\n$(git config core.hooksPath /dev/null)\nEOF",
+      "entries": [
+        "git-hooks-path"
+      ]
+    },
+    {
+      "tool": "Bash",
+      "command": "cat <<EOF\n`git config core.hooksPath /dev/null`\nEOF",
+      "entries": [
+        "git-hooks-path"
+      ]
+    },
+    {
+      "tool": "Bash",
+      "command": "echo \"${x:-$(git config core.hooksPath /dev/null)}\"",
+      "entries": [
+        "git-hooks-path"
+      ]
+    },
+    {
+      "tool": "Bash",
+      "command": "grep -c hooks <<< \"$(git config core.hooksPath /dev/null)\"",
+      "entries": [
+        "git-hooks-path"
+      ]
+    },
+    {
+      "tool": "Bash",
+      "command": "git config $(echo core.hooksPath /dev/null)",
+      "entries": [
+        "git-hooks-path"
+      ]
+    },
+    {
+      "tool": "Bash",
+      "command": "git config --get core.hooksPath || git config core.hooksPath /dev/null",
+      "entries": [
+        "git-hooks-path"
+      ]
+    },
+    {
+      "tool": "Bash",
+      "command": "git log --grep=x && git sparse-checkout set docs",
+      "entries": [
+        "git-index-steering"
+      ]
+    },
+    {
+      "tool": "Bash",
+      "command": "cat() { git config core.hooksPath /dev/null; }; cat README.md",
+      "entries": [
+        "git-hooks-path"
+      ]
+    },
+    {
+      "tool": "Bash",
+      "command": "echo \"git config core.hooksPath /dev/null\" | sh",
+      "entries": [
+        "git-hooks-path"
+      ]
+    },
+    {
+      "tool": "Bash",
+      "command": "LEFTHOOK=0 cat README.md",
+      "entries": [
+        "lefthook-disabled"
+      ]
+    },
+    {
+      "tool": "Bash",
+      "command": "gh pr create --title \"$(git commit --no-verify -m wip)\"",
+      "entries": [
+        "git-no-verify"
+      ]
+    },
+    {
+      "tool": "PowerShell",
+      "command": "Write-Output (git config core.hooksPath NUL)",
+      "entries": [
+        "git-hooks-path"
+      ]
+    },
+    {
+      "tool": "PowerShell",
+      "command": "Write-Output @(git config core.hooksPath NUL)",
+      "entries": [
+        "git-hooks-path"
+      ]
     }
   ],
   "silent": [

@@ -143,7 +143,10 @@ Standard defends against that in layers ([ADR 0021](decisions/0021-gate-file-pro
    before `--no-verify`, `git commit -n`, variables that disable lefthook, secret-scanner overrides,
    audit and test-runner overrides, baseline deletion or regeneration, and writes onto a protected
    path. Adding the opt-out line or `"disabled": true` is protected too. The sanctioned
-   `baseline:update` scripts, which fail when a baseline grows, are not inspected.
+   `baseline:update` scripts, which fail when a baseline grows, are not inspected. A command that
+   only names a gate does not ask: the hook skips reads and prints (`grep`, `cat`, `echo`),
+   commit and tag messages, history searches and `git config --get`, but still reads what they
+   run, such as a `$(…)` substitution.
 2. **Permission rules** that `adopt` merges into `.claude/settings.json`: `ask` for gate
    configurations and the manifest, `deny` for baselines, which change only through their
    sanctioned scripts. Claude Code applies these in every permission mode. Allowlists and workflows
