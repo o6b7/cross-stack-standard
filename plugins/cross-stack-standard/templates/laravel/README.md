@@ -1,12 +1,76 @@
 # Laravel templates
 
-The Laravel files of the Cross-Stack Standard kit. So far this directory holds only the Laravel gate
-package; the templates that `/cross-stack-standard:adopt` copies or merges into a Laravel app
-arrive with the Laravel gates. This README itself is not copied.
+The Laravel files of the Cross-Stack Standard kit: the configuration, scripts and tests that
+`/cross-stack-standard:adopt` will copy or merge into a Laravel app, and the Laravel gate package.
+Until the Laravel kit ships, `adopt` and `upgrade` apply none of them. The Standard's Laravel
+fixture host is the one project in their state: every work directory the fixture runner builds
+from it gets the files below that are copied, from this directory, and the host carries the
+merges and installs the gate package. This README itself is not copied.
 
-| Template          | Lands in the project as        | How it is applied                                                                                                               |
-| ----------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
-| `vendor/laravel/` | `.cross-stack/vendor/laravel/` | not applied yet; once the Laravel kit ships, copied and installed from a Composer `path` repository pinned to the kit's version |
+| Template                  | Lands in the project as                                                | How it will be applied                                                                              |
+| ------------------------- | ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `tests/Unit/ArchTest.php` | `tests/Unit/ArchTest.php`                                              | not applied yet; copied                                                                             |
+| `phpstan.neon.dist`       | `phpstan.neon.dist`                                                    | not applied yet; copied                                                                             |
+| `pint.json`               | `pint.json`                                                            | not applied yet; copied when the project has none, and an existing one is kept                      |
+| `phpunit.merge.xml`       | the root `<phpunit>` element and the `<env>` elements of `phpunit.xml` | not applied yet; merged, never copied                                                               |
+| `composer.merge.json`     | `scripts` and `scripts-descriptions` in `composer.json`                | not applied yet; merged, never copied                                                               |
+| `vendor/laravel/`         | `.cross-stack/vendor/laravel/`                                         | not applied yet; copied and installed from a Composer `path` repository pinned to the kit's version |
+
+## `tests/Unit/ArchTest.php`
+
+The Standard's architecture tests
+([ADR 0036](../../../../docs/decisions/0036-pest-replaces-phpunit-runner.md)). Each test is named
+after the gate it is: the rule ID in brackets, then what the rule requires, exactly as the rule
+registry records the gate id. The registry check finds a gate by that name, so renaming a test
+turns its rule's gate off. The file holds no test yet; the first ones arrive with the Laravel
+gates.
+
+## `phpstan.neon.dist`
+
+Larastan and the gate package's PHPStan extension at level 8 over `app`, `database`, `routes` and
+`tests` ([ADR 0038](../../../../docs/decisions/0038-larastan-levels-shrink-only-baseline.md)).
+`config/` is left out: on the Laravel 13 skeleton with the API scaffolding it reports two errors
+from level 7 up. An existing project starts at level 6 instead, with its current errors in a
+committed `phpstan-baseline.neon` that the file includes. The level never goes down, and
+`reportUnmatchedIgnoredErrors` and `reportIgnoresWithoutComments` stay on. The file includes the
+package's extension by path, so it does not depend on `phpstan/extension-installer`.
+
+## `pint.json`
+
+Pint's `laravel` preset plus one rule, `declare_strict_types`
+([ADR 0089](../../../../docs/decisions/0089-formatter-config-and-strict-types.md)):
+rule BE-001 requires every namespaced PHP file to declare strict types, and Pint adds the
+declaration. Each rule a project adds beyond the preset needs a reason of its own (BE-002). In a
+new project Pint runs once at adoption and adds the declaration everywhere.
+
+## `phpunit.merge.xml`
+
+Merged into the project's `phpunit.xml`. Each attribute of its `<phpunit>` element is set on the
+project's root element, so an incomplete or a risky test fails the run instead of passing as a
+notice ([ADR 0039](../../../../docs/decisions/0039-backend-testing-floor.md)); `failOnSkipped`
+stays off, so a test may still skip when an extension or a service it needs is missing. Every
+`<env>` element of the project's `<php>` block gets `force="true"`, so a variable already set
+where the suite runs cannot override the value the suite is written against
+([ADR 0090](../../../../docs/decisions/0090-ci-contract.md)). The project's test suites, source
+and other settings are kept.
+
+## `composer.merge.json`
+
+The Composer scripts every Laravel project under the Standard runs, added to the project's own:
+
+| Script       | Runs                                                                                         |
+| ------------ | -------------------------------------------------------------------------------------------- |
+| `lint`       | `pint --test`: the formatting check, which changes no file                                   |
+| `format`     | `pint`: formats the code                                                                     |
+| `analyse`    | PHPStan with the settings of `phpstan.neon.dist`, which the command line never narrows       |
+| `test`       | the suite on uncached configuration; `--fail-on-incomplete` repeats the PHPUnit setting      |
+| `check`      | every check CI runs: `lint`, `analyse` and `test` so far                                     |
+| `check:fast` | what the Stop gate runs before Claude ends a turn, within its budget (90 seconds by default) |
+
+The kit's `test` replaces the Laravel skeleton's script of the same name, which it extends. The
+coverage floor (`test:coverage`, measured at adoption) and the baseline-growth check join `check`
+with their gates, as rule CI-001 requires; `check:fast` never runs coverage
+([ADR 0091](../../../../docs/decisions/0091-coverage-floors.md)).
 
 ## `vendor/laravel/`
 
@@ -14,5 +78,4 @@ The Laravel gate package, `o6b7/cross-stack-standard-laravel`: the classes the L
 use to read the project's manifest and allowlists, and the PHPStan extension that the Laravel
 PHPStan rules register in. The plugin build copies it from `packages/laravel/` in the Standard's
 repository, so it is never edited here
-([ADR 0017](../../../../docs/decisions/0017-vendored-gate-packages.md)). Until the Laravel kit
-ships, `adopt` and `upgrade` leave it out of the project.
+([ADR 0017](../../../../docs/decisions/0017-vendored-gate-packages.md)).

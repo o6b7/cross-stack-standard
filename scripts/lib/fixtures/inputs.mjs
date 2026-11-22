@@ -1,10 +1,11 @@
 /**
  * Fingerprint of everything a fixture run's verdict depends on in the repository: the rule's
  * registry entry, the files of its clean, clean-overlay and violation fixture directories, the
- * host definition (with the hosts it includes), and the gate's own implementation (the plugin's
- * hook scripts and data for hook gates, the kit tool for script gates). The fixture runner records it with every
- * result; check-registry recomputes it, so a report produced before a fixture, host or registry
- * change is rejected as stale instead of being trusted.
+ * host definition (with the hosts it includes and the kit directory each copies files from), and
+ * the gate's own implementation (the plugin's hook scripts and data for hook gates, the kit tool
+ * for script gates). The fixture runner records it with every result; check-registry recomputes
+ * it, so a report produced before a fixture, host, kit or registry change is rejected as stale
+ * instead of being trusted.
  *
  * @module
  */
@@ -74,11 +75,12 @@ function listTree(dir) {
 }
 
 /**
- * host.json files of a host and every host it includes (breadth first, each once).
+ * host.json files of a host and every host it includes (breadth first, each once), with the kit
+ * directory each one copies files from (`kit.from`, repository-relative), if any.
  *
  * @param {string} harnessDir
  * @param {string} hostName
- * @returns {Array<{ name: string, file: string }>}
+ * @returns {Array<{ name: string, file: string, kitFrom: string | null }>}
  */
 function hostFiles(harnessDir, hostName) {
   const seen = new Set();
@@ -89,10 +91,12 @@ function hostFiles(harnessDir, hostName) {
     if (seen.has(name) || typeof name !== "string") continue;
     seen.add(name);
     const file = path.join(harnessDir, name, "host.json");
-    files.push({ name, file });
+    const host = { name, file, kitFrom: null };
+    files.push(host);
     try {
       const raw = JSON.parse(fs.readFileSync(file, "utf8"));
       for (const entry of Array.isArray(raw.include) ? raw.include : []) queue.push(entry?.host);
+      if (typeof raw.kit?.from === "string") host.kitFrom = raw.kit.from;
     } catch {
       // A missing or broken host hashes as absent; the run itself reports the problem.
     }
@@ -156,6 +160,13 @@ export function fixtureInputsDigest({ rule, hostName, fixturesDir, harnessDir })
       content = "<missing>";
     }
     add(`host:${host.name}`, content);
+    // The whole kit directory, not only the paths copied from it: a host also reaches kit files
+    // through its dependencies (the Laravel host installs the kit's gate package from it).
+    if (host.kitFrom !== null) {
+      for (const file of listTree(path.join(repoRoot, ...host.kitFrom.split("/")))) {
+        add(`kit:${host.name}:${file.link ? "link" : "file"}:${file.rel}`, readForHash(file));
+      }
+    }
   }
   return `sha256:${hash.digest("hex")}`;
 }

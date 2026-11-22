@@ -1,12 +1,16 @@
 {
   "name": "laravel",
-  "description": "A Laravel 13 JSON API with Pest 5, Larastan and Pint, for pest gates. Each work directory hard-links the installed vendor/; the autoloader is not optimized, so fixture classes load from the work directory without a dump-autoload. Pest runs only the test named after the gate id, in compact output (a passing test prints no title, so no rule id), and writes a JUnit report: exit 1 with that test failed is a violation, exit 2 is an error inside a test.",
+  "description": "A Laravel 13 JSON API in the state the Standard's kit leaves it, for pest gates: Pest 5, Larastan, Pint and the kit's gate package, installed from the kit. Each work directory gets the kit's phpstan.neon.dist, pint.json and tests/ from the plugin and hard-links the installed vendor/; the autoloader is not optimized, so fixture classes load from the work directory without a dump-autoload. Pest runs only the test named after the gate id, in compact output (a passing test prints no title, so no rule id), and writes a JUnit report: exit 1 with that test failed is a violation, exit 2 is an error inside a test.",
   "setup": [["composer", "install", "--no-interaction", "--no-progress"]],
   "prepare": [],
   "copy": {
     "hardlink": ["vendor"],
     "detach": ["vendor/pestphp/pest/.temp"],
     "exclude": [".phpunit.cache", "junit.xml"]
+  },
+  "kit": {
+    "from": "plugins/cross-stack-standard/templates/laravel",
+    "paths": ["phpstan.neon.dist", "pint.json", "tests"]
   },
   "gates": {
     "pest": {

@@ -8,10 +8,15 @@
  * work directory, the JUnit report names the test, an error inside the test is never a caught
  * violation, and nothing writes through a link into the host.
  *
+ * The host is a project in the state adopting the Laravel kit leaves it in: every work directory
+ * gets the kit's own configuration and tests from the plugin, its composer.json and phpunit.xml
+ * carry the kit's merges, and it installs the kit's gate package. A work directory with no
+ * fixture layers passes the kit's `check` and `check:fast` scripts.
+ *
  * The host needs PHP and its installed dependencies (`composer install` in test/harness/laravel,
- * or a run of scripts/run-fixtures.mjs that selects a Laravel rule). Without them these tests
- * skip; CROSS_STACK_REQUIRE_LARAVEL_HOST=1, set in CI's fixtures job, turns the skip into a
- * failure.
+ * or a run of scripts/run-fixtures.mjs that selects a Laravel rule), and the check scripts need
+ * Composer. Without them these tests skip; CROSS_STACK_REQUIRE_LARAVEL_HOST=1, set in CI's
+ * fixtures job, turns the skip into a failure.
  */
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -19,11 +24,16 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { after, before, describe, test } from "node:test";
+import { loadHost } from "../../../scripts/lib/fixtures/host.mjs";
 import { runFixtures } from "../../../scripts/lib/fixtures/runner.mjs";
+import { buildWorkdir } from "../../../scripts/lib/fixtures/workdir.mjs";
 import { REPO_ROOT, readJson, resultFor } from "./helpers.mjs";
 
 const HARNESS_DIR = path.join(REPO_ROOT, "test", "harness");
 const HOST_DIR = path.join(HARNESS_DIR, "laravel");
+const KIT_FROM = "plugins/cross-stack-standard/templates/laravel";
+const KIT_DIR = path.join(REPO_ROOT, ...KIT_FROM.split("/"));
+const PACKAGE = "o6b7/cross-stack-standard-laravel";
 /** Its violation layer makes the probe fail. */
 const CAUGHT = "BE-001";
 /** Its violation layer makes the probe throw. */
@@ -42,6 +52,28 @@ function unavailable() {
 
 const MISSING = unavailable();
 const SKIP = MISSING !== null && !REQUIRED ? MISSING : false;
+const composerVersion = spawnSync("composer", ["--version"], { encoding: "utf8" });
+const NO_COMPOSER =
+  composerVersion.error || composerVersion.status !== 0 ? "composer is not on PATH" : null;
+const SKIP_CHECKS = NO_COMPOSER !== null && !REQUIRED ? NO_COMPOSER : false;
+
+/** Attributes of the first `<phpunit>` element of an XML text, comments removed. */
+function phpunitAttributes(xml) {
+  const element = xml.replace(/<!--[\s\S]*?-->/g, "").match(/<phpunit\b([^>]*)>/);
+  assert.ok(element, "the XML has a <phpunit> element");
+  return Object.fromEntries(
+    [...element[1].matchAll(/([\w:-]+)="([^"]*)"/g)].map(([, name, value]) => [name, value]),
+  );
+}
+
+/** Files below `dir`, as `/`-separated paths relative to it. */
+function filesBelow(dir) {
+  return fs
+    .readdirSync(dir, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => path.relative(dir, path.join(entry.parentPath, entry.name)))
+    .map((rel) => rel.split(path.sep).join("/"));
+}
 
 /** Write a file, creating its parent directories. */
 function write(file, text) {
@@ -176,6 +208,62 @@ describe("the laravel host", () => {
     assert.ok(fs.existsSync(path.join(HOST_DIR, "composer.lock")), "the lockfile is committed");
   });
 
+  test("each work directory gets the kit's files, of which the host keeps no copy", () => {
+    const { kit } = readJson(path.join(HOST_DIR, "host.json"));
+    assert.equal(kit.from, KIT_FROM);
+    for (const rel of kit.paths) {
+      const src = path.join(KIT_DIR, ...rel.split("/"));
+      const files = fs.statSync(src).isDirectory()
+        ? filesBelow(src).map((file) => `${rel}/${file}`)
+        : [rel];
+      assert.ok(files.length > 0, `the kit has ${rel}`);
+      for (const file of files) {
+        assert.ok(
+          !fs.existsSync(path.join(HOST_DIR, ...file.split("/"))),
+          `the host keeps no copy of the kit's ${file}`,
+        );
+      }
+    }
+  });
+
+  test("its composer.json and phpunit.xml carry the kit's merges", () => {
+    const composer = readJson(path.join(HOST_DIR, "composer.json"));
+    const merge = readJson(path.join(KIT_DIR, "composer.merge.json"));
+    for (const key of ["scripts", "scripts-descriptions"]) {
+      for (const [name, value] of Object.entries(merge[key])) {
+        assert.deepEqual(composer[key]?.[name], value, `composer.json ${key}.${name}`);
+      }
+    }
+    const phpunit = fs.readFileSync(path.join(HOST_DIR, "phpunit.xml"), "utf8");
+    const attributes = phpunitAttributes(phpunit);
+    const kitMerge = fs.readFileSync(path.join(KIT_DIR, "phpunit.merge.xml"), "utf8");
+    for (const [name, value] of Object.entries(phpunitAttributes(kitMerge))) {
+      assert.equal(attributes[name], value, `phpunit.xml sets ${name}="${value}"`);
+    }
+    const envs = [...phpunit.matchAll(/<env\b[^>]*>/g)].map(([element]) => element);
+    assert.ok(envs.length > 0, "phpunit.xml pins the testing environment");
+    for (const env of envs) assert.match(env, /\sforce="true"/, env);
+  });
+
+  test("it installs the gate package from the kit's copy, whose extension PHPStan includes", () => {
+    const composer = readJson(path.join(HOST_DIR, "composer.json"));
+    const constraint = composer["require-dev"][PACKAGE];
+    assert.ok(constraint, `${PACKAGE} is a development dependency`);
+    const [repository] = composer.repositories;
+    assert.equal(repository.type, "path");
+    assert.equal(path.resolve(HOST_DIR, repository.url), path.join(KIT_DIR, "vendor", "laravel"));
+    assert.equal(repository.options.versions[PACKAGE], constraint, "pinned to one version");
+    const pkg = readJson(path.join(KIT_DIR, "vendor", "laravel", "composer.json"));
+    assert.equal(pkg.name, PACKAGE);
+    const includes = fs
+      .readFileSync(path.join(KIT_DIR, "phpstan.neon.dist"), "utf8")
+      .split("\n")
+      .map((line) => line.trim());
+    for (const include of pkg.extra.phpstan.includes) {
+      assert.ok(includes.includes(`- vendor/${PACKAGE}/${include}`), `includes ${include}`);
+    }
+  });
+
   describe("with its dependencies installed", { skip: SKIP }, () => {
     let dir = null;
     let started = 0;
@@ -220,6 +308,39 @@ describe("the laravel host", () => {
       assert.equal(result.violation.exitCode, 2);
       assert.match(result.violation.reasons.join("\n"), /exited 2, expected 1/);
     });
+
+    test(
+      "a work directory with no fixture layers passes the kit's check scripts",
+      {
+        skip: SKIP_CHECKS,
+      },
+      async () => {
+        assert.equal(NO_COMPOSER, null, NO_COMPOSER ?? "");
+        const host = loadHost("laravel", { harnessDir: HARNESS_DIR, root: REPO_ROOT });
+        const workdir = path.join(dir, "adopted");
+        await buildWorkdir({
+          host,
+          layers: [],
+          workdir,
+          env: process.env,
+          repoRoot: REPO_ROOT,
+          timeoutMs: 60_000,
+        });
+        for (const script of ["check:fast", "check"]) {
+          const run = spawnSync("composer", ["run-script", script], {
+            cwd: workdir,
+            encoding: "utf8",
+            env: { ...process.env, PAO_DISABLE: "1", NO_COLOR: "1", CI: "1" },
+            timeout: 300_000,
+          });
+          assert.equal(
+            run.status,
+            0,
+            `composer run-script ${script}:\n${run.stdout}\n${run.stderr}`,
+          );
+        }
+      },
+    );
 
     test("no run writes into the host", () => {
       assert.deepEqual(changedSince(path.join(HOST_DIR, "vendor"), started), []);

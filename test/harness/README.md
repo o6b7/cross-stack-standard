@@ -53,7 +53,8 @@ The two runs differ by exactly the violation layer, so the violation is what mak
 fail. Building a work directory:
 
 1. Copy the host: included hosts into their subdirectories, then the host's own files
-   (`host.json` is never copied). Directories listed in `copy.hardlink` are hard-linked.
+   (`host.json` is never copied), then the kit files the host lists in `kit`, from the
+   repository. Directories listed in `copy.hardlink` are hard-linked.
 2. Apply each layer in order: its files, then `rename`, `remove` and `manifestOverlay`.
 3. Git hosts: `git init`, commit everything as `chore: initial fixture state`; then commit
    every layer's `base/` directory, then every layer's `head/` directory (when declared).
@@ -84,8 +85,10 @@ contains a rule id), so a path can never count as a printed id. Exit codes decid
 text is only searched for ids.
 
 Every result records `inputs`, a fingerprint of the rule's registry entry, its fixture
-directories and the host definition; `check-registry --fixture-report` recomputes it, so a report
-from before a change to any of them is rejected as stale.
+directories, the host definition, all of the kit directory the host copies files from, and the
+gate's own implementation (the plugin's hook scripts for hook gates, the kit's tool for script
+gates); `check-registry --fixture-report` recomputes it, so a report from before a change to any
+of them is rejected as stale.
 
 ## fixture.json
 
@@ -115,22 +118,23 @@ in a violation or clean-overlay fixture, `"../../../../schemas/fixture.schema.js
 
 ## host.json
 
-| Field            | Meaning                                                                                                                                                                                                          |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `name`           | Required. Equals the directory name.                                                                                                                                                                             |
-| `description`    | Required. One line.                                                                                                                                                                                              |
-| `git`            | `true` makes every work directory a scratch git repository (see step 3 above).                                                                                                                                   |
-| `include`        | `[{ "host": "<name>", "into": "<dir>" }]`: copy another host into a subdirectory (with its own copy rules, setup and prepare).                                                                                   |
-| `setup`          | Argv arrays run **once per runner invocation**, in the host directory, before the host's first run: install dependencies here. Keep them idempotent and offline-friendly.                                        |
-| `setupTimeoutMs` | Timeout of each setup command (default 600000).                                                                                                                                                                  |
-| `prepare`        | Argv arrays run in **every work directory** after the layers and commits, before the gate (for example `composer dump-autoload`).                                                                                |
-| `copy.hardlink`  | Directories hard-linked into each work directory (`node_modules`, `vendor`). A missing directory is an error: run the setup first.                                                                               |
-| `copy.detach`    | Paths inside a hard-linked directory that are copied instead (files a tool rewrites in place).                                                                                                                   |
-| `copy.exclude`   | Patterns not copied. Without `/` a pattern matches a name at any depth; with `/` it matches the full relative path; `*` matches within one segment.                                                              |
-| `vars`           | Named templates, used as `{name}`. They may use the built-in placeholders. `--var name=value` overrides one for a run (use an absolute path).                                                                    |
-| `env`            | Environment templates for setup, prepare and gates.                                                                                                                                                              |
-| `timeoutMs`      | Default gate timeout for this host (default 120000; `--timeout` overrides).                                                                                                                                      |
-| `gates.<kind>`   | The command for each gate kind: `argv` (required), `cwd`, `env`, `stdin` (a file piped to the gate, for hook entry points), `junit` (the JUnit report the gate writes; see above), `timeoutMs`, `failExitCodes`. |
+| Field            | Meaning                                                                                                                                                                                                                                                                                                                                                       |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`           | Required. Equals the directory name.                                                                                                                                                                                                                                                                                                                          |
+| `description`    | Required. One line.                                                                                                                                                                                                                                                                                                                                           |
+| `git`            | `true` makes every work directory a scratch git repository (see step 3 above).                                                                                                                                                                                                                                                                                |
+| `include`        | `[{ "host": "<name>", "into": "<dir>" }]`: copy another host into a subdirectory (with its own copy rules, setup and prepare).                                                                                                                                                                                                                                |
+| `setup`          | Argv arrays run **once per runner invocation**, in the host directory, before the host's first run: install dependencies here. Keep them idempotent and offline-friendly.                                                                                                                                                                                     |
+| `setupTimeoutMs` | Timeout of each setup command (default 600000).                                                                                                                                                                                                                                                                                                               |
+| `prepare`        | Argv arrays run in **every work directory** after the layers and commits, before the gate (for example `composer dump-autoload`).                                                                                                                                                                                                                             |
+| `copy.hardlink`  | Directories hard-linked into each work directory (`node_modules`, `vendor`). A missing directory is an error: run the setup first.                                                                                                                                                                                                                            |
+| `copy.detach`    | Paths inside a hard-linked directory that are copied instead (files a tool rewrites in place).                                                                                                                                                                                                                                                                |
+| `copy.exclude`   | Patterns not copied. Without `/` a pattern matches a name at any depth; with `/` it matches the full relative path; `*` matches within one segment.                                                                                                                                                                                                           |
+| `kit`            | `{ "from": "<repository dir>", "paths": ["<path>", …] }`: kit files copied into every work directory after the host's own, so runs use the files the kit ships and the host keeps no copy of them. A kit directory merges into the host's directory of the same name; a kit file replaces the host's file. A listed path the kit does not have fails the run. |
+| `vars`           | Named templates, used as `{name}`. They may use the built-in placeholders. `--var name=value` overrides one for a run (use an absolute path).                                                                                                                                                                                                                 |
+| `env`            | Environment templates for setup, prepare and gates.                                                                                                                                                                                                                                                                                                           |
+| `timeoutMs`      | Default gate timeout for this host (default 120000; `--timeout` overrides).                                                                                                                                                                                                                                                                                   |
+| `gates.<kind>`   | The command for each gate kind: `argv` (required), `cwd`, `env`, `stdin` (a file piped to the gate, for hook entry points), `junit` (the JUnit report the gate writes; see above), `timeoutMs`, `failExitCodes`.                                                                                                                                              |
 
 Gate kinds: `eslint`, `depcruise`, `vitest`, `jest`, `pest`, `phpstan`, `script`, `ci`, `hook`.
 A rule whose gate kind the host does not map fails with a clear message.
@@ -248,12 +252,21 @@ mapping, the routing and a run through the fixture runner.
 
 ## The Laravel host
 
-`laravel` is the smallest Laravel 13 app that runs the Laravel track's gates: API routing only
-(`routes/api.php` is empty; fixtures add the routes their gates check), Sanctum, the `User` model,
-and Pest 5 with the Laravel plugin, Larastan and Pint as dev dependencies. `composer.lock` is
-committed, and its versions are recorded in `docs/maintainers/verified-versions.md`. It needs
-PHP 8.4 or later and Composer 2.
+`laravel` is the smallest Laravel 13 app that runs the Laravel track's gates, in the state that
+adopting the Standard's Laravel kit leaves a project in: API routing only (`routes/api.php` is
+empty; fixtures add the routes their gates check), Sanctum, the `User` model, an empty
+`database/`, and Pest 5 with the Laravel plugin, Larastan, Pint and the kit's gate package as dev
+dependencies. `composer.lock` is committed, and its versions are recorded in
+`docs/maintainers/verified-versions.md`. It needs PHP 8.4 or later and Composer 2.
 
+- **Kit.** Every work directory gets the kit's `phpstan.neon.dist`, `pint.json` and `tests/` from
+  `plugins/cross-stack-standard/templates/laravel/` (`kit` in `host.json`), so a gate runs with the
+  configuration and the tests the kit ships, and the host keeps no copy of them. The host carries
+  what adoption merges and installs: the kit's Composer scripts (`composer.merge.json`), its
+  `phpunit.xml` settings (`failOnIncomplete`, `failOnRisky` and `force="true"` on every `<env>`),
+  strict types in every PHP file (one run of Pint with the kit's `pint.json`), and the gate
+  package, which Composer installs from the kit's copy through a `path` repository, at version
+  `dev-kit`. A gate test belongs in the kit's `tests/`, never in the host.
 - **Setup.** `composer install` runs once per invocation and fills `vendor/` (about 150 MB). On
   Windows, `composer` is a `.bat` shim the runner cannot spawn without a shell: run
   `composer install` in `test/harness/laravel` yourself and pass `--skip-setup`.
@@ -290,9 +303,11 @@ A Pest gate is a test whose description is exactly the registry gate's `id`, suc
   SQLite database, array cache and session).
 
 `test/scripts/fixtures-runner/laravel-host.test.mjs` runs the real host on probe fixtures: a clean
-pass, a caught violation, an exception that is not a verdict, and no write into the host. It
-skips when PHP or `vendor/` is missing; `CROSS_STACK_REQUIRE_LARAVEL_HOST=1`, set in CI's
-fixtures job, turns that skip into a failure.
+pass, a caught violation, an exception that is not a verdict, and no write into the host. It also
+checks that the host carries the kit's merges and keeps no copy of a kit file, and runs the kit's
+`check` and `check:fast` scripts in a work directory with no fixture layers. It skips when PHP or
+`vendor/` is missing, and the check scripts also when Composer is;
+`CROSS_STACK_REQUIRE_LARAVEL_HOST=1`, set in CI's fixtures job, turns those skips into failures.
 
 ## Adding a host
 

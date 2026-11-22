@@ -62,10 +62,14 @@ Security. A release renames that section to the version and its date.
   scaffold's pin disagrees with it. `audit` runs the check as evidence for SEC-045, which stays
   REVIEW until the web track's `check` chain runs it.
 - The `laravel` harness host (`test/harness/laravel/`), for the Laravel track's Pest gates: a
-  Laravel 13 JSON API with Pest 5, Larastan and Pint, a committed `composer.lock` and a
-  hard-linked `vendor/`. Pest runs only the test named after the gate id, in compact output, and
-  writes a JUnit report; an exception inside the test is never a caught violation. CI's fixtures
-  job installs the host and runs its test on probe fixtures. No rule uses the host yet.
+  Laravel 13 JSON API in the state that adopting the Laravel kit leaves a project in, with Pest 5,
+  Larastan, Pint and the kit's gate package, a committed `composer.lock` and a hard-linked
+  `vendor/`. Every work directory gets the kit's configuration and tests from the plugin; the host
+  carries the kit's Composer scripts and PHPUnit settings, and its PHP files declare strict types.
+  Pest runs only the test named after the gate id, in compact output, and writes a JUnit report;
+  an exception inside the test is never a caught violation. CI's fixtures job installs the host,
+  runs its test on probe fixtures and runs the kit's `check` and `check:fast` scripts in it. No
+  rule uses the host yet.
 - The Laravel gate package, `packages/laravel/` (Composer package
   `o6b7/cross-stack-standard-laravel`), which the plugin build vendors into the kit at
   `templates/laravel/vendor/laravel/`. Its `Manifest` and `Allowlist` classes read the project's
@@ -73,6 +77,16 @@ Security. A release renames that section to the version and its date.
   Laravel PHPStan rules will register. CI's fixtures job runs the package's Pest tests, PHPStan at
   level max and Pint, and compares what the classes read with what the project tool reads from
   the same files. `adopt` does not install the package yet, and no gate uses it yet.
+- The Laravel kit's templates in `templates/laravel/`: `phpstan.neon.dist` (Larastan and the gate
+  package's extension at level 8 over `app`, `database`, `routes` and `tests`), `pint.json` (the
+  `laravel` preset plus `declare_strict_types`), `tests/Unit/ArchTest.php` for the architecture
+  gates, and two merges: `phpunit.merge.xml` (an incomplete or a risky test fails the run, and
+  every `<env>` is forced) and `composer.merge.json` (the `lint`, `format`, `analyse`, `test`,
+  `check` and `check:fast` scripts). The templates' README says where each one lands. `adopt`
+  does not apply them yet.
+- A `kit` field in a fixture host's `host.json`: kit files that the fixture runner copies into
+  every work directory after the host's own, so fixture runs use the files the kit ships. The
+  fingerprint of each result covers the whole kit directory the host copies from.
 
 ### Changed
 

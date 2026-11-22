@@ -1,3 +1,7 @@
 <?php
 
-pest()->extend(Tests\TestCase::class)->in('Feature');
+declare(strict_types=1);
+
+use Tests\TestCase;
+
+pest()->extend(TestCase::class)->in('Feature');

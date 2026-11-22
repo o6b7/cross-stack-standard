@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "b8391f69a0944daf529a7977788605f0",
+    "content-hash": "ba1c27ae858ede0d47ba77229c30a505",
     "packages": [
         {
             "name": "brick/math",
@@ -7024,6 +7024,73 @@
             "time": "2026-11-10T17:06:52+00:00"
         },
         {
+            "name": "o6b7/cross-stack-standard-laravel",
+            "version": "dev-kit",
+            "dist": {
+                "type": "path",
+                "url": "../../../plugins/cross-stack-standard/templates/laravel/vendor/laravel",
+                "reference": "c5de1f8ca2dd17f5e61a7245c695f2124e110bea"
+            },
+            "require": {
+                "php": "^8.3"
+            },
+            "require-dev": {
+                "laravel/pint": "^1.27",
+                "pestphp/pest": "^5.3",
+                "phpstan/phpstan": "^2.3"
+            },
+            "type": "library",
+            "extra": {
+                "phpstan": {
+                    "includes": [
+                        "extension.neon"
+                    ]
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "CrossStackStandard\\Laravel\\": "src/"
+                }
+            },
+            "scripts": {
+                "analyse": [
+                    "phpstan analyse --no-progress"
+                ],
+                "lint": [
+                    "pint --test"
+                ],
+                "test": [
+                    "pest"
+                ]
+            },
+            "license": [
+                "MIT"
+            ],
+            "authors": [
+                {
+                    "name": "Qusai Abdullah",
+                    "email": "qusaii.abdullah@gmail.com",
+                    "homepage": "https://github.com/o6b7"
+                }
+            ],
+            "description": "Helpers for the Cross-Stack Standard's Pest gates and its PHPStan extension, for Laravel JSON APIs.",
+            "homepage": "https://github.com/o6b7/cross-stack-standard",
+            "keywords": [
+                "architecture",
+                "laravel",
+                "pest",
+                "phpstan",
+                "standard"
+            ],
+            "support": {
+                "issues": "https://github.com/o6b7/cross-stack-standard/issues",
+                "source": "https://github.com/o6b7/cross-stack-standard/tree/main/packages/laravel"
+            },
+            "transport-options": {
+                "relative": true
+            }
+        },
+        {
             "name": "pestphp/pest",
             "version": "v5.3.7",
             "source": {
@@ -9674,7 +9741,9 @@
     ],
     "aliases": [],
     "minimum-stability": "stable",
-    "stability-flags": {},
+    "stability-flags": {
+        "o6b7/cross-stack-standard-laravel": 20
+    },
     "prefer-stable": true,
     "prefer-lowest": false,
     "platform": {

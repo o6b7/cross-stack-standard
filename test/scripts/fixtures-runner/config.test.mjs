@@ -316,6 +316,14 @@ describe("host.json", () => {
   test("validateHost normalises a valid definition", () => {
     const host = validateHost(valid, where);
     assert.equal(host.git, false);
+    assert.equal(host.kit, null);
+    assert.deepEqual(
+      validateHost(
+        { ...valid, kit: { from: "plugins/p/templates/t", paths: ["a.json", "tests"] } },
+        where,
+      ).kit,
+      { from: "plugins/p/templates/t", paths: ["a.json", "tests"] },
+    );
     assert.deepEqual(host.gates.pest, {
       argv: ["php", "vendor/bin/pest", ["--filter", "{discriminator}"]],
       cwd: null,
@@ -352,6 +360,18 @@ describe("host.json", () => {
     ],
     [{ ...valid, git: "yes" }, /git must be a boolean/],
     [{ ...valid, timeoutMs: 0 }, /timeoutMs must be a positive integer/],
+    [{ ...valid, kit: ["tests"] }, /kit must be an object/],
+    [{ ...valid, kit: { from: "k", paths: ["a"], copy: true } }, /kit has unknown key "copy"/],
+    [
+      { ...valid, kit: { from: "../templates", paths: ["a"] } },
+      /kit\.from must be a relative path from the repository root/,
+    ],
+    [{ ...valid, kit: { from: "k" } }, /kit\.paths must name at least one path/],
+    [
+      { ...valid, kit: { from: "k", paths: ["/tests"] } },
+      /kit\.paths\[0\] is not a valid relative path/,
+    ],
+    [{ ...valid, kit: { from: "k", paths: ["a", "a"] } }, /kit\.paths must not repeat a path/],
   ];
   for (const [raw, message] of invalid) {
     test(`validateHost rejects: ${message.source}`, () => {

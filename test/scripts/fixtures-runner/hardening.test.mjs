@@ -258,6 +258,53 @@ describe(
   },
 );
 
+/**
+ * A root with one rule, one host and a gate script written by the test. `host` adds fields to the
+ * host's host.json.
+ */
+function probeRoot(t, gateSource, { idPattern, host = {} } = {}) {
+  const root = tempDir(t);
+  const write = (rel, text) => {
+    fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
+    fs.writeFileSync(path.join(root, rel), text);
+  };
+  const rule = {
+    id: "PROC-010",
+    title: "probe",
+    track: "shared",
+    tier: 1,
+    module: null,
+    enforcement: "FORCED",
+    gate: { kind: "script", id: "probe-gate" },
+    evasions: [],
+    decision: "0001",
+    defaultEnabled: true,
+    since: "1.0.0",
+    configurable: [],
+    summary: "probe",
+  };
+  write("registry/rules.json", JSON.stringify({ version: 1, rules: [rule] }));
+  write("gate.mjs", gateSource);
+  write(
+    "test/harness/probe/host.json",
+    JSON.stringify({
+      name: "probe",
+      description: "probe host",
+      gates: {
+        script: { argv: ["{node}", "{repoRoot}/gate.mjs", "{workdir}"], failExitCodes: [1] },
+      },
+      ...host,
+    }),
+  );
+  write("test/fixtures/shared/clean/fixture.json", JSON.stringify({ hosts: ["probe"] }));
+  write(
+    "test/fixtures/shared/violations/PROC-010/fixture.json",
+    JSON.stringify({ hosts: ["probe"], ...(idPattern ? { expect: { idPattern } } : {}) }),
+  );
+  write("test/fixtures/shared/violations/PROC-010/marker.txt", "violation\n");
+  return { root, rule, write };
+}
+
 describe("cleanup never aborts the matrix", () => {
   test("removeTree removes read-only directories", (t) => {
     const dir = path.join(tempDir(t), "w");
@@ -267,49 +314,6 @@ describe("cleanup never aborts the matrix", () => {
     assert.deepEqual(removeTree(dir), { ok: true, error: null });
     assert.equal(fs.existsSync(dir), false);
   });
-
-  /** A root with one rule, one host and a gate script written by the test. */
-  function probeRoot(t, gateSource, { idPattern } = {}) {
-    const root = tempDir(t);
-    const write = (rel, text) => {
-      fs.mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
-      fs.writeFileSync(path.join(root, rel), text);
-    };
-    const rule = {
-      id: "PROC-010",
-      title: "probe",
-      track: "shared",
-      tier: 1,
-      module: null,
-      enforcement: "FORCED",
-      gate: { kind: "script", id: "probe-gate" },
-      evasions: [],
-      decision: "0001",
-      defaultEnabled: true,
-      since: "1.0.0",
-      configurable: [],
-      summary: "probe",
-    };
-    write("registry/rules.json", JSON.stringify({ version: 1, rules: [rule] }));
-    write("gate.mjs", gateSource);
-    write(
-      "test/harness/probe/host.json",
-      JSON.stringify({
-        name: "probe",
-        description: "probe host",
-        gates: {
-          script: { argv: ["{node}", "{repoRoot}/gate.mjs", "{workdir}"], failExitCodes: [1] },
-        },
-      }),
-    );
-    write("test/fixtures/shared/clean/fixture.json", JSON.stringify({ hosts: ["probe"] }));
-    write(
-      "test/fixtures/shared/violations/PROC-010/fixture.json",
-      JSON.stringify({ hosts: ["probe"], ...(idPattern ? { expect: { idPattern } } : {}) }),
-    );
-    write("test/fixtures/shared/violations/PROC-010/marker.txt", "violation\n");
-    return { root, rule };
-  }
 
   test("a gate that leaves a read-only directory still gets its verdict", async (t) => {
     const { root } = probeRoot(
@@ -378,6 +382,76 @@ describe("cleanup never aborts the matrix", () => {
     assert.equal(
       stableStringify({ b: 1, a: [2, { d: 3, c: 4 }] }),
       '{"a":[2,{"c":4,"d":3}],"b":1}',
+    );
+  });
+});
+
+describe("a host's kit files", () => {
+  const KIT = "plugins/demo/templates/probe";
+  // Exits 2 (an error, never a verdict) unless the work directory holds the host's files with
+  // the kit's listed paths copied over them, and nothing else from the kit.
+  const checkKit = [
+    'import fs from "node:fs";',
+    'import path from "node:path";',
+    "const work = process.argv[2];",
+    'const read = (rel) => fs.readFileSync(path.join(work, rel), "utf8");',
+    "const expected =",
+    '  read("config.txt") === "kit\\n" &&',
+    '  read("tests/Host.txt") === "host\\n" &&',
+    '  read("tests/Unit/Kit.txt") === "kit\\n" &&',
+    '  !fs.existsSync(path.join(work, "README.md"));',
+    "if (!expected) process.exit(2);",
+    'if (fs.existsSync(path.join(work, "marker.txt"))) { console.log("PROC-010 violation"); process.exit(1); }',
+    "",
+  ].join("\n");
+
+  function kitRoot(t) {
+    const probe = probeRoot(t, checkKit, {
+      host: { kit: { from: KIT, paths: ["config.txt", "tests"] } },
+    });
+    probe.write("test/harness/probe/config.txt", "host\n");
+    probe.write("test/harness/probe/tests/Host.txt", "host\n");
+    probe.write(`${KIT}/config.txt`, "kit\n");
+    probe.write(`${KIT}/tests/Unit/Kit.txt`, "kit\n");
+    probe.write(`${KIT}/README.md`, "not listed, so not copied\n");
+    return probe;
+  }
+
+  test("replace the host's file at the same path and merge into its directories", async (t) => {
+    const { root } = kitRoot(t);
+    const run = await runFixtures({ root, tempDir: path.join(root, "tmp"), jobs: 1 });
+    assert.equal(run.results.length, 1);
+    assert.equal(run.results[0].ok, true, JSON.stringify(run.results[0], null, 2));
+    assert.equal(
+      fs.readFileSync(path.join(root, "test", "harness", "probe", "config.txt"), "utf8"),
+      "host\n",
+      "the host's own file is not written",
+    );
+  });
+
+  test("a listed path that the kit does not have fails the run with its name", async (t) => {
+    const { root } = kitRoot(t);
+    fs.rmSync(path.join(root, ...KIT.split("/"), "config.txt"));
+    const run = await runFixtures({ root, tempDir: path.join(root, "tmp"), jobs: 1 });
+    assert.equal(run.results[0].ok, false);
+    assert.match(
+      JSON.stringify(run.results[0]),
+      /test\/harness\/probe\/host\.json: kit path \\"plugins\/demo\/templates\/probe\/config\.txt\\" does not exist/,
+    );
+  });
+
+  test("the whole kit directory is part of the fixture fingerprint", (t) => {
+    const { root, rule, write } = kitRoot(t);
+    const dirs = {
+      fixturesDir: path.join(root, "test", "fixtures"),
+      harnessDir: path.join(root, "test", "harness"),
+    };
+    const before = fixtureInputsDigest({ rule, hostName: "probe", ...dirs });
+    write(`${KIT}/README.md`, "changed\n");
+    assert.notEqual(
+      fixtureInputsDigest({ rule, hostName: "probe", ...dirs }),
+      before,
+      "a kit file the host reaches without copying it, such as a package it installs",
     );
   });
 });

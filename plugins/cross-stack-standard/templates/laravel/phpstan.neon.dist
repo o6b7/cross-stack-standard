@@ -1,0 +1,26 @@
+# cross-stack-standard v0.2.0-dev.0
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Qusai Abdullah
+# Copied to phpstan.neon.dist by /cross-stack-standard:adopt and replaced by
+# /cross-stack-standard:upgrade.
+#
+# Larastan with the Standard's own PHPStan rules, at level 8 over the application, the database
+# layer, the routes and the tests. config/ is left out because the skeleton's own configuration
+# files fail from level 7 up. An existing project starts at level 6 instead, with its current
+# errors in a committed phpstan-baseline.neon that this file includes. The level never goes down,
+# and the two report settings stay on: a baseline entry that no longer matches fails the run, and
+# every inline ignore states its reason.
+
+includes:
+    - vendor/larastan/larastan/extension.neon
+    - vendor/o6b7/cross-stack-standard-laravel/extension.neon
+
+parameters:
+    level: 8
+    paths:
+        - app
+        - database
+        - routes
+        - tests
+    reportUnmatchedIgnoredErrors: true
+    reportIgnoresWithoutComments: true

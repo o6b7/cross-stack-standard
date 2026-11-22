@@ -509,10 +509,13 @@ jobs:
       - name: Install repository tooling
         run: npm ci --ignore-scripts
 
+      - name: The Laravel harness host's composer.json is valid and its lockfile current
+        run: composer validate --strict --working-dir test/harness/laravel
+
       - name: Install the Laravel harness host
         run: composer install --no-interaction --no-progress --working-dir test/harness/laravel
 
-      - name: The Laravel harness host runs Pest gates
+      - name: The Laravel harness host runs Pest gates and passes the kit's check scripts
         env:
           CROSS_STACK_REQUIRE_LARAVEL_HOST: "1"
         run: node --test test/scripts/fixtures-runner/laravel-host.test.mjs

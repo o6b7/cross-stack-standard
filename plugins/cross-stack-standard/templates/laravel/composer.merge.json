@@ -1,0 +1,21 @@
+{
+  "scripts": {
+    "lint": "pint --test",
+    "format": "pint",
+    "analyse": "phpstan analyse --no-progress --memory-limit=1G",
+    "test": [
+      "@php artisan config:clear --ansi @no_additional_args",
+      "@php artisan test --fail-on-incomplete"
+    ],
+    "check": ["@lint", "@analyse", "@test"],
+    "check:fast": ["@lint", "@analyse", "@test"]
+  },
+  "scripts-descriptions": {
+    "lint": "Checks the formatting with Pint, without changing any file.",
+    "format": "Formats the code with Pint.",
+    "analyse": "Runs PHPStan with Larastan at the level phpstan.neon.dist sets.",
+    "test": "Runs the test suite with configuration uncached; an incomplete test fails it.",
+    "check": "Runs every check CI runs, in the same order.",
+    "check:fast": "The checks the Stop gate runs before Claude ends a turn."
+  }
+}
