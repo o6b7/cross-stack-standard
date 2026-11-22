@@ -112,6 +112,10 @@ Security. A release renames that section to the version and its date.
 - A `kit` field in a fixture host's `host.json`: kit files that the fixture runner copies into
   every work directory after the host's own, so fixture runs use the files the kit ships. The
   fingerprint of each result covers the whole kit directory the host copies from.
+- `.gitleaks.toml`, which the pre-commit hook and CI load: gitleaks' default rules, with one
+  allowlist for the SHA-256 values in the generated template-hash manifests, which the generic
+  API-key rule reads as keys when a template's name contains a word like auth. A value there that
+  is not a SHA-256 is still reported.
 
 ### Changed
 
