@@ -51,6 +51,16 @@ Security. A release renames that section to the version and its date.
   users, and never runs in CI. The first round found that the plugin changed one outcome in six:
   with it, Claude used the installed spatie/laravel-query-builder, and without it, Claude wrote
   the filters by hand; in the other five cases both arms wrote correct code.
+- The project tool's `check-next-floor` (SEC-045, ADR 0071) fails when a lockfile resolves `next`
+  below the lowest patched 16.x release, or when a `package.json` declares a range that allows one.
+  It reads `package-lock.json`, `npm-shrinkwrap.json`, `pnpm-lock.yaml`, `yarn.lock` (Yarn 1 and
+  Berry) and a text `bun.lock`, and checks the `next` overrides and resolutions too. A prerelease,
+  a release of an older line, an alias of another package, a source other than the registry, a
+  binary `bun.lockb` and a missing lockfile fail as well. The floor lives in the new
+  `schemas/security-floors.json`, copied to the plugin's `data/` and embedded in the tool; a
+  freshness test fails when the version ledger, a template's `next` range or the new-project
+  scaffold's pin disagrees with it. `audit` runs the check as evidence for SEC-045, which stays
+  REVIEW until the web track's `check` chain runs it.
 
 ### Changed
 

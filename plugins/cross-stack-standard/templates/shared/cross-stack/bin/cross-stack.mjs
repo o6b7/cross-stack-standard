@@ -1247,6 +1247,698 @@ export function detectReport({ root }) {
 }
 
 // ---------------------------------------------------------------------------------------------
+// Next.js security floor
+// ---------------------------------------------------------------------------------------------
+//
+// SEC-045: a project that depends on Next.js resolves it at or above the lowest patched release of
+// its major line. The floors are the Standard's schemas/security-floors.json, embedded in the
+// generated block. Two things decide the installed version, and the check reads both: the
+// lockfile, which a frozen install (npm ci) installs exactly, and the range package.json declares,
+// which an install that rewrites the lockfile resolves again. Every release the range allows must
+// meet the floor, so neither kind of install can land below it.
+
+/** Lockfiles the floor check reads, in the order it reports them. */
+export const LOCKFILES = Object.freeze([
+  "package-lock.json",
+  "npm-shrinkwrap.json",
+  "pnpm-lock.yaml",
+  "yarn.lock",
+  "bun.lock",
+  "bun.lockb",
+]);
+
+/** Largest lockfile the floor check reads, in bytes. */
+const MAX_LOCKFILE_BYTES = 64 * 1024 * 1024;
+
+/** Dependency blocks that install `next`; a package that only peers on it installs nothing. */
+const INSTALLING_BLOCKS = ["dependencies", "devDependencies", "optionalDependencies"];
+
+const RELEASE_VERSION = /^\d+\.\d+\.\d+$/;
+const PRERELEASE_VERSION = /^\d+\.\d+\.\d+-[0-9A-Za-z.-]+$/;
+
+/** A registry tarball of next, as npm and Yarn 1 record it in `resolved`. */
+const NEXT_TARBALL = /\/next\/-\/next-[^/]+\.tgz(?:[?#].*)?$/;
+
+/**
+ * One `next` entry of a lockfile: the version it resolves and the line of the entry. `alias`
+ * names the package an alias installs under the name `next`; `from` is a source other than a
+ * registry release (a Git repository, a tarball URL, a local directory).
+ *
+ * @typedef {{ version: string, line: number, alias?: string, from?: string }} LockedNext
+ * @typedef {{ versions: LockedNext[] } | { error: string, line: number }} LockRead
+ */
+
+function stripBom(text) {
+  return text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
+}
+
+function textLines(text) {
+  return stripBom(text).split(/\r?\n/);
+}
+
+/**
+ * The `next` entries of an npm lockfile (package-lock.json or npm-shrinkwrap.json): the
+ * `node_modules/next` packages of lockfileVersion 2 and 3, or the nested `dependencies` of
+ * lockfileVersion 1.
+ *
+ * @param {string} text
+ * @returns {LockRead}
+ */
+export function npmLockNextVersions(text) {
+  const source = stripBom(text);
+  let lock;
+  try {
+    lock = JSON.parse(source);
+  } catch (error) {
+    const { line, message } = describeJsonError(source, error);
+    return { error: message, line };
+  }
+  const lines = textLines(source);
+  const versions = [];
+  if (isPlainObject(lock?.packages)) {
+    const lineOfKey = new Map();
+    lines.forEach((line, index) => {
+      const key = /^\s*"([^"]*node_modules\/next)"\s*:/.exec(line)?.[1];
+      if (key !== undefined && !lineOfKey.has(key)) lineOfKey.set(key, index + 1);
+    });
+    for (const [key, entry] of Object.entries(lock.packages)) {
+      if (!/(?:^|\/)node_modules\/next$/.test(key) || !isPlainObject(entry)) continue;
+      const line = lineOfKey.get(key) ?? 1;
+      const version = typeof entry.version === "string" ? entry.version : "";
+      const resolved = typeof entry.resolved === "string" ? entry.resolved : null;
+      if (typeof entry.name === "string" && entry.name !== "next") {
+        versions.push({ version, line, alias: entry.name });
+      } else if (entry.link === true) {
+        versions.push({ version, line, from: resolved ?? "a linked directory" });
+      } else if (resolved !== null && !NEXT_TARBALL.test(resolved)) {
+        versions.push({ version, line, from: resolved });
+      } else {
+        versions.push({ version, line });
+      }
+    }
+  } else if (isPlainObject(lock?.dependencies)) {
+    // lockfileVersion 1 nests `dependencies` objects keyed by package name; a depth-first walk
+    // meets the `next` entries in the order they appear in the text. A Git or file dependency
+    // records its source as the version, which is then not a release.
+    const entryLines = [];
+    lines.forEach((line, index) => {
+      if (/^\s*"next"\s*:\s*\{/.test(line)) entryLines.push(index + 1);
+    });
+    let seen = 0;
+    const visit = (dependencies) => {
+      for (const [name, entry] of Object.entries(dependencies)) {
+        if (!isPlainObject(entry)) continue;
+        if (name === "next") {
+          const line = entryLines[seen] ?? 1;
+          seen += 1;
+          const version = typeof entry.version === "string" ? entry.version : "";
+          const alias = /^npm:((?:@[^/@]+\/)?[^@/]+)@(.+)$/.exec(version);
+          if (alias === null) versions.push({ version, line });
+          else if (alias[1] === "next") versions.push({ version: alias[2], line });
+          else versions.push({ version: alias[2], line, alias: alias[1] });
+        }
+        if (isPlainObject(entry.dependencies)) visit(entry.dependencies);
+      }
+    };
+    visit(lock.dependencies);
+  }
+  return { versions };
+}
+
+/**
+ * The `next` entries of a pnpm-lock.yaml: the `next@…` keys of its `packages` and `snapshots`
+ * sections (`/next@…` and `/next/…` in older lockfile versions), including a snapshot written on
+ * one line as `next@…: {}`. A key that names no release, such as a Git tarball, keeps its text
+ * as the version.
+ *
+ * @param {string} text
+ * @returns {LockRead}
+ */
+export function pnpmLockNextVersions(text) {
+  const versions = [];
+  let section = null;
+  textLines(text).forEach((line, index) => {
+    const top = /^([A-Za-z][\w-]*):/.exec(line);
+    if (top) {
+      section = top[1];
+      return;
+    }
+    if (section !== "packages" && section !== "snapshots") return;
+    const key = /^ {2}(['"]?)\/?next[@/](.+?)\1:(?:\s+\{\})?\s*$/.exec(line);
+    if (key === null) return;
+    const release = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?=[(_]|$)/.exec(key[2]);
+    versions.push({ version: release === null ? key[2] : release[0], line: index + 1 });
+  });
+  return { versions };
+}
+
+/** What a yarn.lock descriptor after `next@` installs: next itself, an alias, or another source. */
+function yarnDescriptorKind(range) {
+  const alias = /^npm:((?:@[^/@]+\/)?[^@/]+)@/.exec(range);
+  if (alias !== null)
+    return alias[1] === "next" ? { kind: "next" } : { kind: "alias", name: alias[1] };
+  if (range.startsWith("npm:") || range.startsWith("patch:next@npm%3A") || !/[:/]/.test(range)) {
+    return { kind: "next" };
+  }
+  return { kind: "from", source: range };
+}
+
+/**
+ * The `next` entries of a yarn.lock (Yarn 1 and Yarn Berry): the `version` line of every entry
+ * whose header names a `next@` descriptor. A registry range, a dist-tag and a Yarn patch of a
+ * registry release are next itself; `next@npm:<package>@<range>` is an alias; any other protocol
+ * or URL is another source.
+ *
+ * @param {string} text
+ * @returns {LockRead}
+ */
+export function yarnLockNextVersions(text) {
+  const versions = [];
+  let entry = null;
+  const finish = () => {
+    if (entry?.version !== undefined) {
+      const { kind } = entry;
+      versions.push({
+        version: entry.version,
+        line: entry.line,
+        ...(kind.kind === "alias" ? { alias: kind.name } : {}),
+        ...(kind.kind === "from" ? { from: kind.source } : {}),
+      });
+    }
+    entry = null;
+  };
+  textLines(text).forEach((line, index) => {
+    if (line.trim() === "" || line.startsWith("#")) return;
+    if (!/^\s/.test(line)) {
+      finish();
+      const kinds = line
+        .replace(/:\s*$/, "")
+        .split(/,\s*/)
+        .map((descriptor) => descriptor.trim().replace(/^"|"$/g, ""))
+        .filter((descriptor) => descriptor.startsWith("next@"))
+        .map((descriptor) => yarnDescriptorKind(descriptor.slice("next@".length)));
+      if (kinds.length > 0) {
+        entry = { kind: kinds.find((kind) => kind.kind === "next") ?? kinds[0], line: index + 1 };
+      }
+      return;
+    }
+    if (entry === null || entry.version !== undefined) return;
+    const match = /^\s+version:?\s+"?([^"\s]+)"?\s*$/.exec(line);
+    if (match) {
+      entry.version = match[1];
+      entry.line = index + 1;
+    }
+  });
+  finish();
+  return { versions };
+}
+
+/**
+ * The `next` entries of a text bun.lock: its `packages` entries `"next": ["next@…", …]`,
+ * workspace-scoped keys (`"<workspace>/next"`) included. A scoped package whose name ends in
+ * `/next` is another package.
+ *
+ * @param {string} text
+ * @returns {LockRead}
+ */
+export function bunLockNextVersions(text) {
+  const versions = [];
+  textLines(text).forEach((line, index) => {
+    const match = /^\s*"((?:[^"]*\/)?)next"\s*:\s*\[\s*"((?:@[^@"/]+\/)?[^@"]+)@([^"]*)"/.exec(
+      line,
+    );
+    if (match === null || /^@[^/]+\/$/.test(match[1])) return;
+    const [, , name, version] = match;
+    versions.push({ version, line: index + 1, ...(name === "next" ? {} : { alias: name }) });
+  });
+  return { versions };
+}
+
+/** Floor majors in ascending order and the floor of the newest one. */
+function floorLines(floors) {
+  const majors = Object.keys(floors)
+    .map(Number)
+    .sort((a, b) => a - b);
+  return { majors, newest: majors.length === 0 ? null : floors[String(majors.at(-1))] };
+}
+
+/**
+ * What the floor says about one resolved version: null when it passes, else the problem. The
+ * floors name the lines the Standard supports: a release on a line newer than every floor passes
+ * (the data predates it); one on an older line, or between floors, fails. A prerelease fails: a
+ * canary of a later minor can predate the fix, and the floors name releases only.
+ *
+ * @param {string} version
+ * @param {Record<string, string>} floors  Lowest patched release per major, keyed by the major.
+ * @returns {string | null}
+ */
+export function nextFloorProblem(version, floors) {
+  const { majors, newest } = floorLines(floors);
+  if (newest === null) return null;
+  const major = Number(version.split(".")[0]);
+  const floor = floors[String(major)] ?? newest;
+  if (PRERELEASE_VERSION.test(version)) {
+    return `next ${version} is a prerelease, which the security floor does not cover; pin a release at or above ${floor}`;
+  }
+  if (!RELEASE_VERSION.test(version)) {
+    return `next resolves to "${version}", which is not a release version, so the security floor cannot be checked; pin a release at or above ${floor}`;
+  }
+  if (Object.hasOwn(floors, String(major))) {
+    if (compareVersions(version, floor) >= 0) return null;
+    return `next ${version} is below the security floor ${floor} for Next.js ${major}.x; upgrade next to ${floor} or later`;
+  }
+  if (major > majors.at(-1)) return null;
+  return `next ${version} is on Next.js ${major}.x, which the Standard does not support; upgrade next to ${newest} or later`;
+}
+
+/** The problem with one lockfile entry, or null. */
+function lockedNextProblem(locked, floors) {
+  if (locked.alias !== undefined) {
+    return `installs ${locked.alias}@${locked.version} under the name next, so the security floor cannot be checked; depend on next itself`;
+  }
+  if (locked.from !== undefined) {
+    return `installs next from ${locked.from}, not from a registry release, so the security floor cannot be checked; depend on a release of next`;
+  }
+  return nextFloorProblem(locked.version, floors);
+}
+
+// Version ranges, as npm reads them (https://docs.npmjs.com/cli/v11/using-npm/semver), reduced
+// to the releases they allow. A release is [major, minor, patch]; an interval has a `lo` bound
+// and a `hi` bound (null when unbounded), each inclusive or not.
+
+const PARTIAL_VERSION =
+  /^v?(\*|x|X|0|[1-9]\d*)(?:\.(\*|x|X|0|[1-9]\d*)(?:\.(\*|x|X|0|[1-9]\d*)(-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?)?)?$/;
+
+function compareReleases(a, b) {
+  return a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
+}
+
+/** The first release after the span of a partial version: [16, 4] at 1 is 16.5.0. */
+function bumpPart(parts, index) {
+  const release = [0, 0, 0];
+  for (let i = 0; i < index; i += 1) release[i] = parts[i];
+  release[index] = parts[index] + 1;
+  return release;
+}
+
+/** `16`, `16.4`, `16.4.x` or `16.4.5`: the numbers before the first wildcard. */
+function parsePartialVersion(text) {
+  const match = PARTIAL_VERSION.exec(text);
+  if (match === null) return null;
+  const parts = [];
+  for (const part of match.slice(1, 4)) {
+    if (part === undefined || /^[*xX]$/.test(part)) break;
+    parts.push(Number(part));
+  }
+  return { parts, prerelease: match[4] !== undefined };
+}
+
+/** The bounds one comparator sets: `{ lo?, hi? }`, or null when it allows nothing (`<*`). */
+function comparatorBounds(operator, parts) {
+  const n = parts.length;
+  const at = [parts[0] ?? 0, parts[1] ?? 0, parts[2] ?? 0];
+  const from = { at, inclusive: true };
+  if (n === 0) return operator === "<" || operator === ">" ? null : {};
+  const after = { at: bumpPart(parts, n - 1), inclusive: false };
+  switch (operator) {
+    case "":
+    case "=":
+      return { lo: from, hi: n === 3 ? { at, inclusive: true } : after };
+    case ">=":
+      return { lo: from };
+    case ">":
+      return { lo: n === 3 ? { at, inclusive: false } : { at: after.at, inclusive: true } };
+    case "<":
+      return { hi: { at, inclusive: false } };
+    case "<=":
+      return { hi: n === 3 ? { at, inclusive: true } : after };
+    case "~":
+    case "~>":
+      return { lo: from, hi: { at: bumpPart(parts, n === 1 ? 0 : 1), inclusive: false } };
+    default: {
+      // "^" allows changes that keep the left-most non-zero part (the last part when all are 0).
+      const index = parts.findIndex((part) => part !== 0);
+      return {
+        lo: from,
+        hi: { at: bumpPart(parts, index === -1 ? n - 1 : index), inclusive: false },
+      };
+    }
+  }
+}
+
+/**
+ * The intervals a range allows, one per `||` alternative that allows anything, and whether any
+ * comparator names a prerelease; null when the text is not a range (a dist-tag, a protocol, a
+ * URL or a typo).
+ */
+function parseVersionRange(range) {
+  const intervals = [];
+  let prerelease = false;
+  for (const alternative of range.split("||").map((part) => part.trim())) {
+    const comparators = [];
+    const hyphen = /^(\S+)\s+-\s+(\S+)$/.exec(alternative);
+    if (hyphen) {
+      const first = parsePartialVersion(hyphen[1]);
+      const last = parsePartialVersion(hyphen[2]);
+      if (first === null || last === null) return null;
+      comparators.push([">=", first], ["<=", last]);
+    } else if (alternative !== "") {
+      for (const token of alternative.replace(/(<=|>=|~>|[<>=~^])\s+/g, "$1").split(/\s+/)) {
+        const [, operator = "", version] = /^(<=|>=|~>|[<>=~^])?(.*)$/.exec(token);
+        const partial = parsePartialVersion(version);
+        if (partial === null) return null;
+        comparators.push([operator, partial]);
+      }
+    }
+    let lo = { at: [0, 0, 0], inclusive: true };
+    let hi = null;
+    let empty = false;
+    for (const [operator, partial] of comparators) {
+      prerelease ||= partial.prerelease;
+      const bounds = comparatorBounds(operator, partial.parts);
+      if (bounds === null) {
+        empty = true;
+        continue;
+      }
+      if (bounds.lo) {
+        const order = compareReleases(bounds.lo.at, lo.at);
+        if (order > 0 || (order === 0 && !bounds.lo.inclusive)) lo = bounds.lo;
+      }
+      if (bounds.hi) {
+        const order = hi === null ? -1 : compareReleases(bounds.hi.at, hi.at);
+        if (order < 0 || (order === 0 && !bounds.hi.inclusive)) hi = bounds.hi;
+      }
+    }
+    if (!empty) intervals.push({ lo, hi });
+  }
+  return { intervals, prerelease };
+}
+
+function allowsRelease(interval, release) {
+  const low = compareReleases(release, interval.lo.at);
+  if (low < 0 || (low === 0 && !interval.lo.inclusive)) return false;
+  if (interval.hi === null) return true;
+  const high = compareReleases(release, interval.hi.at);
+  return high < 0 || (high === 0 && interval.hi.inclusive);
+}
+
+/**
+ * The lowest release an interval allows below the floor of its major line, or on an older line
+ * the floors do not name, or null when every release it allows meets the floor.
+ */
+function lowestReleaseBelowFloor(interval, floors, majors) {
+  const { at, inclusive } = interval.lo;
+  const lowest = inclusive ? at : [at[0], at[1], at[2] + 1];
+  for (let major = lowest[0]; major <= majors.at(-1); major += 1) {
+    const release = major === lowest[0] ? lowest : [major, 0, 0];
+    if (!allowsRelease(interval, release)) return null;
+    const floor = floors[String(major)];
+    if (floor === undefined || compareReleases(release, floor.split(".").map(Number)) < 0) {
+      return { release: release.join("."), major, floor: floor ?? null };
+    }
+  }
+  return null;
+}
+
+/**
+ * What the floor says about the `next` range a package.json declares: null when every release
+ * the range allows meets the floor of its major line, else the problem. A dist-tag, an alias of
+ * another package, a protocol and a URL are left to the lockfile, which records what they
+ * installed; `npm:next@<range>` is read as `<range>`.
+ *
+ * @param {string} spec
+ * @param {Record<string, string>} floors
+ * @returns {string | null}
+ */
+export function nextRangeProblem(spec, floors) {
+  const { majors, newest } = floorLines(floors);
+  if (newest === null) return null;
+  const trimmed = spec.trim();
+  const range = trimmed.startsWith("npm:next@") ? trimmed.slice("npm:next@".length) : trimmed;
+  const parsed = parseVersionRange(range);
+  if (parsed === null) {
+    if (/^[A-Za-z][0-9A-Za-z._-]*$/.test(range) || /[:/#]/.test(range)) return null;
+    return `declares next "${spec}", which is not a version range this check can read; declare a release at or above ${newest}, or a range that starts there`;
+  }
+  if (parsed.prerelease) {
+    return `declares next "${spec}", which allows prereleases, which the security floor does not cover; declare a release at or above ${newest}`;
+  }
+  for (const interval of parsed.intervals) {
+    const below = lowestReleaseBelowFloor(interval, floors, majors);
+    if (below === null) continue;
+    // An exact pin names the one release it allows; a range names the lowest one below the floor.
+    const pinned = parsed.intervals.length === 1 && allowsOnly(interval, below.release);
+    const declared = pinned
+      ? `declares next ${below.release}`
+      : `declares next "${spec}", which allows ${below.release}`;
+    const raise = pinned ? "raise it" : "raise its lowest version";
+    return below.floor === null
+      ? `${declared}, on Next.js ${below.major}.x, which the Standard does not support; ${raise} to ${newest} or later`
+      : `${declared}, below the security floor ${below.floor} for Next.js ${below.major}.x; ${raise} to ${below.floor} or later`;
+  }
+  return null;
+}
+
+/** True when an interval allows exactly one release, `release` (`16.4.4` or `=16.4.4`). */
+function allowsOnly(interval, release) {
+  return (
+    interval.hi !== null &&
+    interval.lo.inclusive &&
+    interval.hi.inclusive &&
+    compareReleases(interval.lo.at, interval.hi.at) === 0 &&
+    interval.lo.at.join(".") === release
+  );
+}
+
+/** Reads one lockfile and returns its `next` entries, or why it cannot be read. */
+function readLockfile(root, relativePath) {
+  const name = path.posix.basename(relativePath);
+  const absolute = path.join(root, ...relativePath.split("/"));
+  if (name === "bun.lockb") {
+    return {
+      error:
+        "is a binary lockfile, so its resolved next version cannot be read; save a text " +
+        "lockfile with bun install --save-text-lockfile",
+      line: 1,
+    };
+  }
+  let text;
+  try {
+    if (fs.statSync(absolute).size > MAX_LOCKFILE_BYTES) {
+      return {
+        error: `is larger than ${MAX_LOCKFILE_BYTES / 1024 / 1024} MB, the most this check reads`,
+        line: 1,
+      };
+    }
+    text = fs.readFileSync(absolute, "utf8");
+  } catch (error) {
+    return { error: `cannot be read (${error.code ?? error.message})`, line: 1 };
+  }
+  if (name === "pnpm-lock.yaml") return pnpmLockNextVersions(text);
+  if (name === "yarn.lock") return yarnLockNextVersions(text);
+  if (name === "bun.lock") return bunLockNextVersions(text);
+  return npmLockNextVersions(text);
+}
+
+/**
+ * The `next` specs a package.json declares, with the JSON Pointer of each: its installing
+ * dependency blocks and the overrides npm, pnpm and Yarn apply (`overrides`, `pnpm.overrides`,
+ * `resolutions`). npm's `$next` refers back to the dependency's own spec and adds nothing.
+ */
+function declaredNextSpecs(pkg) {
+  const specs = [];
+  const add = (pointer, spec) => {
+    if (typeof spec === "string" && !spec.startsWith("$")) specs.push({ pointer, spec });
+  };
+  for (const block of INSTALLING_BLOCKS) {
+    if (isPlainObject(pkg[block])) add(`/${block}/next`, pkg[block].next);
+  }
+  const npmOverride = isPlainObject(pkg.overrides) ? pkg.overrides.next : undefined;
+  if (isPlainObject(npmOverride)) add("/overrides/next/.", npmOverride["."]);
+  else add("/overrides/next", npmOverride);
+  if (isPlainObject(pkg.pnpm) && isPlainObject(pkg.pnpm.overrides)) {
+    add("/pnpm/overrides/next", pkg.pnpm.overrides.next);
+  }
+  if (isPlainObject(pkg.resolutions)) {
+    for (const key of ["next", "**/next"]) {
+      add(`/resolutions/${pointerToken(key)}`, pkg.resolutions[key]);
+    }
+  }
+  return specs;
+}
+
+/**
+ * The packages that depend on Next.js: every web manifest detection finds, and the package.json
+ * of every declared web track root. `installs` is false for a package that names next only under
+ * peerDependencies, such as a shared library; `declared` lists the specs it declares.
+ */
+function nextPackages(root) {
+  const detection = detectTracks(root);
+  const candidates = new Set(detection.sources.web);
+  const manifestText = readSmallText(path.join(root, ...MANIFEST_PATH.split("/")), 1024 * 1024);
+  const manifest = manifestText === null ? null : parseJsonWithLines(manifestText);
+  if (manifest?.ok && isPlainObject(manifest.value) && Array.isArray(manifest.value.tracks)) {
+    if (manifest.value.tracks.includes("web")) {
+      for (const dir of trackRootDirs(manifest.value, "web")) {
+        if (isSafeProjectDir(dir)) {
+          candidates.add(dir === "." ? "package.json" : `${dir}/package.json`);
+        }
+      }
+    }
+  }
+  const packages = [];
+  for (const packageJson of [...candidates].sort()) {
+    const text = readSmallText(
+      path.join(root, ...packageJson.split("/")),
+      DETECT_LIMITS.maxManifestBytes,
+    );
+    if (text === null) continue;
+    const parsed = parseJsonWithLines(text);
+    if (!parsed.ok || !isPlainObject(parsed.value) || !usesNext(parsed.value)) continue;
+    const pkg = parsed.value;
+    const block =
+      INSTALLING_BLOCKS.find(
+        (name) => isPlainObject(pkg[name]) && Object.hasOwn(pkg[name], "next"),
+      ) ?? null;
+    packages.push({
+      packageJson,
+      dir: path.posix.dirname(packageJson),
+      line: lineOf(parsed.lines, `/${block ?? "peerDependencies"}/next`),
+      installs: block !== null,
+      declared: declaredNextSpecs(pkg).map(({ pointer, spec }) => ({
+        spec,
+        line: lineOf(parsed.lines, pointer),
+      })),
+    });
+  }
+  return { packages, truncated: detection.truncated };
+}
+
+function isSafeProjectDir(dir) {
+  return dir === "." || (!path.posix.isAbsolute(dir) && !dir.split("/").includes(".."));
+}
+
+/** The lockfiles nearest to a package: those in its directory, else in the closest parent. */
+function nearestLockfiles(root, dir) {
+  let current = dir;
+  for (;;) {
+    const found = LOCKFILES.map((name) => (current === "." ? name : `${current}/${name}`)).filter(
+      (relativePath) => {
+        try {
+          return fs.statSync(path.join(root, ...relativePath.split("/"))).isFile();
+        } catch {
+          return false;
+        }
+      },
+    );
+    if (found.length > 0 || current === ".") return found;
+    current = path.posix.dirname(current);
+  }
+}
+
+/**
+ * check-next-floor (SEC-045): every package that installs Next.js declares a `next` range whose
+ * every release meets the lowest patched release of its major line, and every lockfile that
+ * serves it resolves `next` at or above that floor. A missing lockfile, one that cannot be read,
+ * one that records no `next` for such a package, an alias and a source other than a registry
+ * release are findings too, because then the installed version is unknown. The floors default
+ * to the embedded data; tests pass their own.
+ *
+ * @param {{ root: string, floors?: Record<string, string> }} options
+ * @returns {CheckResult}
+ */
+export function checkNextFloor({ root, floors = GENERATED.securityFloors.next }) {
+  const id = "check-next-floor";
+  const findings = [];
+  const add = (relativePath, line, message) =>
+    findings.push({ id, path: relativePath, line, message });
+  const { packages, truncated } = nextPackages(root);
+  if (packages.length === 0) {
+    return {
+      findings,
+      summary: `${id}: no package.json depends on next; nothing to check`,
+      details: { floors, checked: GENERATED.securityFloors.checked, truncated },
+    };
+  }
+  /** @type {Map<string, Array<{ packageJson: string, installs: boolean }>>} */
+  const served = new Map();
+  for (const pkg of packages) {
+    for (const { spec, line } of pkg.declared) {
+      const problem = nextRangeProblem(spec, floors);
+      if (problem !== null) add(pkg.packageJson, line, problem);
+    }
+    const lockfiles = nearestLockfiles(root, pkg.dir);
+    if (lockfiles.length === 0 && pkg.installs) {
+      const where = pkg.dir === "." ? "the project root" : `${pkg.dir} or a parent directory`;
+      add(
+        pkg.packageJson,
+        pkg.line,
+        `depends on next, but no lockfile was found in ${where}; commit the lockfile, so the ` +
+          "resolved version can be checked",
+      );
+    }
+    for (const lockfile of lockfiles) {
+      served.set(lockfile, [...(served.get(lockfile) ?? []), pkg]);
+    }
+  }
+  const lockfiles = [];
+  for (const [lockfile, users] of [...served].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
+    const read = readLockfile(root, lockfile);
+    if ("error" in read) {
+      add(lockfile, read.line, read.error);
+      continue;
+    }
+    const entries = new Map();
+    for (const locked of read.versions) {
+      const key = `${locked.alias ?? ""}@${locked.version}@${locked.from ?? ""}`;
+      if (!entries.has(key)) entries.set(key, locked);
+    }
+    const versions = [...entries.values()]
+      .filter((locked) => locked.alias === undefined && locked.from === undefined)
+      .map((locked) => locked.version);
+    lockfiles.push({ path: lockfile, packages: users.map((user) => user.packageJson), versions });
+    const installers = users.filter((user) => user.installs).map((user) => user.packageJson);
+    if (entries.size === 0 && installers.length > 0) {
+      add(
+        lockfile,
+        1,
+        `records no next, though ${installers.join(" and ")} depends on it; run the install so ` +
+          "the lockfile records the version it resolves",
+      );
+    }
+    for (const locked of entries.values()) {
+      const problem = lockedNextProblem(locked, floors);
+      if (problem !== null) add(lockfile, locked.line, problem);
+    }
+  }
+  const sorted = sortFindings(findings);
+  const versions = [...new Set(lockfiles.flatMap((entry) => entry.versions))];
+  let summary;
+  if (sorted.length > 0) {
+    summary = `${id}: ${plural(sorted.length, "problem")} with the Next.js security floor`;
+  } else if (versions.length === 0) {
+    summary = `${id}: no lockfile records next; only peer dependencies name it`;
+  } else {
+    summary = `${id}: next ${versions.join(", ")} meets the security floor (${plural(lockfiles.length, "lockfile")})`;
+  }
+  return {
+    findings: sorted,
+    summary,
+    details: {
+      floors,
+      checked: GENERATED.securityFloors.checked,
+      packages: packages.map((pkg) => ({
+        path: pkg.packageJson,
+        installs: pkg.installs,
+        declared: pkg.declared.map((entry) => entry.spec),
+      })),
+      lockfiles,
+      truncated,
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------------------------
 // Doctor
 // ---------------------------------------------------------------------------------------------
 
@@ -2053,6 +2745,15 @@ export const COMMANDS = Object.freeze([
     },
   },
   {
+    name: "check-next-floor",
+    kind: "check",
+    summary:
+      "Fail when a lockfile resolves next below the lowest patched release of its major line.",
+    options: { root: { type: "string" }, json: { type: "boolean" } },
+    help: [ROOT_HELP, JSON_HELP],
+    run: (values) => checkNextFloor({ root: resolveRoot(values.root) }),
+  },
+  {
     name: "detect",
     kind: "info",
     summary:
@@ -2839,6 +3540,12 @@ const GENERATED = {
           }
         }
       }
+    }
+  },
+  "securityFloors": {
+    "checked": "2026-11-12",
+    "next": {
+      "16": "16.4.5"
     }
   }
 };

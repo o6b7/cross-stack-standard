@@ -73,13 +73,15 @@ These read the project and change nothing. Run them and keep the real output:
 ```sh
 node .cross-stack/bin/cross-stack.mjs check-standard-config
 node .cross-stack/bin/cross-stack.mjs check-allowlists
+node .cross-stack/bin/cross-stack.mjs check-next-floor
 node .cross-stack/bin/cross-stack.mjs doctor
 ```
 
-Use the plugin's copy with `--root .` when the project has no `.cross-stack/bin/`. The results are
-evidence for PROC-001 (manifest), PROC-014 (allowlists), PROC-029 (managed block size), PROC-004
-(plugin enabled in the committed settings) and CI-015 (pre-commit hooks). They are evidence, not
-gate results, while those rules are REVIEW.
+Use the plugin's copy with `--root .` when the project has no `.cross-stack/bin/`, or when its copy
+exits `2` on a command it does not have yet (an older kit). The results are evidence for PROC-001
+(manifest), PROC-014 (allowlists), SEC-045 (the Next.js security floor), PROC-029 (managed block
+size), PROC-004 (plugin enabled in the committed settings) and CI-015 (pre-commit hooks). They are
+evidence, not gate results, while those rules are REVIEW.
 
 ## Step 3: Assess each rule
 

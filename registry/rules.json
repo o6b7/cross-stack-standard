@@ -5095,8 +5095,7 @@
       "targetEnforcement": "FORCED",
       "gate": {
         "kind": "script",
-        "id": "doctor",
-        "discriminator": "next-floor"
+        "id": "check-next-floor"
       },
       "evasions": [],
       "decision": "0071",
@@ -5104,8 +5103,8 @@
       "since": "0.1.0",
       "configurable": [],
       "profiles": ["next"],
-      "summary": "The kit's floor check reads the next version resolved in the lockfile and fails below the minimum patched version kept in one data file that docs and templates also read, because audit tools can lag the framework's own advisories.",
-      "adoption": "Fix first: upgrade next to the floor before adopting; it is a patch-level bump within 16.x."
+      "summary": "The kit's check-next-floor fails when a lockfile resolves next below the minimum patched 16.x release kept in one data file, or when package.json declares a range that allows such a release; a prerelease, an older line, an alias and a source other than the registry fail too. The floor comes from the framework's own advisories, because audit tools can lag them.",
+      "adoption": "Fix first: upgrade next to the floor and raise its declared range to start there before adopting; within 16.x it is a patch-level bump."
     },
     {
       "id": "SEC-046",

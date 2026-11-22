@@ -4164,8 +4164,7 @@
       "enforcement": "REVIEW",
       "gate": {
         "kind": "script",
-        "id": "doctor",
-        "discriminator": "next-floor"
+        "id": "check-next-floor"
       },
       "defaultEnabled": true,
       "profiles": ["next"]

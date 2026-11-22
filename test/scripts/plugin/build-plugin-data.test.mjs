@@ -22,6 +22,7 @@ import {
 import {
   BUILD_SCRIPT,
   REPO_ROOT,
+  SCHEMA_SOURCES,
   VERSION,
   optionalDevDependency,
   readJson,
@@ -67,6 +68,7 @@ describe("generation", () => {
       `${DATA}/protected-paths.json`,
       `${DATA}/rule-details.json`,
       `${DATA}/rules.json`,
+      `${DATA}/security-floors.json`,
       `${DATA}/standard.schema.json`,
       `${DATA}/template-hashes/${VERSION}.json`,
       `${DATA}/version.json`,
@@ -96,7 +98,7 @@ describe("generation", () => {
     assert.equal(rules.rules[1].gate, null);
     assert.equal("summary" in rules.rules[0], false, "only runtime fields");
 
-    for (const name of ["standard.schema.json", "allowlist.schema.json", "protected-paths.json"]) {
+    for (const name of SCHEMA_SOURCES) {
       assert.equal(
         read(root, `${DATA}/${name}`),
         read(root, `schemas/${name}`),
@@ -190,7 +192,7 @@ describe("generation", () => {
     );
   });
 
-  test("embeds the version and both schemas in the kit tool", async (t) => {
+  test("embeds the version, both schemas and the security floors in the kit tool", async (t) => {
     const root = scratchRepo(t);
     buildPluginData({ root, vendored: [] });
     const bin = at(root, PATHS.bin);
@@ -206,10 +208,12 @@ describe("generation", () => {
         text.indexOf(";\n// </cross-stack-standard:generated>"),
       ),
     );
+    const floors = readJson(at(root, "schemas/security-floors.json"));
     assert.deepEqual(embedded, {
       version: VERSION,
       standardSchema: readJson(at(root, "schemas/standard.schema.json")),
       allowlistSchema: readJson(at(root, "schemas/allowlist.schema.json")),
+      securityFloors: { checked: floors.checked, next: floors.next },
     });
   });
 
@@ -286,7 +290,7 @@ describe("--check", () => {
   test("passes on fresh output", (t) => {
     const result = buildPluginData({ root: built(t), check: true, vendored: [] });
     assert.equal(result.ok, true);
-    assert.equal(result.unchanged, 10);
+    assert.equal(result.unchanged, 11);
   });
 
   test("reports a hand-edited data file at the first differing line and writes nothing", (t) => {
@@ -545,6 +549,33 @@ describe("source validation", () => {
     assert.match(problem, /^schemas\/protected-paths\.json:\d+ invalid regular expression: /);
   });
 
+  test("security floors that are not one release per major line", (t) => {
+    const root = scratchRepo(t);
+    write(at(root, "schemas/security-floors.json"), {
+      checked: "12 November",
+      next: { 16: "16.4.5-rc.1", 15: "16.4.5", x: "1.0.0", 14: 14 },
+      extra: true,
+    });
+    assert.deepEqual(problems(root), [
+      'schemas/security-floors.json:2 "checked" must be the date the floors were last verified, YYYY-MM-DD',
+      "schemas/security-floors.json:4 the 14.x floor must be a release version such as 14.0.0",
+      "schemas/security-floors.json:5 the 15.x floor 16.4.5 is on another major line",
+      "schemas/security-floors.json:6 the 16.x floor must be a release version such as 16.0.0",
+      'schemas/security-floors.json:7 "x" is not a major version number',
+      'schemas/security-floors.json:9 unknown key "extra"',
+    ]);
+  });
+
+  test("security floors that name no major line", (t) => {
+    const root = scratchRepo(t);
+    write(at(root, "schemas/security-floors.json"), { checked: "2026-11-12", next: {} });
+    assert.deepEqual(problems(root), ['schemas/security-floors.json:3 "next" names no major line']);
+    write(at(root, "schemas/security-floors.json"), { checked: "2026-11-12" });
+    assert.deepEqual(problems(root), [
+      'schemas/security-floors.json:1 "next" must map each supported major line to its lowest patched release',
+    ]);
+  });
+
   test(
     "a symbolic link in the templates",
     { skip: process.platform === "win32" && "needs symlink rights" },
@@ -769,11 +800,11 @@ describe("CLI", () => {
     const first = runNode(BUILD_SCRIPT, ["--root", root]);
     assert.equal(first.status, 0, first.stderr);
     assert.match(first.stdout, /^wrote plugins\/cross-stack-standard\/data\/rules\.json$/m);
-    assert.match(first.stdout, /build-plugin-data: wrote 10, removed 0, unchanged 0\n$/);
+    assert.match(first.stdout, /build-plugin-data: wrote 11, removed 0, unchanged 0\n$/);
 
     const clean = runNode(BUILD_SCRIPT, ["--root", root, "--check"]);
     assert.equal(clean.status, 0);
-    assert.equal(clean.stdout, "build-plugin-data --check: up to date (10 generated files)\n");
+    assert.equal(clean.stdout, "build-plugin-data --check: up to date (11 generated files)\n");
 
     write(at(root, `${DATA}/rules.json`), "{}\n");
     const drift = runNode(BUILD_SCRIPT, ["--root", root, "--check"]);

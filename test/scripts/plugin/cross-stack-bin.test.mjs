@@ -558,6 +558,7 @@ describe("list-checks", () => {
       "check-standard-config",
       "check-standard-config:schema",
       "check-allowlists",
+      "check-next-floor",
     ]);
   });
 

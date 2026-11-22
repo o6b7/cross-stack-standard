@@ -10,6 +10,6 @@
     "claude/rules/web.md": "9fbf648610815fcf6e2fa1efa1684311a90ff7f4035f428c296464a67789a14c",
     "claude/settings.team.json": "72142c5bf315bc81c929e5fdcc2e51fa6ef324815bd154132f032e9b8d991aaf",
     "claude/standard.example.json": "703dc00b4c7d5ec0ea926596308640e1a6766d737739aec23abe58bfb731bc00",
-    "shared/cross-stack/bin/cross-stack.mjs": "befdb27dfa0a4e3fa2a316b19c2dbaa517eadf7902fb90146de4c8d1f6768a0b"
+    "shared/cross-stack/bin/cross-stack.mjs": "eead2f5715785f6a4ef73c204d8af4f8aca4afbf0f69d992f61b8235befc8ab3"
   }
 }

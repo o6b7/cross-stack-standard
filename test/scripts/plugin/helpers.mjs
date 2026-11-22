@@ -24,6 +24,14 @@ export const BUILD_SCRIPT = path.join(REPO_ROOT, "scripts/build-plugin-data.mjs"
 /** The version in VERSION. */
 export const VERSION = fs.readFileSync(path.join(REPO_ROOT, "VERSION"), "utf8").trim();
 
+/** The files under schemas/ that the build copies verbatim into the plugin's data/. */
+export const SCHEMA_SOURCES = Object.freeze([
+  "standard.schema.json",
+  "allowlist.schema.json",
+  "protected-paths.json",
+  "security-floors.json",
+]);
+
 /**
  * Creates a temporary directory that is removed after the test.
  *
@@ -130,7 +138,7 @@ export function scratchRepo(t, { rules = sampleRules(), version = VERSION } = {}
   const root = tempDir(t, "cross-stack-build-");
   write(path.join(root, "VERSION"), `${version}\n`);
   write(path.join(root, "LICENSE"), "MIT License\n\nCopyright (c) 2026 Example Holder\n");
-  for (const name of ["standard.schema.json", "allowlist.schema.json", "protected-paths.json"]) {
+  for (const name of SCHEMA_SOURCES) {
     let text = fs.readFileSync(path.join(REPO_ROOT, "schemas", name), "utf8");
     if (version !== VERSION) text = text.replaceAll(`/v${VERSION}/`, `/v${version}/`);
     write(path.join(root, "schemas", name), text);

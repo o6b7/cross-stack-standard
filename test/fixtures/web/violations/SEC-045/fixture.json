@@ -1,0 +1,8 @@
+{
+  "$schema": "../../../../../schemas/fixture.schema.json",
+  "description": "The app pins next 16.2.9, a 16.x release below the security floor, and its lockfile resolves it: check-next-floor fails on the lockfile entry and on the pin. The kit tool prints its check id, not the rule id.",
+  "hosts": ["node"],
+  "expect": {
+    "idPattern": "^check-next-floor package-lock\\.json:\\d+ next 16\\.2\\.9 is below the security floor \\S+ for Next\\.js 16\\.x"
+  }
+}

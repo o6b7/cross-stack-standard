@@ -11,10 +11,12 @@
  *          standard.schema.json        manifest schema (published; adopters' "$schema" points here)
  *          allowlist.schema.json       allowlist schema
  *          protected-paths.json        built-in PreToolUse protection list
+ *          security-floors.json        lowest patched Next.js release per major line (SEC-045)
  *          companions.json             pinned companion plugins, from .claude-plugin/marketplace.json
  *          version.json                kit version and schema ids
  *          template-hashes/<v>.json    SHA-256 of every kit template file at version <v>
- *     -> the generated block of templates/shared/cross-stack/bin/cross-stack.mjs (embedded schemas)
+ *     -> the generated block of templates/shared/cross-stack/bin/cross-stack.mjs (embedded schemas
+ *        and security floors)
  *   packages/<name>/ -> templates/<track>/vendor/<name>/ for every entry of VENDORED_PACKAGES
  *   LICENSE -> plugins/cross-stack-standard/LICENSE (verbatim: the licence must travel with
  *     every installed copy of the plugin, which contains nothing outside that folder)
@@ -61,6 +63,7 @@ export const PATHS = Object.freeze({
   standardSchema: "schemas/standard.schema.json",
   allowlistSchema: "schemas/allowlist.schema.json",
   protectedPaths: "schemas/protected-paths.json",
+  securityFloors: "schemas/security-floors.json",
   marketplace: ".claude-plugin/marketplace.json",
   data: "plugins/cross-stack-standard/data",
   templates: "plugins/cross-stack-standard/templates",
@@ -494,6 +497,50 @@ export function validateProtectedPaths(source) {
   return problems;
 }
 
+/** Keys of the security-floors source. */
+const SECURITY_FLOOR_KEYS = new Set(["$comment", "checked", "next"]);
+
+/**
+ * Checks the shape of the security-floors source: a `checked` date and, under `next`, one
+ * release version per major line whose major is its key.
+ *
+ * @param {{ value: any, lines: Map<string, number> }} source
+ * @returns {SourceProblem[]}
+ */
+export function validateSecurityFloors(source) {
+  const problems = [];
+  const data = source.value;
+  const report = (pointer, message) =>
+    problems.push(new SourceProblem(PATHS.securityFloors, message, lineOf(source.lines, pointer)));
+  if (data === null || typeof data !== "object" || Array.isArray(data)) {
+    report("", "must be a JSON object");
+    return problems;
+  }
+  if (typeof data.checked !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(data.checked)) {
+    report("/checked", '"checked" must be the date the floors were last verified, YYYY-MM-DD');
+  }
+  const floors = data.next;
+  if (floors === null || typeof floors !== "object" || Array.isArray(floors)) {
+    report("/next", '"next" must map each supported major line to its lowest patched release');
+  } else {
+    if (Object.keys(floors).length === 0) report("/next", '"next" names no major line');
+    for (const [major, version] of Object.entries(floors)) {
+      const pointer = `/next/${major}`;
+      if (!/^[1-9]\d*$/.test(major)) {
+        report(pointer, `"${major}" is not a major version number`);
+      } else if (typeof version !== "string" || !SEMVER.test(version) || /[-+]/.test(version)) {
+        report(pointer, `the ${major}.x floor must be a release version such as ${major}.0.0`);
+      } else if (version.split(".")[0] !== major) {
+        report(pointer, `the ${major}.x floor ${version} is on another major line`);
+      }
+    }
+  }
+  for (const key of Object.keys(data)) {
+    if (!SECURITY_FLOOR_KEYS.has(key)) report(`/${key}`, `unknown key "${key}"`);
+  }
+  return problems;
+}
+
 /**
  * Reads registry/rules.json (`{ "rules": [...] }` or a bare array) and returns the runtime subset
  * of every rule and the details the rule lookup prints, both sorted by id. Full validation is
@@ -825,6 +872,8 @@ export function planBuild({ root, vendored = VENDORED_PACKAGES }) {
   const allowlist = loadSchema(root, PATHS.allowlistSchema, version, problems);
   const protectedPaths = collect(() => readJsonSource(root, PATHS.protectedPaths));
   if (protectedPaths) problems.push(...validateProtectedPaths(protectedPaths));
+  const securityFloors = collect(() => readJsonSource(root, PATHS.securityFloors));
+  if (securityFloors) problems.push(...validateSecurityFloors(securityFloors));
   const marketplace = collect(() => readJsonSource(root, PATHS.marketplace));
   const companions = marketplace ? companionData(marketplace) : null;
   if (companions) problems.push(...companions.problems);
@@ -840,6 +889,10 @@ export function planBuild({ root, vendored = VENDORED_PACKAGES }) {
             version,
             standardSchema: standard?.value ?? {},
             allowlistSchema: allowlist?.value ?? {},
+            securityFloors: {
+              checked: securityFloors?.value?.checked ?? null,
+              next: securityFloors?.value?.next ?? {},
+            },
           }),
         );
   const templateFiles = collect(() => listFiles(root, PATHS.templates));
@@ -873,6 +926,7 @@ export function planBuild({ root, vendored = VENDORED_PACKAGES }) {
   files.set(data("standard.schema.json"), Buffer.from(standard.text));
   files.set(data("allowlist.schema.json"), Buffer.from(allowlist.text));
   files.set(data("protected-paths.json"), Buffer.from(protectedPaths.text));
+  files.set(data("security-floors.json"), Buffer.from(securityFloors.text));
   files.set(
     data("companions.json"),
     Buffer.from(

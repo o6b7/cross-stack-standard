@@ -67,6 +67,8 @@ when it is out of date. It holds:
 - `standard.schema.json`: the JSON Schema of a project's `.cross-stack/standard.json`;
 - `allowlist.schema.json`: the JSON Schema of `.cross-stack/allowlists/<RULE-ID>.json`;
 - `protected-paths.json`: the files and shell commands the PreToolUse hook asks about;
+- `security-floors.json`: the lowest patched Next.js release of each supported line, which the
+  project tool's `check-next-floor` also embeds;
 - `version.json`: the kit version and the published schema URLs;
 - `template-hashes/<version>.json`: the SHA-256 of every kit file at each released version, which
   `upgrade` uses to tell your edits apart from the kit's.
@@ -81,6 +83,7 @@ else: no dependencies and no network access. Your `check` scripts and CI run it.
 node .cross-stack/bin/cross-stack.mjs list-checks
 node .cross-stack/bin/cross-stack.mjs check-standard-config
 node .cross-stack/bin/cross-stack.mjs check-allowlists
+node .cross-stack/bin/cross-stack.mjs check-next-floor
 node .cross-stack/bin/cross-stack.mjs help check-allowlists
 ```
 
@@ -99,6 +102,13 @@ internal error.
 - `check-allowlists` validates every allowlist file. Each entry needs a `match`, a `reason`, an
   `owner` and an `expires` date. An entry is valid through its expiry date (UTC) and fails the
   check the day after.
+- `check-next-floor` holds Next.js at the Standard's security floor, the lowest patched release
+  of the supported 16.x line. For every `package.json` that installs `next` (the same search as
+  `detect`, plus the web roots under `trackRoots`), the nearest lockfile must resolve `next` at or
+  above the floor, and every release the declared range allows must meet it too, overrides and
+  resolutions included. It reads npm, pnpm, Yarn and text Bun lockfiles. A prerelease, an older
+  line, an alias of another package, a source other than the registry and a missing lockfile
+  fail, because the installed version is then unknown.
 
 ## Project configuration
 

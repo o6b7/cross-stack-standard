@@ -66,8 +66,9 @@ Everything the Standard ships or templates is pinned ([ADR 0032](decisions/0032-
 
 Every version, flag and checksum the Standard relies on is recorded with its source and date in
 [verified-versions.md](maintainers/verified-versions.md), and a CI watch job flags entries older
-than 90 days. The Next.js security floor is recorded there too; with the web gates it moves into
-one data file that the templates and a floor check read
+than 90 days. The Next.js security floor is recorded there too, and lives in one data file,
+`schemas/security-floors.json`, which the kit's `check-next-floor` reads; a freshness test keeps
+the docs and the scaffold pin in step with it
 ([ADR 0071](decisions/0071-nextjs-security-floor.md)).
 
 ## Third-party modules

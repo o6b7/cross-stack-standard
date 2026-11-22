@@ -102,7 +102,8 @@ commit SHAs with a version comment; MCP servers and CLI tools to exact versions;
 at a moving ref. Every quality job audits production dependencies
 (`composer audit --locked --no-dev`, `npm audit --omit=dev --audit-level=high`, or the lockfile's
 own tool); a finding that cannot be fixed yet is a dated exception, never a lowered threshold. The
-Next.js security floor is a separate gate because audit databases miss some advisories. Dependency
+Next.js security floor is a separate gate, the project tool's `check-next-floor`, because audit
+databases miss some advisories. Dependency
 updates are delayed after release, framework updates are grouped without automerge, and risky
 majors are held (CI-018); the adopter Renovate template that encodes this is planned.
 

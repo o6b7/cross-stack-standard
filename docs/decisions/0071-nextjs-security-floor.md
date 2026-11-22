@@ -44,11 +44,12 @@ Chosen option: "One data file read by docs, templates and a CI floor check", bec
 option that enforces the floor on the day an advisory is published and keeps every copy of the
 number in step.
 
-- **One source when the gate ships.** When SEC-045 is implemented, the minimum patched version will
-  live in one data file shipped with the plugin. The docs, the templates' `next` range and the floor
-  check will all read it. SEC-045 is still REVIEW in 0.1.0, so that shared data file and check do not
-  ship yet. The current Next.js scaffold pins create-next-app 16.4.6, above the floor set by the
-  2026-10-14 and 2026-11-03 security releases (16.4.5 on 16.x, 15.5.29 on 15.x).
+- **One source.** The minimum patched version of each supported line lives in one data file,
+  `schemas/security-floors.json`, which the plugin ships in its `data/` and the kit's project tool
+  embeds. The floor check reads it; the docs, the templates' `next` range and the new-project
+  scaffold's `create-next-app` pin must match it, and a freshness test fails when they do not. The
+  file names 16.x only, the one supported line ([0072](0072-nextjs-16-only.md)). SEC-045 stays
+  REVIEW until the web track's `check` chain runs the check.
 - **Independent of databases.** The floor is set from the framework's own advisories and security
   release posts, not from what `npm audit` or OSV report. Audits still run as a second net
   ([0084](0084-secret-scanning-and-dependency-audits.md)).
@@ -79,9 +80,12 @@ Route Handler and Server Action checks the session again
 > or GUARDED label below is the level a rule reaches when its gate ships with its fixtures
 > ([0004](0004-fail-then-pass.md)).
 
-- The kit's floor check, run by `doctor --ci` in the web track's `check` chain, compares the `next`
-  version resolved in the lockfile with the floor and fails below it. FORCED, because it reads the
-  installed version, not the declared range.
+- The kit's `check-next-floor`, run in the web track's `check` chain, compares the `next` version
+  each lockfile resolves with the floor of its major line and fails below it. It also fails a
+  `package.json` range that allows a release below the floor, so an install that rewrites the
+  lockfile cannot land below it either, and it fails a prerelease, an older line, an alias of
+  another package, a source other than the registry and a missing lockfile. FORCED, because it
+  reads what an install resolves and every release the declared range allows.
 - In this repository, a freshness test fails when a doc or template states a Next.js minimum that
   differs from the data file.
 - A non-required watch job on the integration branch compares the floor with the framework's
