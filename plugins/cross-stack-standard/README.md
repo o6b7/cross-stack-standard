@@ -1,7 +1,13 @@
 # Cross-Stack Standard plugin for Claude Code
 
-Gates, not guidelines. One enforceable engineering standard for Laravel, Next.js, React and React
+Gates, not guidelines. One engineering standard for Laravel, Next.js, React and React
 Native (Expo) projects, built for Claude Code.
+
+Early release: the hooks in this folder gate six rules today, all about how Claude works in your
+repository. The gates for your application code ship track by track; until then those rules are
+guidance. The
+[repository README](https://github.com/o6b7/cross-stack-standard#what-is-enforced-today) has the
+details.
 
 This folder is the plugin. It is what Claude Code copies when you install
 `cross-stack-standard@cross-stack-standard` from the marketplace in this repository. The

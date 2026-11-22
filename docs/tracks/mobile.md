@@ -4,7 +4,7 @@ The `mobile` track covers an Expo / React Native app that talks to the same API 
 its folder contract, server state, API client and error handling, credential storage, accessible
 primitives and the right-to-left contract.
 
-> **Status in 0.1.0.** 52 mobile rules and 44 rules shared with the web track, all REVIEW. Of the
+> **Status.** 52 mobile rules and 44 rules shared with the web track, all REVIEW. Of the
 > mobile rules, 13 target FORCED, 32 target GUARDED and 7 stay REVIEW; 9 are Tier 1. Claude follows
 > them through the skill and `/cross-stack-standard:audit` reports them. The gates below are
 > planned, not shipped; see the [roadmap](../../ROADMAP.md). Full lists:
@@ -74,7 +74,7 @@ inputs go through shared primitives, and styles through tokens.
 On-device flows with Maestro, including a right-to-left flow, are planned after 1.0
 ([ADR 0101](../decisions/0101-maestro-on-device-flows.md)).
 
-## Working on this track in 0.1.0
+## Working on this track before its gates ship
 
 - PostToolUse runs Prettier and then ESLint on each file Claude edits, with the project's installed
   versions.

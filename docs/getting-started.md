@@ -4,8 +4,9 @@ This guide takes a project from nothing to a first session under the Cross-Stack
 takes a few minutes. For the full adoption options (brownfield baselines, tiers, modules), read
 [Adopting](adopting.md) next.
 
-> **0.1.0 is an early release.** Six rules are GUARDED by shipped hooks and 379 are REVIEW guidance;
-> track gates land in later 0.x releases. The portable Agent Skill also works in Gemini CLI, Codex
+> **This is an early release.** Six rules are GUARDED by shipped hooks and 379 are REVIEW guidance;
+> no gate checks your application code yet, and the track gates land in later 0.x releases. The
+> portable Agent Skill also works in Gemini CLI, Codex
 > and other compatible hosts. This guide covers the Claude Code plugin; see the [README](../README.md#use-with-gemini-cli-codex-and-other-coding-agents)
 > for the portable skill. See the [roadmap](../ROADMAP.md).
 
@@ -106,8 +107,8 @@ ran.
   the managed `CLAUDE.md` block, the rule files and the plugin enablement, and explains each result.
   It changes nothing without asking.
 - `audit` is a read-only report of the project against the rules that apply to it, citing rule IDs.
-  In 0.1.0, it is the most direct way to review existing code against the catalog's 379 REVIEW
-  rules; six rules have a shipped GUARDED hook.
+  Until the track gates ship, it is the most direct way to review existing code against the
+  catalog's 379 REVIEW rules; six rules have a shipped GUARDED hook.
 
 Use the plugin's skills by their full names: `/doctor` and `/upgrade` without the prefix are
 built-in Claude Code commands.

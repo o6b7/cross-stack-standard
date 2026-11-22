@@ -4,9 +4,10 @@ Where the Cross-Stack Standard is, and what comes next. Plans change; the
 [changelog](CHANGELOG.md) records what actually shipped, and every release lists the rule IDs it
 promoted.
 
-## Where we are: 0.1.0
+## Where we are
 
-0.1.0 ships the foundation:
+The foundation has shipped (0.1.0, with model routing, protection fixes and the Next.js security
+floor added in 0.2.0):
 
 - the Claude Code plugin and its marketplace, with six hook events across the core gates and
   companion integrations;
@@ -20,8 +21,9 @@ promoted.
   [rule catalog](docs/rules/README.md);
 - the documentation.
 
-**Six rules are GUARDED and 379 are REVIEW in 0.1.0.** 321 REVIEW rules target a future gate; 58
-stay code-review rules by design. The portable Agent Skill provides guidance in compatible hosts;
+**Six rules are GUARDED and 379 are REVIEW.** No gate checks application code yet: all six GUARDED
+rules belong to the Claude Code hooks. 321 REVIEW rules target a future gate; 58 stay code-review
+rules by design. The portable Agent Skill provides guidance in compatible hosts;
 the automatic hooks and management workflows are Claude Code-specific. A rule is promoted only in
 the release that ships its gate together with a clean fixture that passes and a violation fixture
 that fails in CI
@@ -30,7 +32,9 @@ that fails in CI
 ## The road to 1.0
 
 Gates land track by track, in this order. Each stage ships as one or more 0.x minor releases;
-version numbers are assigned at release time.
+version numbers are assigned at release time. Within a stage, default-on Tier-1 rules come first,
+so the next minor release brings the first application-code gates: the Laravel harness and the
+Tier-1 Laravel rules.
 
 | Stage | Track                      | Gates that land                                                                                                                                                                                                                                                                                                                                                      | Rules to promote for 1.0                                           |
 | ----- | -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
@@ -52,7 +56,7 @@ how existing projects adopt it (a baseline, dated allowlist entries or an opt-in
 
 1.0.0 ships only when every item below holds; until then releases stay 0.x.
 
-| Item                                                                                                                   | Status in 0.1.0                                                                                                                                                                            |
+| Item                                                                                                                   | Status                                                                                                                                                                                     |
 | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `claude plugin validate --strict` passes for the marketplace and the plugin                                            | Workflow is configured; local strict validation passes. Remote CI has not run yet                                                                                                          |
 | CI is green on `dev`: lint, hook tests, registry check, fixture matrix, generated docs, version drift, integrity       | Single required `ci-ok` workflow is configured; a green `dev` run is pending the GitHub bootstrap                                                                                          |
@@ -63,9 +67,10 @@ how existing projects adopt it (a baseline, dated allowlist entries or an opt-in
 | The always-on context cost is measured and published; `SKILL.md` stays under 500 lines and the managed block under 200 | In progress: plugin projection and file-size estimates are measured; runtime `/context` still needs an authenticated session ([release guide](docs/maintainers/release.md#context-budget)) |
 | `adopt` works end to end on freshly generated Laravel, Next.js and Expo apps                                           | Open: the smoke workflow is not built yet                                                                                                                                                  |
 | `upgrade` is demonstrated from an earlier kit snapshot to the current version                                          | Open                                                                                                                                                                                       |
-| At least three evaluation scenarios per track, with the rule IDs each should cite                                      | Open                                                                                                                                                                                       |
+| At least three evaluation scenarios per track, graded by the Standard's own gates, with the results published          | Open                                                                                                                                                                                       |
+| At least three projects outside this repository have adopted the Standard and their feedback is addressed              | Open                                                                                                                                                                                       |
 | A minimum supported Claude Code version is tested and stated                                                           | Open                                                                                                                                                                                       |
-| Documentation is complete and accurate                                                                                 | In place for 0.1.0; updated with every stage                                                                                                                                               |
+| Documentation is complete and accurate                                                                                 | In place; updated with every stage                                                                                                                                                         |
 
 ## After 1.0
 

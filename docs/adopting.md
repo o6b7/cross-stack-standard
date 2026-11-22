@@ -7,12 +7,12 @@ this page are [ADR 0023](decisions/0023-adopter-manifest-and-upgrade.md) (manife
 upgrade), [ADR 0010](decisions/0010-opt-in-modules.md) (modules) and
 [ADR 0008](decisions/0008-tiers-and-invariants.md) (tiers).
 
-> **What 0.1.0 installs.** 0.1.0 records how the project adopted the Standard and sets up the Claude
-> Code side: the manifest, the project tool, the managed `CLAUDE.md` block, path-scoped rule files
-> and permission rules. Six rules are GUARDED by shipped hooks; the remaining 379 are REVIEW, so
-> the active agent follows them through the skill and review checks them. The track gate
-> configurations (ESLint, dependency-cruiser, Pest architecture
-> tests, PHPStan rules, CI workflows) arrive with their gates in 0.x releases, and
+> **What adopting installs today.** It records how the project adopted the Standard and sets up the
+> Claude Code side: the manifest, the project tool, the managed `CLAUDE.md` block, path-scoped rule
+> files and permission rules. Six rules are GUARDED by shipped hooks; the remaining 379 are REVIEW,
+> so the active agent follows them through the skill and review checks them. No gate configuration
+> for your code is copied yet: the track gate configurations (ESLint, dependency-cruiser, Pest
+> architecture tests, PHPStan rules, CI workflows) arrive with their gates in 0.x releases, and
 > `/cross-stack-standard:upgrade` brings them in. See the [roadmap](../ROADMAP.md).
 
 ## Decide four things
@@ -51,7 +51,7 @@ In the repository root:
 
 `adopt` is conservative with existing code:
 
-- **It never weakens a stricter configuration.** In 0.1.0 that covers the settings it merges: a
+- **It never weakens a stricter configuration.** Today that covers the settings it merges: a
   `deny` rule stays `deny`, a plugin someone switched off stays off, and no `allow` rule is added.
   Once track gate configurations ship, `adopt` also compares an existing analysis level, coverage
   floor or size or complexity limit with the Standard's and keeps the stricter value.

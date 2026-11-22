@@ -12,8 +12,8 @@ opt-out switches, team rollout and organisation-wide managed settings.
 | `.claude/rules/<track>.md`               | Path-scoped rules that load when Claude reads a matching file                     |
 | `.claude/settings.json`                  | Plugin enablement for the team and permission rules for gate files                |
 
-**Status in 0.1.0.** This release ships the plugin, its hooks, the skills, the templates, the
-portable Agent Skill and the full rule registry. Six rules are GUARDED and 379 are REVIEW. Most
+**Status.** The Standard ships the plugin, its hooks, the skills, the templates, the portable Agent
+Skill and the full rule registry. Six rules are GUARDED and 379 are REVIEW. Most
 rules have a target level of FORCED or GUARDED, and their gates arrive in later 0.x releases; the
 rest stay review rules by design. Where this page names a rule, read it as guidance, not as a
 build-failing gate, unless the [rule catalogue](rules/README.md) labels it FORCED or GUARDED. How a
@@ -51,7 +51,7 @@ node .cross-stack/bin/cross-stack.mjs check-standard-config
 
 Besides the schema, the check requires canonical locale tags, command patterns that compile, a
 `$schema` URL that points at the recorded `version`, and a `version` no newer than the tool
-itself. It prints one finding per line and exits `1` on a problem (PROC-001, REVIEW in 0.1.0).
+itself. It prints one finding per line and exits `1` on a problem (PROC-001, still REVIEW).
 
 ### Fields
 
@@ -108,7 +108,7 @@ A field is added to the schema in the release that ships the gate reading it, an
 ([ADR 0023](decisions/0023-adopter-manifest-and-upgrade.md)). The rule catalogue lists some keys
 as planned, for example `rules.<RULE-ID>.<option>` (per-rule options), `decisions.<name>` (references
 to the project's own decision records), `stack.<concern>.use` and module options such as
-`modules.api-contract.openapiPath`. The 0.1.0 schema rejects them, so leave them out until a
+`modules.api-contract.openapiPath`. The current schema rejects them, so leave them out until a
 release adds them.
 
 ## Modules
@@ -117,10 +117,10 @@ Modules are optional capabilities, each installed or removed as a whole unit: fi
 registration, gates and tests ([ADR 0010](decisions/0010-opt-in-modules.md)). A module is `true`,
 `false`, or an object whose `enabled` defaults to `true`, such as `{ "enabled": false }`.
 
-The 0.1.0 defaults below follow [ADR 0011](decisions/0011-default-module-set.md). They depend only
+The defaults below follow [ADR 0011](decisions/0011-default-module-set.md). They depend only
 on manifest facts (tracks, profile, locales), and an explicit value in the manifest always wins.
 
-| Module          | What it covers                                                                                 | 0.1.0 default                                         | Decision                                                                                                                                          |
+| Module          | What it covers                                                                                 | Default                                               | Decision                                                                                                                                          |
 | --------------- | ---------------------------------------------------------------------------------------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `api-contract`  | Resource success shape without double wrapping, RFC 9457 problem details, a generated contract | on when `tracks` includes `laravel`                   | [0052](decisions/0052-api-success-shape.md), [0053](decisions/0053-rfc-9457-problem-details.md), [0054](decisions/0054-generated-api-contract.md) |
 | `i18n`          | Configured locales, server-localized messages, locale parity, right-to-left layout             | on when `locales` lists more than one locale          | [0077](decisions/0077-i18n-module.md)                                                                                                             |
@@ -134,7 +134,7 @@ on manifest facts (tracks, profile, locales), and an explicit value in the manif
   and `i18n` needs `locales`.
 - The published schema does not carry these defaults yet. Write every module explicitly, as
   `adopt` does, so the manifest itself states what is on and every tool reads the same set.
-- A module's rules apply once the module is on. In 0.1.0 every module rule is REVIEW; their gates
+- A module's rules apply once the module is on. Every module rule is still REVIEW; their gates
   are planned.
 - Switching a default on in a later release is a MAJOR change, because it can fail the build of
   every project whose manifest omits that module ([ADR 0024](decisions/0024-versioning.md)).
@@ -242,7 +242,7 @@ scripts that the hooks run behave as they always do, network access included. Th
 `node` on `PATH`; without it, Claude Code reports a non-blocking hook error and the hooks stay
 inactive.
 
-| Event              | What it does                                                                                                                                                                                                                | Rule (0.1.0 label)                             |
+| Event              | What it does                                                                                                                                                                                                                | Rule (current label)                           |
 | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
 | SessionStart       | Adds factual session context: the tracks, tier, a reminder to use the core skill, and an `adopt` hint when a stack is found without a manifest.                                                                             | none                                           |
 | PostToolUse        | After Claude edits a file, formats it with the project's formatter (Pint, Prettier) and lints it with ESLint; lint errors go back to Claude. PHPStan per file only when enabled.                                            | PROC-030 (GUARDED)                             |
@@ -379,8 +379,8 @@ validated by [`schemas/allowlist.schema.json`](../schemas/allowlist.schema.json)
 node .cross-stack/bin/cross-stack.mjs check-allowlists
 ```
 
-The check ships in the project tool; the rule it holds, PROC-014, is REVIEW in 0.1.0 until its
-fixtures prove it.
+The check ships in the project tool; the rule it holds, PROC-014, stays REVIEW until a shipped
+track `check` chain runs it.
 
 Gates that have a native baseline use it instead, and every baseline is shrink-only: ESLint bulk
 suppressions (`eslint-suppressions.json`, PROC-015), the PHPStan baseline
@@ -483,7 +483,7 @@ the gate-file permission rules to it):
 - When several settings files declare the same marketplace name, the highest-precedence entry wins
   whole; fields are not merged. A user opts out of a project-enabled plugin with `false` in
   `.claude/settings.local.json`.
-- The Standard's own rule for this is PROC-004 (REVIEW in 0.1.0).
+- The Standard's own rule for this is PROC-004 (still REVIEW).
 
 ## Managed settings
 

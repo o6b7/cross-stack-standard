@@ -5,7 +5,7 @@ state, environment, security floor, accessibility and, with modules, a cookie BF
 API and locale routing. A React single-page profile (`react-spa`, Vite) ships after 1.0
 ([ADR 0075](../decisions/0075-react-spa-profile-after-1-0.md)).
 
-> **Status in 0.1.0.** 88 web rules and 44 rules shared with the mobile track, all REVIEW. Of the
+> **Status.** 88 web rules and 44 rules shared with the mobile track, all REVIEW. Of the
 > web rules, 19 target FORCED, 56 target GUARDED and 13 stay REVIEW; of the shared web and mobile
 > rules, 18 target FORCED, 21 target GUARDED and 5 stay REVIEW. Claude follows them through the
 > skill and `/cross-stack-standard:audit` reports them. The gates below are planned, not shipped;
@@ -86,7 +86,7 @@ the backend ([ADR 0070](../decisions/0070-proxy-ux-only-session-reverification.m
 Existing ESLint violations go into ESLint's bulk suppressions, and dependency-cruiser violations into
 its known-violations file; both only shrink.
 
-## Working on this track in 0.1.0
+## Working on this track before its gates ship
 
 - PostToolUse runs Prettier and then ESLint on each file Claude edits, using the versions installed
   in the project, and feeds errors back as `file:line rule message`.

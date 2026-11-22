@@ -3,9 +3,23 @@
 **Gates, not guidelines.** One engineering standard for Laravel APIs, Next.js web apps, and Expo /
 React Native apps, available as a Claude Code plugin and a portable Agent Skill.
 
-> **Status: 0.1.0 — early release: the plugin, hooks, skills and full rule catalog are in place;
-> most rules are guidance (REVIEW) until their gates land in 0.x releases — see
-> [ROADMAP](ROADMAP.md).**
+> **Status: early release (0.x).** The plugin, its hooks and skills, and the full catalog of 385
+> rules are in place, but no gate checks your application code yet. Six rules are enforced today,
+> all of them by the plugin's own Claude Code hooks. The other 379 are guidance that Claude follows
+> and reviewers check until their track's gates ship. See
+> [what is enforced today](#what-is-enforced-today) and the [roadmap](ROADMAP.md).
+
+## What is enforced today
+
+| Area                                                            | Gated today | Rules                                                                                                                                                                                                                                                                            |
+| --------------------------------------------------------------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| How Claude works in your repository: the plugin's hooks         | Yes         | 6 GUARDED: asking before gate files or gate-weakening commands change (PROC-013, PROC-026), the Stop gate that runs your `check:fast` script (PROC-022), lint feedback after each edit (PROC-030), and asking before risky browser or Figma companion actions (SEC-074, SEC-075) |
+| The project tool: manifest and allowlist validation             | Runs        | 2 REVIEW: the checks ship and pass their fixtures, and their rules (PROC-001, PROC-014) are promoted once a track's `check` chain runs them                                                                                                                                      |
+| Your application code: Laravel, Next.js and Expo                | Not yet     | 335 REVIEW (Laravel 151, web 88, mobile 52, web and mobile 44); gates land track by track                                                                                                                                                                                        |
+| Everything else every project shares: secrets, supply chain, CI | Not yet     | 42 REVIEW                                                                                                                                                                                                                                                                        |
+
+The Stop gate runs your project's own `check:fast` script. Until the kit ships its gate
+configurations, that script holds only the checks your project already has.
 
 ## Why
 
@@ -25,9 +39,12 @@ for a guarantee.
 A rule is labelled FORCED or GUARDED only when its gate ships and its violation fixture has been
 seen failing in CI ([ADR 0002](docs/decisions/0002-gates-over-guidelines.md),
 [ADR 0004](docs/decisions/0004-fail-then-pass.md)). Every rule also records a **target**: the
-label it reaches once its gate lands. In 0.1.0 six rules are GUARDED and every other
-rule is REVIEW; see
-[Rule catalog](#rule-catalog) and [How enforcement works](docs/enforcement.md).
+label it reaches once its gate lands. Today six rules are GUARDED and every other rule is REVIEW;
+see [Rule catalog](#rule-catalog) and [How enforcement works](docs/enforcement.md).
+
+Laravel Boost, the Next.js agent docs and Expo's agent skills teach a coding agent its framework.
+The Standard covers your architecture across all three stacks and, as its gates ship, fails the
+build when a rule is broken. They work together; see the [comparison](docs/comparison.md).
 
 ## Install in 60 seconds
 
@@ -125,7 +142,7 @@ marketplaces added from claude.ai). For third-party marketplaces, this one inclu
   /plugin marketplace add o6b7/cross-stack-standard#v0.2.0
   ```
 
-- **No early-access channel in 0.1.0.** There is no `#dev` pin to follow
+- **No early-access channel.** There is no `#dev` pin to follow
   ([ADR 0026](docs/decisions/0026-no-early-access-channel.md)); contributors run unreleased code
   with `claude --plugin-dir` ([CONTRIBUTING](CONTRIBUTING.md)).
 - **Files in your repository do not change when the plugin updates.** Gate files and templates
@@ -158,7 +175,7 @@ plugin's hooks still run.
 
 ## What you get per track
 
-| Track                             | Scope                                                                  | Gates and tools (planned)                                                                                                                                                      | 0.1.0 status                                                                                                  |
+| Track                             | Scope                                                                  | Gates and tools (planned)                                                                                                                                                      | Status today                                                                                                  |
 | --------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
 | [Laravel](docs/tracks/laravel.md) | JSON API: layering, validation, authorization, API contract, tenancy   | Pest architecture presets and tests, custom PHPStan rules on Larastan with a shrink-only baseline, framework-reflection tests, Pint, jscpd, `composer audit`                   | 151 rules, all REVIEW (guidance); gates planned                                                               |
 | [Web](docs/tracks/web.md)         | Next.js 16 App Router: layers, server state, env, BFF auth, a11y, i18n | ESLint with strict type-checked typescript-eslint and the Standard's own ESLint plugin, dependency-cruiser, Vitest architecture tests, knip, jscpd, Prettier, Playwright + axe | 88 web rules plus 44 shared web and mobile rules, all REVIEW; gates planned                                   |
@@ -167,7 +184,7 @@ plugin's hooks still run.
 | Agent Skills layer                | Provider-neutral instructions and rule references                      | `skills/cross-stack-standard/`                                                                                                                                                 | Available to Gemini CLI, Codex and other Agent Skills hosts; no Claude-specific hooks or commands             |
 | Claude Code layer                 | Detection, per-edit feedback, fast gate, gate-file protection          | The plugin's six hook events, seven skills and one agent                                                                                                                       | Hooks and skills ship; four core rules and SEC-074 / SEC-075 for companion consent are GUARDED by CI fixtures |
 
-The Claude Code hooks do their work in 0.1.0: SessionStart names the project's tracks and tier,
+The Claude Code hooks already do their work: SessionStart names the project's tracks and tier,
 PostToolUse formats and lints each edited file with your installed tools, Stop runs your `check:fast`
 script (in an adopted project that defines one) before Claude ends a turn, and PreToolUse asks before
 an edit or shell command touches a gate file. UserPromptSubmit and PostToolUseFailure support the
@@ -221,11 +238,11 @@ The [rule catalog](docs/rules/README.md) is generated from the single registry,
 [`registry/rules.json`](registry/rules.json): **385 rules**, each citing a
 [decision record](docs/decisions/README.md).
 
-| Level   | Enforcement in 0.1.0 | Target |
-| ------- | -------------------- | ------ |
-| FORCED  | 0                    | 100    |
-| GUARDED | 6                    | 227    |
-| REVIEW  | 379                  | 58     |
+| Level   | Enforcement today | Target |
+| ------- | ----------------- | ------ |
+| FORCED  | 0                 | 100    |
+| GUARDED | 6                 | 227    |
+| REVIEW  | 379               | 58     |
 
 321 rules are waiting for their gate; 58 stay code-review rules by design. By scope: Laravel 151,
 web 88, mobile 52, web and mobile 44, shared 50. 127 rules are Tier 1 (every adopting project);
@@ -244,7 +261,7 @@ Right-to-left support is designed in, not bolted on. Declare `"locales": ["en", 
 | Mobile direction   | `supportedLocales` declared; direction changes only in one `setAppLanguage()`        | I18N-029, I18N-030                               |
 | Server messages    | Translation keys, locale set before auth and throttling, recipient locale for mail   | I18N-001, I18N-002, I18N-003                     |
 
-**Enforced now:** none of these by a gate. In 0.1.0 they are REVIEW rules that Claude follows
+**Enforced now:** none of these by a gate. They are REVIEW rules that Claude follows
 through the portable skill and Claude Code's `audit` reports; 37 of the 43 i18n rules have a FORCED or GUARDED target, and
 their gates (the Standard's `no-physical-direction` ESLint rule, the parity checker, routing tests
 and the Expo config check) are on the [ROADMAP](ROADMAP.md). Details:
@@ -279,9 +296,9 @@ the exact commands. The companion plugins that involve third-party services are 
 adopt; the [FAQ](docs/faq.md#does-this-send-my-code-anywhere) lists every endpoint they can reach
 and the switches that turn each one off.
 
-**Is anything enforced in 0.1.0?** The hooks run, and the project tool validates the manifest and
-allowlists. Six rules are GUARDED by those hooks; the other gates arrive track by track in 0.x
-releases ([ROADMAP](ROADMAP.md)).
+**Is anything enforced today?** Not in your application code yet. The hooks run, and the project
+tool validates the manifest and allowlists. Six rules are GUARDED by those hooks; the gates for
+your Laravel, Next.js and Expo code arrive track by track in 0.x releases ([ROADMAP](ROADMAP.md)).
 
 **Does it work on Windows?** It is built for it: hooks run `node` directly with no shell, and the
 hook test suite runs on Linux, macOS and Windows in CI. An end-to-end run inside Claude Code on

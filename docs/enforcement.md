@@ -2,7 +2,7 @@
 
 The Standard starts from one principle: instructions alone never stop a violation, and a failing
 build does.
-This page explains how a rule becomes a gate, what runs where, what is actually enforced in 0.1.0,
+This page explains how a rule becomes a gate, what runs where, what is actually enforced today,
 and how exceptions work without weakening anything.
 
 ## Honesty labels
@@ -31,9 +31,9 @@ A label is a claim that has to be proven. A rule is FORCED or GUARDED only when:
 Everything else is REVIEW, whatever its target. The same law applies to adopters: trust a gate only
 after you have seen it fail on a minimal violation (PROC-017).
 
-## What is enforced in 0.1.0
+## What is enforced today
 
-| Layer             | In 0.1.0                                                                                                                                                                                                   |
+| Layer             | Today                                                                                                                                                                                                      |
 | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Registry rules    | 6 are GUARDED (four core hook rules plus two companion-consent rules) and 379 are REVIEW. Targets: 100 FORCED, 227 GUARDED, 58 stay REVIEW.                                                                |
 | Claude Code hooks | Run: session detection, per-edit formatting and lint feedback, the Stop fast gate, gate-file protection and companion checks. The four core hook rules and two companion-consent rules are GUARDED.        |
@@ -41,9 +41,10 @@ after you have seen it fail on a minimal violation (PROC-017).
 | Skills            | The core skill scopes the rules to your tracks, tier and modules and cites them by ID; `audit` reports the project against them.                                                                           |
 | Track gates       | Not shipped. They land track by track in 0.x releases ([roadmap](../ROADMAP.md)).                                                                                                                          |
 
-So in 0.1.0 most rules are guidance with a clear path to enforcement. What makes that guidance useful
-is that it is specific (one property per rule), scoped (only your tracks, tier and modules apply),
-cited by ID, and backed by a decision record for each rule.
+So today most rules are guidance with a clear path to enforcement, and no gate checks application
+code yet: all six GUARDED rules govern how Claude works in the repository. What makes the guidance
+useful is that it is specific (one property per rule), scoped (only your tracks, tier and modules
+apply), cited by ID, and backed by a decision record for each rule.
 
 ## How a rule becomes a gate
 
@@ -72,7 +73,7 @@ Gate kinds used by the registry:
 | After each edit (PostToolUse) | Formatter and file-scoped ESLint on the edited file     | No: lint errors are fed back to Claude to fix right away |
 | End of each turn (Stop)       | The project's `check:fast` script, within a time budget | Yes: Claude keeps working until it passes                |
 | Before each commit            | Staged-file checks through lefthook (template planned)  | Yes, unless someone bypasses the Git hooks               |
-| Pull request (CI)             | The full `check` chain and the reusable workflow        | Yes: this is the authoritative gate                      |
+| Pull request (CI)             | The full `check` chain (reusable workflow planned)      | Yes: this is the authoritative gate                      |
 
 The hooks give fast feedback inside a session; CI decides. A hook can be switched off or bypassed;
 a required CI check cannot, which is why every gated rule also runs in CI.
@@ -95,7 +96,7 @@ download), enforce their own time budgets and fail open: a hook that breaks neve
 | **UserPromptSubmit**   | In plan mode, adds a reminder that pauses the caveman companion for the turn.                                                                                                                                                                                                                      |
 
 The hook rules are PROC-013 and PROC-026 (protection), PROC-022 (Stop), PROC-030 (PostToolUse),
-and SEC-074 and SEC-075 (the companion gates). All six are GUARDED in 0.1.0. Besides the hooks' own tests on Linux, macOS and Windows, the
+and SEC-074 and SEC-075 (the companion gates). All six are GUARDED. Besides the hooks' own tests on Linux, macOS and Windows, the
 fixture matrix runs each hook's real entry point on a clean project (it stays silent) and on a
 minimal violation (PreToolUse answers `ask`, Stop and PostToolUse exit 2). They are GUARDED, not
 FORCED, because each has documented ways around it: the `bypassPermissions` mode, a command form

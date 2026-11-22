@@ -78,8 +78,8 @@ the Figma MCP server, Playwright MCP and the Chrome DevTools MCP server
 [ADR 0108](decisions/0108-playwright-mcp-for-browser-checks.md)). `/cross-stack-standard:adopt` offers them in
 one question and installs only the ones you approve, with `claude plugin install
 <name>@cross-stack-standard`. Never install them from their upstream instructions: those track the
-latest commit and turn on hooks the companion entries leave off. In 0.1.0 the related rules
-(UI-021, UI-022, SEC-048, SEC-073, UI-013) are REVIEW.
+latest commit and turn on hooks the companion entries leave off. The related rules (UI-021, UI-022,
+SEC-048, SEC-073, UI-013) are still REVIEW.
 
 ### caveman
 
@@ -92,8 +92,8 @@ Standard's UserPromptSubmit hook pauses it in plan mode.
 impeccable (Apache-2.0) loads its skill and four agents, without its hooks. It downloads its engine
 binary from its GitHub releases the first time one of its commands runs, and it has a daily update
 check, choice reporting and other endpoints; the [FAQ](faq.md#does-this-send-my-code-anywhere)
-lists them with the switches that turn them off. In 0.1.0 the Standard does not write those
-switches for you, and checking the engine's checksum against independently recorded values is
+lists them with the switches that turn them off. The Standard does not write those switches for you
+yet, and checking the engine's checksum against independently recorded values is
 UI-022's planned gate. The Standard mandates three of its commands (audit, critique and polish),
 run against the project's own design tokens (UI-021).
 

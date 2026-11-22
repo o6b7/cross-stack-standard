@@ -29,6 +29,15 @@ Security. A release renames that section to the version and its date.
 - A "Route by cost" step in the core skill's working procedure, and a `model-routing.md`
   reference that sets out which model runs which work, when delegating pays, and when to escalate.
 
+### Changed
+
+- The README opens with what is enforced today: six rules, all gated by the plugin's own Claude
+  Code hooks, and no gate yet for application code. The marketplace description, the plugin
+  README, the comparison page and the FAQ say the same, the comparison gains a row and a section
+  on Laravel Boost, the Next.js agent docs and Expo's agent skills, and the roadmap adds an
+  adoption item to the 1.0 release gate. Status statements in the README and the guides no longer
+  name a release number, so they stay accurate after each release.
+
 ### Fixed
 
 - The README, FAQ and release guide state the measured always-on context cost again: about 1,480

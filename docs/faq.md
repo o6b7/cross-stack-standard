@@ -8,9 +8,10 @@
 
 ## Status and scope
 
-### Is anything enforced in 0.1.0?
+### Is anything enforced today?
 
-The Claude Code layer runs: the hooks detect the project, format and lint each edited file, run your
+Not in your application code yet. What runs is the Claude Code layer: the hooks detect the project,
+format and lint each edited file, run your
 `check:fast` script before Claude ends a turn and ask before gate files change, and the project tool
 validates the manifest and allowlists. Six rules are GUARDED, each backed by one of those hooks
 and proven by a passing and a failing fixture: PROC-013 and PROC-026 (asking before gate files or
@@ -27,6 +28,14 @@ and its violation fixture fails in CI; publishing the catalog with REVIEW labels
 the manifest, the Claude Code workflow and the rules as guidance, and receive each gate through
 `/cross-stack-standard:upgrade` as it lands. Every rule already names its target label and planned
 gate in the [rule catalog](rules/README.md).
+
+### How does it relate to Laravel Boost, the Next.js agent docs or Expo's skills?
+
+They are the framework maintainers' tooling for coding agents: guidelines, version-matched
+documentation, skills and MCP servers that teach an agent the framework. None of them is meant to
+fail a build. The Standard is about your architecture across Laravel, Next.js and Expo together and,
+as its gates ship, about failing the build when a rule is broken. Use them side by side; the
+[comparison](comparison.md#framework-agent-tooling) has the details.
 
 ### Which stacks are supported?
 
@@ -80,8 +89,8 @@ each one only when you tick it, from the Standard's marketplace, pinned to a rev
 it makes no network calls.
 
 **impeccable (`design` module).** Its skill and four agents, without its hooks. The Standard uses
-only its audit, critique and polish commands. In 0.1.0 the Standard does not write impeccable's
-settings for you: set the switches in the last column yourself.
+only its audit, critique and polish commands. The Standard does not write impeccable's settings for
+you yet: set the switches in the last column yourself.
 
 | Endpoint                                                    | When                                                                                 | How to turn it off                                                                     |
 | ----------------------------------------------------------- | ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------- |
@@ -127,7 +136,7 @@ signs in once in `/mcp`, and nothing is sent until they do.
 
 The decision behind the companions is [ADR 0106](decisions/0106-companion-plugins.md) and
 [ADR 0108](decisions/0108-playwright-mcp-for-browser-checks.md). The rules that would check the
-pins (UI-022 for impeccable, SEC-073 for the MCP server) are REVIEW in 0.1.0;
+pins (UI-022 for impeccable, SEC-073 for the MCP server) are still REVIEW;
 `/cross-stack-standard:doctor` already reports missing, duplicate and hand-copied companions. The
 [security model](security.md) covers what the plugin runs on your machine.
 

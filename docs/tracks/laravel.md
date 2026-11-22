@@ -4,7 +4,7 @@ The `laravel` track covers a Laravel application that serves a JSON API: its lay
 authorization, serialization, jobs, logging and tests. Server-rendered Laravel front ends are not a
 track ([ADR 0009](../decisions/0009-tracks-profiles-and-scope.md)).
 
-> **Status in 0.1.0.** 151 rules, all REVIEW. 48 target FORCED, 84 target GUARDED and 19 stay
+> **Status.** 151 rules, all REVIEW. 48 target FORCED, 84 target GUARDED and 19 stay
 > REVIEW by design; 46 are Tier 1. Claude follows them through the skill and
 > `/cross-stack-standard:audit` reports them. The gates below are planned, not shipped; the
 > [roadmap](../../ROADMAP.md) shows when they land. Full list: [Laravel rules](../rules/laravel.md).
@@ -80,7 +80,7 @@ details ([ADR 0053](../decisions/0053-rfc-9457-problem-details.md)).
 - **CI**: Pint, Larastan, Pest with coverage, jscpd for PHP clones, `composer audit` and a pinned
   secret scan, as named steps of one reusable workflow ([ADR 0090](../decisions/0090-ci-contract.md)).
 
-## Working on this track in 0.1.0
+## Working on this track before its gates ship
 
 - PostToolUse runs Pint on each PHP file Claude edits, when Pint is installed. PHPStan per file is
   off by default because it is slow; turn it on with `hooks.postToolUse.phpstan`.
