@@ -184,6 +184,13 @@ Claude Code with `CROSS_STACK_STANDARD_STOP_GATE=0`; for the project, set
 `"hooks": { "stop": { "enabled": false } }` in `.cross-stack/standard.json`. Claude Code itself ends
 the turn after eight consecutive blocks.
 
+### The tests were failing before Claude started. Does every turn get blocked?
+
+No. The gate blocks the first stop on a failing state and asks Claude to report failures in code it
+did not touch rather than work around them. After that, a turn that changes nothing ends with a
+one-line notice that the gate still fails; a turn that changes files runs the gate again and blocks
+if it still fails.
+
 ### How do I switch the whole Standard off?
 
 See [Opting out](../README.md#opting-out): a line in `CLAUDE.md`, `"disabled": true` in the

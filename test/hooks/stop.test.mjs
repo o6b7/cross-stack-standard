@@ -8,7 +8,8 @@
  *   environment.
  * - End to end, through the real entry point with stdin fixtures: every silent path (turned
  *   off, no manifest, no script), a green run that is recorded and skipped next time, a re-edit
- *   of an already-changed file, `stop_hook_active` after a block, a write that lands while the
+ *   of an already-changed file, `stop_hook_active` after a block, a new turn on a state the gate
+ *   already blocked, a write that lands while the
  *   gate runs, nested repositories, submodules and ignored track roots, skip-worktree and
  *   assume-unchanged files and exclude files, a failure that blocks with the output tail, the
  *   budget, both ecosystems, `trackRoots`, a missing Composer, and a blocked network.
@@ -30,6 +31,7 @@ import { FIXTURES_DIR, importPlugin, makeProject, tempDir } from "./helpers/proj
 import { cleanEnv, fixtureVars, processGone, runHook, stdinFixture } from "./helpers/run-hook.mjs";
 
 const {
+  BLOCK_GUIDANCE,
   gateEnv,
   gatePlan,
   homeSpellings,
@@ -1057,12 +1059,12 @@ describe("green runs are recorded and skipped", { skip: GIT_UNAVAILABLE }, () =>
     assert.equal(box.runs().length, 3);
 
     const again = await runStop(box, project);
-    assertBlocked(again);
-    assert.equal(box.runs().length, 4, "a failing state is never recorded, so it runs again");
+    assertNotice(again, /still fails on the state it reported before/);
+    assert.equal(box.runs().length, 3, "a new turn that changed nothing does not run the gate");
 
     project.write("src/app.js", CLEAN_3);
     assertSilent(await runStop(box, project));
-    assert.equal(box.runs().length, 4, "back to the last green state: skipped");
+    assert.equal(box.runs().length, 3, "back to the last green state: skipped");
   });
 
   test("a new untracked file after a green run runs the gate", async (t) => {
@@ -1152,6 +1154,56 @@ describe("stop_hook_active: the gate checks Claude's fix", () => {
     assert.equal(again.exitCode, 0, again.stderr);
     assert.match(again.json?.systemMessage ?? "", /cannot tell whether anything changed/);
     assert.equal(box.runs().length, 1, "the gate did not run again");
+  });
+});
+
+describe("a new turn on a state the gate already blocked", () => {
+  test("nothing changed since the block: a notice on every turn, no block, no gate run", async (t) => {
+    const box = sandbox(t);
+    const project = makeProject(t, { ...stopFixture("npm"), "src/app.js": BROKEN });
+    assertBlocked(await runStop(box, project));
+    assert.equal(box.runs().length, 1);
+
+    for (const turn of [2, 3]) {
+      const result = await runStop(box, project, { spy: true });
+      assertNotice(
+        result,
+        /the Stop gate \(check:fast\) still fails on the state it reported before, and nothing changed since, so this stop was not blocked; run check:fast to see the failures\./,
+      );
+      assert.equal(box.runs().length, 1, `turn ${turn}: the gate did not run`);
+      assert.ok(
+        childPrograms(result).every((program) => program === "git"),
+        `only git ran: ${childPrograms(result).join(", ")}`,
+      );
+    }
+    const stored = { dataDir: box.dataDir, projectRoot: project.root };
+    assert.match(readFailingFingerprint(stored), HEX64, "the failing record is kept");
+  });
+
+  test("a turn that changed files runs the gate and blocks with what to fix and report", async (t) => {
+    const box = sandbox(t);
+    const project = makeProject(t, { ...stopFixture("npm"), "src/app.js": BROKEN });
+    assertBlocked(await runStop(box, project));
+
+    project.write("src/other.js", CLEAN);
+    const result = await runStop(box, project);
+    assertBlocked(result);
+    assert.equal(box.runs().length, 2, "the change ran the gate again");
+    assert.equal(result.stderr.split("\n\n")[1], BLOCK_GUIDANCE);
+    assert.match(result.stderr, /src\/app\.js:1 fake\/no-lint-error/);
+
+    project.write("src/app.js", CLEAN);
+    assertSilent(await runStop(box, project), "fixed on a later turn");
+    assert.equal(box.runs().length, 3);
+  });
+
+  test("a state the gate never checked is not let through", async (t) => {
+    const box = sandbox(t);
+    const project = makeProject(t, { ...stopFixture("npm"), "src/app.js": BROKEN });
+    const stored = { dataDir: box.dataDir, projectRoot: project.root };
+    recordFailingFingerprint({ ...stored, fingerprint: "0".repeat(64) });
+    assertBlocked(await runStop(box, project));
+    assert.equal(box.runs().length, 1);
   });
 });
 
@@ -1381,7 +1433,8 @@ describe("failures block with the command and the end of its output", () => {
     const result = await runStop(box, project, { env: { STOP_TEST_LINES: "100" } });
     assertBlocked(result);
 
-    const [, block] = result.stderr.split("\n\n");
+    const [, guidance, block] = result.stderr.split("\n\n");
+    assert.equal(guidance, BLOCK_GUIDANCE);
     const [heading, ...tail] = block.trimEnd().split("\n");
     assert.match(
       heading,

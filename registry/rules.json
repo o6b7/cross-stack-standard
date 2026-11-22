@@ -7678,7 +7678,7 @@
       "evasions": [
         "the stop gate is turned off in the project config or with CROSS_STACK_STANDARD_STOP_GATE=0",
         "a check that runs past the time budget fails open",
-        "the loop guard lets the next stop through when nothing changed since a blocked one",
+        "a stop goes through when nothing changed since the gate last blocked one: silently while Claude continues after the block, with a notice on a later turn",
         "a project without a manifest or a check:fast script is skipped",
         "a script whose tool (npm, Composer or PHP) is not installed is skipped with a notice",
         "the project opts out or switches the hooks off (the opt-out line, \"disabled\": true in the manifest, CROSS_STACK_STANDARD_DISABLE, or the plugin disabled in Claude Code settings), or Node.js is missing, so no hook runs"

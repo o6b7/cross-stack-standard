@@ -63,6 +63,12 @@ and a gate that is off by default is absent where it matters.
 - When `stop_hook_active` is set (Claude is already continuing after a block), it lets the turn end
   only if nothing changed since the failing run; any change runs the gate again, and the platform's
   cap on consecutive blocks is the loop backstop.
+- On a new turn, a state the gate already blocked a stop on goes through with a one-line notice
+  that the gate still fails. The turn changed nothing, so the failure was there before it, and
+  blocking again would hold every later turn of the session on it. A turn that changed files has a
+  new fingerprint: the gate runs and blocks as usual. The block message asks Claude to fix what the
+  turn broke and to report, not work around, a failure in code the turn did not touch (added
+  2026-11-22).
 - On failure it exits 2 with the failing command and the last ~60 lines of its output; the exit
   code decides, never a summary line.
 - It skips when nothing changed since the last green run, using a fingerprint of the paths and
@@ -82,6 +88,8 @@ and a gate that is off by default is absent where it matters.
 - Good, because conversational turns with no changes pay only for the fingerprint.
 - Bad, because every edit waits for a formatter and a typed ESLint run, which takes seconds.
 - Bad, because a failing gate can hold a turn open for up to 8 consecutive blocks.
+- Bad, because a failure the gate has reported once only shows a notice on later turns that change
+  nothing; it blocks again when a turn changes files.
 - Bad, because `check:fast` has to be kept fast by each project; the Standard only enforces the
   budget.
 
@@ -89,7 +97,8 @@ and a gate that is off by default is absent where it matters.
 
 Hook fixtures ([0019](0019-hook-runtime-contract.md)) cover a PostToolUse lint error (exit 2 with
 the rule id), a clean edit, a missing tool, a failing and a passing `check:fast`,
-`stop_hook_active`, the budget, the unchanged-tree skip, a re-edit of an already-changed file after
+`stop_hook_active`, a new turn on a state the gate already blocked, the budget, the unchanged-tree
+skip, a re-edit of an already-changed file after
 a green run, the no-manifest case and each off switch. The full suite runs in CI
 ([0090](0090-ci-contract.md)).
 

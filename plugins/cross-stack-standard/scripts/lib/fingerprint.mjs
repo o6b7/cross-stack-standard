@@ -868,9 +868,9 @@ export function recordGreenFingerprint({ fingerprint, now = new Date(), ...optio
 }
 
 /**
- * Records the fingerprint of a state the Stop gate failed on; the green record is kept. When
- * the next stop carries `stop_hook_active` and the state is still this one, Claude changed
- * nothing since the block, and the stop goes through. Never throws.
+ * Records the fingerprint of a state the Stop gate failed on; the green record is kept. When a
+ * later stop finds the state still this one, nothing changed since the block, and the stop goes
+ * through: silently when it carries `stop_hook_active`, with a notice on a new turn. Never throws.
  *
  * @param {{ dataDir?: string | null, projectRoot: string, tmpDir?: string, fingerprint: string, now?: Date }} options
  * @returns {string | null} The state file, or null when nothing was written.

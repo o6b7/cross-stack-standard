@@ -14,22 +14,28 @@
  * 4. The fingerprint of the working state (lib/fingerprint.mjs), which includes the plan and
  *    covers the track directories. When it equals the last green run's, nothing changed since
  *    the gate passed: exit 0.
- * 5. `stop_hook_active` is true (Claude is already continuing because this gate blocked the last
- *    stop): when the fingerprint equals the one recorded for that failing run, Claude changed
- *    nothing since the block, so blocking again could only loop: exit 0. When the fingerprint is
- *    incomplete, the gate cannot tell, so it does not block again: exit 0 with a `systemMessage`.
- *    Otherwise the gate runs again, so a fix that still fails is caught. Claude Code itself ends
- *    the turn after 8 consecutive blocks; the hook adds no cap of its own.
+ * 5. The fingerprint equals the one recorded for the last failing run: the gate already blocked
+ *    a stop on this state, and nothing changed since.
+ *    - `stop_hook_active` is true (Claude is continuing because of that block): blocking again
+ *      could only loop: exit 0.
+ *    - Otherwise (a new turn that changed nothing): the failure was there before the turn, so
+ *      the stop goes through with a one-line `systemMessage` that the gate still fails. A turn
+ *      that changed files has a new fingerprint, and the gate runs and blocks as usual.
+ *    With `stop_hook_active` and an incomplete fingerprint, the gate cannot tell a fix from no
+ *    change, so it does not block again: exit 0 with a `systemMessage`. Otherwise the gate runs
+ *    again, so a fix that still fails is caught. Claude Code itself ends the turn after 8
+ *    consecutive blocks; the hook adds no cap of its own.
  * 6. Each script runs in turn, as `process.execPath <npm-cli.js> run <name>` and
  *    `php <composer> run-script <name>` (never a `.cmd` or `.bat` shim, never a shell), with
  *    `CI=1` and the quiet, offline-friendly tool environment of lib/spawn.mjs.
  *
  * Results, decided by exit codes only (never by the text a tool prints):
  *
- * - any script exits non-zero: exit 2; stderr names each failing command and its directory,
- *   followed by the last {@link TAIL_LINES} lines of its combined output, without colour codes
- *   and with the home directory shown as `~`. The fingerprint from before the run is recorded
- *   as the failing state (step 5);
+ * - any script exits non-zero: exit 2; stderr asks Claude to fix what the turn broke and to
+ *   report, not work around, a failure in code the turn did not touch, then names each failing
+ *   command and its directory, followed by the last {@link TAIL_LINES} lines of its combined
+ *   output, without colour codes and with the home directory shown as `~`. The fingerprint from
+ *   before the run is recorded as the failing state (step 5);
  * - otherwise, a script stopped because the budget ran out: exit 0 with a `systemMessage` (the
  *   gate is skipped for this turn; nothing is recorded);
  * - otherwise: exit 0, and the fingerprint from before the run, the state the gate checked, is
@@ -68,6 +74,11 @@ export const TAIL_LINES = 60;
 
 /** Longest output line shown; longer lines (minified code, long paths) are cut. */
 export const MAX_LINE_CHARS = 400;
+
+/** What a block asks of Claude, after the line that says the stop was blocked. */
+export const BLOCK_GUIDANCE =
+  "Fix the failures this turn caused. A failure in code this turn did not touch was there " +
+  "before it: report it to the user instead of changing unrelated code to make the gate pass.";
 
 /** Time between terminating and killing a script that ran past the budget. */
 export const KILL_GRACE_MS = 1_500;
@@ -454,6 +465,8 @@ export default async function stop(ctx) {
     log.debug("Stop: nothing changed since the last green run");
     return {};
   }
+  const unchangedSinceBlock =
+    before.fingerprint !== null && readFailingFingerprint(storeOptions) === before.fingerprint;
   if (active) {
     if (before.fingerprint === null) {
       // Without a fingerprint the gate cannot tell a fix from no change, and blocking an
@@ -463,11 +476,19 @@ export default async function stop(ctx) {
           `(${before.reason ?? "no fingerprint"}), so it does not block again; run ${command} manually.`,
       );
     }
-    if (readFailingFingerprint(storeOptions) === before.fingerprint) {
+    if (unchangedSinceBlock) {
       log.debug("Stop: stop_hook_active is set and nothing changed since the blocked run");
       return {};
     }
     log.debug("Stop: stop_hook_active is set and the state changed; the gate runs again");
+  } else if (unchangedSinceBlock) {
+    // A new turn that changed nothing: the failure predates it, and blocking would hold every
+    // later turn of the session on it.
+    log.debug("Stop: nothing changed since the gate last blocked; the stop goes through");
+    return failOpen(
+      `the Stop gate (${command}) still fails on the state it reported before, and nothing ` +
+        `changed since, so this stop was not blocked; run ${command} to see the failures.`,
+    );
   }
 
   const env = gateEnv(ctx.env);
@@ -545,6 +566,7 @@ async function report(
     const notes = [...budgetNotes, ...skipNotes];
     const stderr = [
       `${NOTICE_PREFIX}the Stop gate (${command}) failed, so this stop was blocked.`,
+      BLOCK_GUIDANCE,
       ...failed.map(({ entry, result }) => failureBlock(entry, /** @type {any} */ (result), homes)),
       ...(notes.length > 0 ? [notes.join("\n")] : []),
     ].join("\n\n");

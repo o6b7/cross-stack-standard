@@ -60,6 +60,11 @@ Security. A release renames that section to the version and its date.
 
 ### Fixed
 
+- The Stop gate no longer blocks every turn on a tree that was already failing. After it has blocked
+  a stop on a state, a later turn that changed nothing ends with a one-line notice instead; a turn
+  that changed files runs the gate and blocks as before. The block message now asks Claude to fix
+  what the turn broke and to report, not work around, a failure in code the turn did not touch
+  (PROC-022, ADR 0020).
 - The skills no longer contradict themselves or the data. The Laravel reference marks the parts
   of its patterns that rest on rules off by default (BE-015, BE-016, BE-041, BE-056, BE-089,
   SEC-007), and the working procedure no longer makes the off-by-default PROC-020 a step of every
