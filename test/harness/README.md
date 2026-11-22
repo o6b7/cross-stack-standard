@@ -224,11 +224,11 @@ node scripts/lib/fixtures/hook-gate.mjs --plugin <plugin dir> --event <gate id> 
 4. It maps the answer to the gate exit codes and prints a verdict line
    (`hook <event>[:<tool>] passed|violation|error: …`) followed by the hook's stdout and stderr:
 
-| Event       | Clean (exit 0)    | Violation (exit 1)                                   | Error (exit 2), never a verdict                                                                                         |
-| ----------- | ----------------- | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| PreToolUse  | no output         | a `permissionDecision` of `ask` or `deny`            | any other output or exit code, and an `ask` whose reason says the protection check could not complete (it fails closed) |
-| Stop        | exit 0, no output | exit 2 with the failing command and output on stderr | a `systemMessage` (the check was skipped: a missing tool, the budget), exit 2 with an empty stderr, any other exit      |
-| PostToolUse | exit 0, no output | exit 2 with `file:line rule message` lines on stderr | the same as Stop                                                                                                        |
+| Event       | Clean (exit 0)                                                              | Violation (exit 1)                                   | Error (exit 2), never a verdict                                                                                         |
+| ----------- | --------------------------------------------------------------------------- | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| PreToolUse  | no output                                                                   | a `permissionDecision` of `ask` or `deny`            | any other output or exit code, and an `ask` whose reason says the protection check could not complete (it fails closed) |
+| Stop        | exit 0, no output                                                           | exit 2 with the failing command and output on stderr | a `systemMessage` (the check was skipped: a missing tool, the budget), exit 2 with an empty stderr, any other exit      |
+| PostToolUse | exit 0, no output, or only `additionalContext` (problems that do not block) | exit 2 with `file:line rule message` lines on stderr | the same as Stop                                                                                                        |
 
 The host sets `failExitCodes: [1]`, so a hook that crashed or skipped its check never counts as a
 caught violation, and a clean run passes only when the hook actually ran and found nothing.

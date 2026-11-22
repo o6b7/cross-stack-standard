@@ -37,8 +37,10 @@ const {
   SKIPPED_DIRS,
 } = await importPlugin("scripts/handlers/post-tool-use.mjs");
 const {
+  carryLines,
   classifyFile,
   configFileNames,
+  editedLines,
   eslintConfigNames,
   expandBraces,
   firstErrorLine,
@@ -46,6 +48,7 @@ const {
   interpretFormat,
   interpretLint,
   loadProtectedPaths,
+  notBlockingLine,
   parseEslintReport,
   parsePhpstanReport,
   pintExcludes,
@@ -53,6 +56,7 @@ const {
   prettierSignalNames,
   problemReport,
   readPintConfig,
+  splitProblems,
 } = await importPlugin("scripts/lib/formatters.mjs");
 
 const STUBS_DIR = path.join(REPO_ROOT, "test", "hooks", "stubs");
@@ -180,6 +184,16 @@ function assertNotice(result, pattern) {
   assert.equal(result.stdout.trim().split("\n").length, 1, "one line of JSON");
   assert.match(result.json.systemMessage, /^Cross-Stack Standard: /);
   assert.match(result.json.systemMessage, pattern);
+}
+
+/** Exit 0 with one line of context for Claude and nothing for the user. */
+function assertContext(result, expected) {
+  assert.equal(result.exitCode, 0, output(result));
+  assert.equal(result.stderr, "", "no stderr");
+  assert.equal(result.stdout.trim().split("\n").length, 1, "one line of JSON");
+  assert.deepEqual(result.json, {
+    hookSpecificOutput: { hookEventName: "PostToolUse", additionalContext: expected },
+  });
 }
 
 function assertFeedback(result, expectedStderr) {
@@ -544,19 +558,90 @@ describe("PostToolUse: formatters", () => {
 // ---------------------------------------------------------------------------------------------
 
 describe("PostToolUse: ESLint", () => {
-  const ERRORS_REPORT =
-    "ESLint found 3 problems in src/errors.ts (2 errors, 1 warning):\n" +
-    "src/errors.ts:2:4 no-unused-vars 'x' is assigned a value but never used.\n" +
-    "src/errors.ts:3:6 no-console Unexpected console statement. (warning)\n" +
-    "src/errors.ts:4:4 parse-error Parsing error: Unexpected token\n";
+  const OTHER_LINES = "Fix those on other lines only if this edit caused them.";
 
-  test("problems: exit 2 with one <path>:<line>:<column> <rule> <message> line each", async (t) => {
+  test("a Write: errors exit 2 with one <path>:<line>:<column> <rule> <message> line each, warnings follow in one line", async (t) => {
     const project = postProject(t, "web-app");
     installWebStubs(project);
+    const result = await runPost(t, project, { file: "src/errors.ts", fixture: "write" });
+    assertFeedback(
+      result,
+      "ESLint found 2 problems in src/errors.ts (2 errors):\n" +
+        "src/errors.ts:2:4 no-unused-vars 'x' is assigned a value but never used.\n" +
+        "src/errors.ts:4:4 parse-error Parsing error: Unexpected token\n" +
+        "ESLint, not blocking, in src/errors.ts: 1 warning on lines this edit changed (3:6 no-console).\n",
+    );
+  });
+
+  test("an Edit: a parse error anywhere blocks; errors on lines the edit did not write do not", async (t) => {
+    const project = postProject(t, "web-app");
+    installWebStubs(project);
+    const result = await runPost(t, project, { file: "src/errors.ts" });
+    assertFeedback(
+      result,
+      "ESLint found 1 problem in src/errors.ts (1 error):\n" +
+        "src/errors.ts:4:4 parse-error Parsing error: Unexpected token\n" +
+        "ESLint, not blocking, in src/errors.ts: 1 error on other lines (2:4 no-unused-vars); " +
+        `1 warning on other lines (3:6 no-console). ${OTHER_LINES}\n`,
+    );
+  });
+
+  test("an old error on a line the edit did not write does not block: exit 0 with one line of context", async (t) => {
+    const project = postProject(t, "web-app", {
+      "src/old.ts": "export const answer = 42;\n// lint-error no-undef 'y' is not defined.\n",
+    });
+    installWebStubs(project);
+    assertContext(
+      await runPost(t, project, { file: "src/old.ts" }),
+      `ESLint, not blocking, in src/old.ts: 1 error on other lines (2:4 no-undef). ${OTHER_LINES}`,
+    );
+  });
+
+  test("an error on a line the edit wrote blocks, and the old one is summed up after it", async (t) => {
+    const project = postProject(t, "web-app", {
+      "src/mixed.ts":
+        "export const answer = 42; // lint-error no-undef 'z' is not defined.\n" +
+        "// lint-error no-undef 'y' is not defined.\n",
+    });
+    installWebStubs(project);
+    assertFeedback(
+      await runPost(t, project, { file: "src/mixed.ts" }),
+      "ESLint found 1 problem on the lines this edit changed in src/mixed.ts (1 error):\n" +
+        "src/mixed.ts:1:30 no-undef 'z' is not defined.\n" +
+        `ESLint, not blocking, in src/mixed.ts: 1 error on other lines (2:4 no-undef). ${OTHER_LINES}\n`,
+    );
+  });
+
+  test("warnings never exit 2, not even on the lines the edit wrote", async (t) => {
+    const project = postProject(t, "web-app", {
+      "src/warn.ts": "export const answer = 42; // lint-warning no-console Unexpected console.\n",
+    });
+    installWebStubs(project);
     for (const fixture of ["edit", "write"]) {
-      const result = await runPost(t, project, { file: "src/errors.ts", fixture });
-      assertFeedback(result, ERRORS_REPORT);
+      assertContext(
+        await runPost(t, project, { file: "src/warn.ts", fixture }),
+        "ESLint, not blocking, in src/warn.ts: 1 warning on lines this edit changed (1:30 no-console).",
+      );
     }
+  });
+
+  test("a formatter note and the not-blocking line travel together", async (t) => {
+    const project = postProject(t, "web-app", {
+      "src/both.ts":
+        "// STUB:prettier-fail\nexport const answer = 42;\n// lint-error no-undef 'y' is not defined.\n",
+    });
+    installWebStubs(project);
+    const result = await runPost(t, project, { file: "src/both.ts" });
+    assert.equal(result.exitCode, 0, output(result));
+    assert.deepEqual(Object.keys(result.json), ["systemMessage", "hookSpecificOutput"]);
+    assert.match(
+      result.json.systemMessage,
+      /^Cross-Stack Standard: Prettier could not format src\/both\.ts/,
+    );
+    assert.equal(
+      result.json.hookSpecificOutput.additionalContext,
+      `ESLint, not blocking, in src/both.ts: 1 error on other lines (3:4 no-undef). ${OTHER_LINES}`,
+    );
   });
 
   test("runs from the track root, with ESLint hoisted to a workspace root", async (t) => {
@@ -791,9 +876,13 @@ describe("PostToolUse: installed plugin", () => {
     const plugin = copyPlugin(t);
     const project = postProject(t, "web-app");
     installWebStubs(project);
-    const result = await runPost(t, project, { file: "src/errors.ts", entry: plugin.entry });
+    const result = await runPost(t, project, {
+      file: "src/errors.ts",
+      fixture: "write",
+      entry: plugin.entry,
+    });
     assert.equal(result.exitCode, 2, output(result));
-    assert.match(result.stderr, /^ESLint found 3 problems in src\/errors\.ts /);
+    assert.match(result.stderr, /^ESLint found 2 problems in src\/errors\.ts /);
     fs.rmSync(path.join(plugin.root, "data", "protected-paths.json"));
     assertNotice(
       await runPost(t, project, { file: "src/errors.ts", entry: plugin.entry }),
@@ -839,9 +928,9 @@ describe("PostToolUse: paths", () => {
   test("a path with backslash separators reaches the tools as a normal path", async (t) => {
     const project = postProject(t, "web-app");
     installWebStubs(project);
-    const result = await runPost(t, project, { filePath: "src\\errors.ts" });
+    const result = await runPost(t, project, { filePath: "src\\errors.ts", fixture: "write" });
     assert.equal(result.exitCode, 2, output(result));
-    assert.match(result.stderr, /^ESLint found 3 problems in src\/errors\.ts /);
+    assert.match(result.stderr, /^ESLint found 2 problems in src\/errors\.ts /);
     assert.equal(result.calls[1].argv.at(-1), real(project.path("src/errors.ts")));
   });
 
@@ -896,7 +985,7 @@ describe("PostToolUse: paths", () => {
       log: { debug: (line) => lines.push(line) },
     });
     assert.equal(result.exitCode, 2);
-    assert.match(result.stderr, /^ESLint found 3 problems in src\/errors\.ts /);
+    assert.match(result.stderr, /^ESLint found 2 problems in src\/errors\.ts /);
     assert.deepEqual(
       lines.map((line) => line.split(" in ")[0]),
       ["PostToolUse: Prettier", "PostToolUse: ESLint"],
@@ -1213,6 +1302,92 @@ describe("formatters library", () => {
     );
     assert.equal(firstErrorLine("  \n\n"), "");
     assert.equal(firstErrorLine(""), "");
+  });
+
+  test("editedLines: the lines holding each new_string; null when every line counts", () => {
+    const text = "a\nconst x = 1;\nb\nconst x = 1;\r\nc\n";
+    const edit = (input) => editedLines("Edit", input, text);
+    assert.deepEqual([...edit({ new_string: "const x = 1;" })], [2, 4], "every copy counts");
+    assert.deepEqual([...edit({ new_string: "b\nconst" })], [3, 4]);
+    assert.deepEqual([...edit({ new_string: "c\n" })], [5], "a final line break adds no line");
+    assert.deepEqual(
+      [
+        ...editedLines(
+          "MultiEdit",
+          { edits: [{ new_string: "a\n" }, { new_string: "b\n" }] },
+          text,
+        ),
+      ],
+      [1, 3],
+    );
+    assert.equal(edit({ new_string: "" }), null, "a deletion leaves no place");
+    assert.equal(edit({ new_string: "not there" }), null);
+    assert.equal(edit({ old_string: "x" }), null);
+    assert.equal(editedLines("Write", { content: text }, text), null);
+    assert.equal(editedLines("Edit", { new_string: "a" }, null), null);
+    assert.equal(editedLines("Edit", { new_string: "\n" }, "\n".repeat(500)), null, "too many");
+  });
+
+  test("carryLines: through the formatter's rewrite", () => {
+    const lines = (...numbers) => new Set(numbers);
+    const before = "a\nb   \nc\nd\ne\n";
+    assert.deepEqual(carryLines(lines(2), before, before), lines(2));
+    // The formatter rewrote line 2 into two lines: they are both edited, and later lines shift.
+    assert.deepEqual(carryLines(lines(2, 4), before, "a\nb\nb2\nc\nd\ne\n"), lines(2, 3, 5));
+    // An edited line outside what the formatter changed keeps its status, shifted after it.
+    assert.deepEqual(carryLines(lines(5), before, "a\nb\nc\nd\ne\n"), lines(5));
+    assert.deepEqual(carryLines(lines(1), before, "a\nb\nc\nd\ne\n"), lines(1));
+    assert.equal(carryLines(null, before, before), null);
+    assert.equal(carryLines(lines(1), before, null), null);
+  });
+
+  test("splitProblems and notBlockingLine", () => {
+    const problem = (line, severity = "error", extra = {}) => ({
+      file: "/p/a.ts",
+      line,
+      column: 1,
+      ruleId: `r${line}`,
+      message: "m",
+      severity,
+      ...extra,
+    });
+    const problems = [
+      problem(1),
+      problem(2, "warning"),
+      problem(5),
+      problem(6, "error", { fatal: true }),
+      problem(0),
+      problem(7, "warning"),
+    ];
+    const { blocking, rest } = splitProblems(problems, new Set([1, 2]));
+    assert.deepEqual(
+      blocking.map((p) => p.line),
+      [1, 6, 0],
+      "edited lines, parse errors anywhere, no line",
+    );
+    assert.deepEqual(
+      rest.map((p) => p.line),
+      [2, 5, 7],
+    );
+    assert.deepEqual(
+      splitProblems(problems, null).blocking.map((p) => p.line),
+      [1, 5, 6, 0],
+    );
+    assert.equal(
+      notBlockingLine({ tool: "ESLint", target: "a.ts", problems: rest, lines: new Set([1, 2]) }),
+      "ESLint, not blocking, in a.ts: 1 warning on lines this edit changed (2:1 r2); " +
+        "1 error on other lines (5:1 r5); 1 warning on other lines (7:1 r7). " +
+        "Fix those on other lines only if this edit caused them.",
+    );
+    const many = Array.from({ length: 8 }, (_, k) => problem(k + 10));
+    assert.match(
+      notBlockingLine({ tool: "PHPStan", target: "a.php", problems: many, lines: new Set() }),
+      /8 errors on other lines \(10:1 r10, 11:1 r11, 12:1 r12, 13:1 r13, 14:1 r14, 3 more\)/,
+    );
+    assert.equal(
+      notBlockingLine({ tool: "ESLint", target: "a.ts", problems: [], lines: null }),
+      null,
+    );
   });
 
   test("interpretLint and interpretFormat", () => {

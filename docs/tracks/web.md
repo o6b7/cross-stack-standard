@@ -89,7 +89,7 @@ its known-violations file; both only shrink.
 ## Working on this track before its gates ship
 
 - PostToolUse runs Prettier and then ESLint on each file Claude edits, using the versions installed
-  in the project, and feeds errors back as `file:line rule message`.
+  in the project, and feeds errors on the lines the edit wrote back as `file:line rule message`.
 - The Stop gate runs the `check:fast` npm script when `package.json` defines it. A good `check:fast` runs
   the type-check, ESLint, Prettier in check mode and the fast tests.
 - Claude cites the rule IDs above as it works; `/cross-stack-standard:audit` reports an existing

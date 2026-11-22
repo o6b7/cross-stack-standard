@@ -11,10 +11,14 @@
  * 2. Formatter, when installed: Prettier (js, ts, json, css, scss, md, yml and their variants) or
  *    Pint (php). The run always continues to the linter; a formatter that fails leaves a notice.
  * 3. Linter, when installed: ESLint from the track root (js and ts variants), or PHPStan on the
- *    file when `hooks.postToolUse.phpstan` is true (php). Problems exit 2 with one
+ *    file when `hooks.postToolUse.phpstan` is true (php). Errors on the lines the edit wrote (all
+ *    lines for a `Write`), and parse errors anywhere, exit 2 with one
  *    `<path>:<line>:<column> <rule> <message>` line each on stderr (at most 30, with a count),
  *    which Claude Code shows to Claude. PostToolUse cannot block: the edit has happened; this is
- *    feedback so Claude fixes the file while it is still in context.
+ *    feedback so Claude fixes the file while it is still in context. Errors on other lines and
+ *    warnings never exit 2: they become one line, after the report or, alone, as
+ *    `additionalContext` with exit 0, so an old error elsewhere in the file does not hold up the
+ *    edit.
  *
  * Tools and their results are described in lib/formatters.mjs. A tool that is not installed is
  * skipped silently. A tool that crashes or rejects its configuration (ESLint exit 2, PHPStan
@@ -39,18 +43,22 @@ import process from "node:process";
 import { createBudget, DEFAULT_POST_TOOL_USE_BUDGET_SECONDS } from "../lib/budget.mjs";
 import { PRUNED_DIRS } from "../lib/detect.mjs";
 import {
+  carryLines,
   classifyFile,
+  editedLines,
   interpretFormat,
   interpretLint,
+  notBlockingLine,
   planEslint,
   planPhpstan,
   planPint,
   planPrettier,
   problemReport,
+  splitProblems,
 } from "../lib/formatters.mjs";
-import { failOpen } from "../lib/io.mjs";
+import { failOpen, notice } from "../lib/io.mjs";
 import { MANIFEST_PATH } from "../lib/manifest.mjs";
-import { isFile, isWithin, realPath, relativePosix } from "../lib/project.mjs";
+import { isFile, isWithin, readTextCapped, realPath, relativePosix } from "../lib/project.mjs";
 import { runTool } from "../lib/spawn.mjs";
 import { recordCompanionSuccess } from "./post-tool-use-failure.mjs";
 
@@ -63,7 +71,21 @@ export const KILL_GRACE_MS = 1_000;
 /** Most bytes kept of a tool's output; a JSON report carries the file's source. */
 export const MAX_TOOL_OUTPUT_BYTES = 16 * 1024 * 1024;
 
+/** Largest file whose edited lines are worked out; a larger one counts as edited throughout. */
+export const MAX_LINE_MAP_BYTES = 4 * 1024 * 1024;
+
 const SKIPPED = new Set(SKIPPED_DIRS);
+
+/** The file's text, or null when it cannot be read or is over {@link MAX_LINE_MAP_BYTES}. */
+function wholeText(file) {
+  try {
+    return fs.statSync(file).size <= MAX_LINE_MAP_BYTES
+      ? readTextCapped(file, MAX_LINE_MAP_BYTES)
+      : null;
+  } catch {
+    return null;
+  }
+}
 
 /**
  * The absolute path of an edited file. Backslashes are separators on Windows; elsewhere they are
@@ -141,6 +163,8 @@ export default async function postToolUse(ctx) {
     );
   /** Sentences for the user: formatter failures and tool failures. */
   const notes = [];
+  /** The not-blocking line for Claude, when nothing blocks. */
+  let context = null;
 
   const run = async (plan) => {
     const result = await runTool({
@@ -171,6 +195,8 @@ export default async function postToolUse(ctx) {
     );
   };
 
+  // The file as the edit left it, before the formatter rewrites it.
+  const written = kinds.eslint || kinds.php ? wholeText(file) : null;
   const formatter = kinds.php
     ? planPint({ file, projectDir })
     : kinds.prettier
@@ -194,12 +220,41 @@ export default async function postToolUse(ctx) {
     if (result.timedOut) return overrun(linter.name);
     const { problems, failure } = interpretLint(linter, result, target);
     if (problems.length > 0) {
-      const report = problemReport({ tool: linter.name, target, problems, projectDir });
-      const extra = notes.map((note) => `Note: ${note}\n`).join("");
-      return { exitCode: 2, stderr: `${report}${extra}` };
+      const formatted = formatter === null ? written : wholeText(file);
+      const lines = carryLines(
+        editedLines(ctx.input.tool_name, ctx.input.tool_input, written),
+        written,
+        formatted,
+      );
+      const { blocking, rest } = splitProblems(problems, lines);
+      const summary = notBlockingLine({ tool: linter.name, target, problems: rest, lines });
+      if (blocking.length > 0) {
+        const report = problemReport({
+          tool: linter.name,
+          target,
+          problems: blocking,
+          projectDir,
+          scope: blocking.every((problem) => lines?.has(problem.line))
+            ? " on the lines this edit changed"
+            : "",
+        });
+        const extra = [summary, ...notes.map((note) => `Note: ${note}`)]
+          .filter((line) => line !== null)
+          .map((line) => `${line}\n`)
+          .join("");
+        return { exitCode: 2, stderr: `${report}${extra}` };
+      }
+      context = summary;
     }
     if (failure !== null) notes.push(failure);
   }
 
-  return notes.length > 0 ? failOpen(notes.join(" ")) : { exitCode: 0 };
+  if (context === null) return notes.length > 0 ? failOpen(notes.join(" ")) : { exitCode: 0 };
+  return {
+    exitCode: 0,
+    json: {
+      ...(notes.length > 0 ? { systemMessage: notice(notes.join(" ")) } : {}),
+      hookSpecificOutput: { hookEventName: "PostToolUse", additionalContext: context },
+    },
+  };
 }

@@ -68,12 +68,12 @@ Gate kinds used by the registry:
 
 ## Where gates run
 
-| Stage                         | What runs                                               | Blocks?                                                  |
-| ----------------------------- | ------------------------------------------------------- | -------------------------------------------------------- |
-| After each edit (PostToolUse) | Formatter and file-scoped ESLint on the edited file     | No: lint errors are fed back to Claude to fix right away |
-| End of each turn (Stop)       | The project's `check:fast` script, within a time budget | Yes: Claude keeps working until it passes                |
-| Before each commit            | Staged-file checks through lefthook (template planned)  | Yes, unless someone bypasses the Git hooks               |
-| Pull request (CI)             | The full `check` chain (reusable workflow planned)      | Yes: this is the authoritative gate                      |
+| Stage                         | What runs                                               | Blocks?                                                                 |
+| ----------------------------- | ------------------------------------------------------- | ----------------------------------------------------------------------- |
+| After each edit (PostToolUse) | Formatter and file-scoped ESLint on the edited file     | No: errors on the edited lines are fed back to Claude to fix right away |
+| End of each turn (Stop)       | The project's `check:fast` script, within a time budget | Yes: Claude keeps working until it passes                               |
+| Before each commit            | Staged-file checks through lefthook (template planned)  | Yes, unless someone bypasses the Git hooks                              |
+| Pull request (CI)             | The full `check` chain (reusable workflow planned)      | Yes: this is the authoritative gate                                     |
 
 The hooks give fast feedback inside a session; CI decides. A hook can be switched off or bypassed;
 a required CI check cannot, which is why every gated rule also runs in CI.
@@ -89,7 +89,7 @@ download), enforce their own time budgets and fail open: a hook that breaks neve
 | Hook                   | What it does                                                                                                                                                                                                                                                                                                                                                              |
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **SessionStart**       | Reads `.cross-stack/standard.json`, or detects tracks with a bounded walk (depth 4, build and dependency folders skipped), and adds a few factual lines: tracks, tier or "tier not declared: ask", and the adopt hint when there is no manifest ([ADR 0018](decisions/0018-project-detection.md)).                                                                        |
-| **PostToolUse**        | After `Edit`, `Write` or `NotebookEdit`: runs the installed formatter (Prettier, Pint) on the file, then file-scoped ESLint from the track root, and reports errors as `file:line rule message`. PHPStan per file is opt-in ([ADR 0020](decisions/0020-feedback-hooks.md)).                                                                                               |
+| **PostToolUse**        | After `Edit`, `Write` or `NotebookEdit`: runs the installed formatter (Prettier, Pint) on the file, then file-scoped ESLint from the track root, and reports errors on the lines the edit wrote as `file:line rule message`; other errors and warnings follow in one line that does not block. PHPStan per file is opt-in ([ADR 0020](decisions/0020-feedback-hooks.md)). |
 | **Stop**               | Runs the `check:fast` script (Composer and npm, whichever exist) with `CI=1`, within a 90-second default budget. A failure blocks the stop and shows the failing command and the end of its output. It skips when nothing changed since the last green run, honours Claude Code's loop guard, and lets a later turn that changed nothing since a block end with a notice. |
 | **PreToolUse**         | Asks you before Claude edits a protected file or runs a shell command that skips or weakens a gate ([below](#gate-file-protection)); gates the companion plugins' browser and Figma tools and refuses a declined companion ([ADR 0106](decisions/0106-companion-plugins.md)).                                                                                             |
 | **PostToolUseFailure** | After a companion MCP tool call fails: records the companion as unhealthy and gives Claude the failure and the fallback to offer instead of a result ([ADR 0106](decisions/0106-companion-plugins.md)). A successful call is recorded by PostToolUse.                                                                                                                     |

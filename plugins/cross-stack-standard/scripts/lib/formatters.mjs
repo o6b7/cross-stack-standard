@@ -44,6 +44,11 @@
  * - Prettier and Pint: 0 formatted; anything else could not format. Pint prints agent-mode JSON
  *   under Claude Code that no variable turns off, so only its exit code counts.
  *
+ * Problems are then split by the lines the edit wrote ({@link editedLines}, carried through the
+ * formatter's rewrite by {@link carryLines}): errors on those lines, and parse errors anywhere,
+ * block (exit 2); errors on other lines, which were there before or follow from the edit
+ * elsewhere, and every warning become one line of context ({@link notBlockingLine}).
+ *
  * @module plugins/cross-stack-standard/scripts/lib/formatters
  */
 
@@ -663,6 +668,8 @@ export function planPhpstan(options) {
  * @property {string} ruleId
  * @property {string} message
  * @property {"error" | "warning"} severity
+ * @property {boolean} [fatal] The file could not be parsed; reported where parsing stopped, which
+ *   can be far from the cause.
  */
 
 function positiveInteger(value) {
@@ -730,6 +737,7 @@ export function parseEslintReport(stdout) {
           nonEmptyString(message.ruleId) ?? (message.fatal === true ? "parse-error" : "eslint"),
         message: nonEmptyString(message.message) ?? "(no message)",
         severity: message.severity === 1 ? "warning" : "error",
+        ...(message.fatal === true ? { fatal: true } : {}),
       });
     }
   }
@@ -763,13 +771,15 @@ export function parsePhpstanReport(stdout) {
     for (const message of messages) {
       if (!isPlainObject(message)) continue;
       const text = nonEmptyString(message.message) ?? "(no message)";
+      const ruleId = nonEmptyString(message.identifier) ?? "phpstan";
       problems.push({
         file,
         line: positiveInteger(message.line),
         column: 0,
-        ruleId: nonEmptyString(message.identifier) ?? "phpstan",
+        ruleId,
         message: context === null ? text : `${text}${context[0]}`,
         severity: "error",
+        ...(ruleId === "phpstan.parse" ? { fatal: true } : {}),
       });
     }
   }
@@ -853,8 +863,8 @@ function plural(count, noun) {
  * The report Claude reads on stderr: a header with the counts, at most `maxLines` problem lines,
  * and how many more were left out.
  *
- * @param {{ tool: string, target: string, problems: Problem[], projectDir: string, maxLines?: number }} options
- *   `target` is the edited file as shown to Claude.
+ * @param {{ tool: string, target: string, problems: Problem[], projectDir: string, maxLines?: number, scope?: string }} options
+ *   `target` is the edited file as shown to Claude; `scope` follows "problems" in the header.
  * @returns {string} Lines, each ending with a newline.
  */
 export function problemReport({
@@ -863,16 +873,177 @@ export function problemReport({
   problems,
   projectDir,
   maxLines = MAX_PROBLEM_LINES,
+  scope = "",
 }) {
   const errors = problems.filter((problem) => problem.severity === "error").length;
   const warnings = problems.length - errors;
   const counts = [plural(errors, "error"), ...(warnings > 0 ? [plural(warnings, "warning")] : [])];
   const lines = [
-    `${tool} found ${plural(problems.length, "problem")} in ${target} (${counts.join(", ")}):`,
+    `${tool} found ${plural(problems.length, "problem")}${scope} in ${target} (${counts.join(", ")}):`,
     ...problems.slice(0, maxLines).map((problem) => formatProblem(problem, projectDir)),
   ];
   if (problems.length > maxLines) lines.push(`(${problems.length - maxLines} more not shown)`);
   return `${lines.join("\n")}\n`;
+}
+
+/** Line breaks as ESLint counts them, so line numbers agree with its report. */
+const LINE_BREAK = /\r\n|[\r\n\u2028\u2029]/g;
+
+/** Most places an edit's new text is looked for before every line counts as edited. */
+export const MAX_EDIT_OCCURRENCES = 200;
+
+/** Problems each part of the not-blocking line names by position. */
+export const MAX_SUMMARY_REFS = 5;
+
+/** Longest not-blocking line, in characters. */
+export const MAX_SUMMARY_CHARS = 1_000;
+
+function lineStarts(text) {
+  const starts = [0];
+  for (const match of text.matchAll(LINE_BREAK)) starts.push(match.index + match[0].length);
+  return starts;
+}
+
+/** The 1-based line of a character offset. */
+function lineAt(starts, offset) {
+  let low = 0;
+  let high = starts.length - 1;
+  while (low < high) {
+    const middle = Math.ceil((low + high) / 2);
+    if (starts[middle] <= offset) low = middle;
+    else high = middle - 1;
+  }
+  return low + 1;
+}
+
+/**
+ * The lines of `text` (the file right after the edit, before formatting) that an edit wrote: every
+ * line holding a copy of an `Edit` `new_string` (a copy that was there before counts too). Null
+ * means every line counts as written: a `Write`, which writes them all, an edit that only
+ * deleted text, whose place is gone, and new text the hook cannot find or finds too often.
+ *
+ * @param {unknown} toolName
+ * @param {any} toolInput
+ * @param {string | null} text
+ * @returns {Set<number> | null} 1-based line numbers.
+ */
+export function editedLines(toolName, toolInput, text) {
+  if (typeof text !== "string" || (toolName !== "Edit" && toolName !== "MultiEdit")) return null;
+  const edits = Array.isArray(toolInput?.edits) ? toolInput.edits : [toolInput];
+  const starts = lineStarts(text);
+  const lines = new Set();
+  for (const edit of edits) {
+    const written = edit?.new_string;
+    if (typeof written !== "string" || written === "") return null;
+    let found = 0;
+    for (
+      let at = text.indexOf(written);
+      at !== -1;
+      at = text.indexOf(written, at + written.length)
+    ) {
+      found += 1;
+      if (found > MAX_EDIT_OCCURRENCES) return null;
+      const last = lineAt(starts, at + written.length - 1);
+      for (let line = lineAt(starts, at); line <= last; line += 1) lines.add(line);
+    }
+    if (found === 0) return null;
+  }
+  return lines;
+}
+
+/**
+ * Carries edited line numbers from the file before formatting to the file after. Lines before the
+ * first and after the last line the formatter changed keep their status; the lines in between are
+ * all edited when any edited line falls there, so a reformatted edit stays edited and a change the
+ * formatter made far from it can only add lines. Null in, or a text missing, gives null.
+ *
+ * @param {Set<number> | null} lines
+ * @param {string | null} before
+ * @param {string | null} after
+ * @returns {Set<number> | null}
+ */
+export function carryLines(lines, before, after) {
+  if (lines === null || typeof before !== "string" || typeof after !== "string") return null;
+  if (before === after) return lines;
+  const old = before.split(LINE_BREAK);
+  const now = after.split(LINE_BREAK);
+  let prefix = 0;
+  while (prefix < old.length && prefix < now.length && old[prefix] === now[prefix]) prefix += 1;
+  let suffix = 0;
+  while (
+    suffix < old.length - prefix &&
+    suffix < now.length - prefix &&
+    old[old.length - 1 - suffix] === now[now.length - 1 - suffix]
+  ) {
+    suffix += 1;
+  }
+  const carried = new Set();
+  let middle = false;
+  for (const line of lines) {
+    if (line <= prefix) carried.add(line);
+    else if (line > old.length - suffix) carried.add(line - old.length + now.length);
+    else middle = true;
+  }
+  if (middle) for (let line = prefix + 1; line <= now.length - suffix; line += 1) carried.add(line);
+  return carried;
+}
+
+/** Whether a problem sits on an edited line; one with no line, or with every line edited, does. */
+function onEditedLine(problem, lines) {
+  return lines === null || problem.line === 0 || lines.has(problem.line);
+}
+
+/**
+ * The problems that block (exit 2): errors on edited lines, and parse errors anywhere. Everything
+ * else, warnings included, does not.
+ *
+ * @param {Problem[]} problems
+ * @param {Set<number> | null} lines Edited lines ({@link carryLines}).
+ * @returns {{ blocking: Problem[], rest: Problem[] }}
+ */
+export function splitProblems(problems, lines) {
+  const blocking = [];
+  const rest = [];
+  for (const problem of problems) {
+    const blocks =
+      problem.severity === "error" && (problem.fatal === true || onEditedLine(problem, lines));
+    (blocks ? blocking : rest).push(problem);
+  }
+  return { blocking, rest };
+}
+
+/**
+ * One line for Claude about the problems that do not block: warnings on the edited lines, then
+ * errors and warnings on other lines, each with up to {@link MAX_SUMMARY_REFS} positions and rules.
+ * Null when there are none.
+ *
+ * @param {{ tool: string, target: string, problems: Problem[], lines: Set<number> | null }} options
+ * @returns {string | null}
+ */
+export function notBlockingLine({ tool, target, problems, lines }) {
+  const ref = (problem) =>
+    `${problem.line > 0 ? `${problem.line}${problem.column > 0 ? `:${problem.column}` : ""} ` : ""}` +
+    oneLine(problem.ruleId, 80);
+  const part = (group, noun, where) => {
+    if (group.length === 0) return [];
+    const shown = group.slice(0, MAX_SUMMARY_REFS).map(ref);
+    if (group.length > MAX_SUMMARY_REFS) shown.push(`${group.length - MAX_SUMMARY_REFS} more`);
+    return [`${plural(group.length, noun)} ${where} (${shown.join(", ")})`];
+  };
+  const edited = problems.filter((problem) => onEditedLine(problem, lines));
+  const other = problems.filter((problem) => !onEditedLine(problem, lines));
+  const severity = (group, value) => group.filter((problem) => problem.severity === value);
+  const parts = [
+    ...part(severity(edited, "warning"), "warning", "on lines this edit changed"),
+    ...part(severity(other, "error"), "error", "on other lines"),
+    ...part(severity(other, "warning"), "warning", "on other lines"),
+  ];
+  if (parts.length === 0) return null;
+  const advice = other.length > 0 ? " Fix those on other lines only if this edit caused them." : "";
+  return oneLine(
+    `${tool}, not blocking, in ${target}: ${parts.join("; ")}.${advice}`,
+    MAX_SUMMARY_CHARS,
+  );
 }
 
 /**

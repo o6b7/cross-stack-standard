@@ -47,6 +47,12 @@ Security. A release renames that section to the version and its date.
 
 ### Changed
 
+- PostToolUse lint feedback covers what the edit touched. Only errors on the lines the edit wrote,
+  and parse errors anywhere, exit 2; errors elsewhere in the file and warnings reach Claude as one
+  line that does not block, after the report or, alone, as `additionalContext` with exit 0. An
+  old error elsewhere in a file no longer holds up every edit to it, and a warning never exits 2
+  (PROC-030, ADR 0020). A `Write` still counts every line. The fixture harness counts a
+  PostToolUse run with only `additionalContext` as clean.
 - The skills and their references state status without a release number. About thirty "In 0.1.0
   ..." statements, which the agent would have read as current after 0.2.0, now say "today" or
   "until its gate ships", and the core skill names what runs today, the companion prompts included.

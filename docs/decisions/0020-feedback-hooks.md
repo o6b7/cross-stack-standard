@@ -49,6 +49,13 @@ and a gate that is off by default is absent where it matters.
   the track root, so the right configuration and `tsconfig` resolve.
 - On lint errors it exits 2 with trimmed `file:line rule message` lines. Claude receives them; the
   edit is not undone.
+- Only errors on the lines the edit wrote, and parse errors anywhere, exit 2. A parse error is
+  reported where parsing stopped, which can be far from its cause. Errors on other lines were there
+  before the edit, or follow from it elsewhere (an import it left unused), and warnings never exit
+  2: they go to Claude as one line, after the report, or alone with exit 0 as `additionalContext`.
+  The lines the edit wrote are those holding its `new_string`, carried through the formatter's
+  rewrite; a `Write`, an edit that only deleted text, or new text the hook cannot find counts every
+  line, as before (added 2026-11-22).
 - Per-file PHPStan is opt-in (`hooks.postToolUse.phpstan`) because it adds seconds to every edit.
   Child processes run with `PAO_DISABLE=1`, which stops laravel/pao from rewriting test and
   analysis output for agents, and results are judged by exit code.
@@ -90,16 +97,19 @@ and a gate that is off by default is absent where it matters.
 - Bad, because a failing gate can hold a turn open for up to 8 consecutive blocks.
 - Bad, because a failure the gate has reported once only shows a notice on later turns that change
   nothing; it blocks again when a turn changes files.
+- Bad, because an error an edit causes on a line it did not write reaches Claude only in the line
+  that does not block; the Stop gate still fails on it.
 - Bad, because `check:fast` has to be kept fast by each project; the Standard only enforces the
   budget.
 
 ### Confirmation
 
 Hook fixtures ([0019](0019-hook-runtime-contract.md)) cover a PostToolUse lint error (exit 2 with
-the rule id), a clean edit, a missing tool, a failing and a passing `check:fast`,
-`stop_hook_active`, a new turn on a state the gate already blocked, the budget, the unchanged-tree
-skip, a re-edit of an already-changed file after
-a green run, the no-manifest case and each off switch. The full suite runs in CI
+the rule id), an old error on a line the edit did not write (exit 0 with one line of context), a
+warning alone, a parse error away from the edit, a clean edit, a missing tool, a failing and a
+passing `check:fast`, `stop_hook_active`, a new turn on a state the gate already blocked, the
+budget, the unchanged-tree skip, a re-edit of an already-changed file after a green run, the
+no-manifest case and each off switch. The full suite runs in CI
 ([0090](0090-ci-contract.md)).
 
 ## Pros and Cons of the Options
