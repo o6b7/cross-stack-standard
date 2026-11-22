@@ -52,7 +52,7 @@ read-only task. `${CLAUDE_PLUGIN_ROOT}` below is the installed plugin.
    const applies = rules.filter((r) => scope(r.track) && r.tier <= tier && (r.module === null || on(r.module)) && (!r.profiles || r.profiles.includes(profile)));
    for (const r of applies.filter((r) => r.defaultEnabled !== false)) {
      const gate = r.gate ? (r.enforcement === "REVIEW" ? "planned " : "") + r.gate.kind + ":" + r.gate.id : "review by design";
-     console.log([r.id, r.track, "tier " + r.tier, r.module || "-", r.enforcement, gate, r.title].join("\t"));
+     console.log([r.id, r.track, "tier " + r.tier, r.invariant ? "invariant " + r.invariant : "-", r.module || "-", r.enforcement, gate, r.title].join("\t"));
    }
    const off = applies.filter((r) => r.defaultEnabled === false).map((r) => r.id);
    console.error(applies.length - off.length + " rules apply; off by default: " + (off.join(", ") || "none"));
@@ -118,7 +118,7 @@ Summary: <a> gates passed, <b> gates failed, <c> followed, <d> violated, <e> not
 
 - **Tier-1 invariants:** the ten invariants and the rule IDs listed for each in
   `${CLAUDE_PLUGIN_ROOT}/templates/claude/claude-md-block.md`, with the worst status among those
-  rules. If the rule data carries an `invariant` number, group every Tier-1 rule by it.
+  rules. Group every Tier-1 rule by the `invariant` number the rule data gives it.
 - **Then one section per scope** in this order: Laravel, Web, Client (web and mobile), Mobile,
   Shared, and within each, module rules under a sub-heading per module.
 - **Level** is the registry label; write "REVIEW (gate planned)" for a REVIEW rule with a `gate`

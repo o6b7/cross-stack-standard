@@ -38,6 +38,12 @@ Security. A release renames that section to the version and its date.
   their references, the agents, the Markdown templates or the user guides name a release of the
   Standard in their prose. Pins in code spans, URLs, the version stamp and "since" statements stay
   allowed.
+- An offline rule lookup: `node "${CLAUDE_PLUGIN_ROOT}/scripts/rules.mjs" show <ID>...` prints a
+  rule's scope, label and target, gate, summary, adoption note, known evasions, configurable keys
+  (and whether the manifest can set them yet) and decision record, from the new generated
+  `data/rule-details.json`. The core skill points at it instead of the online rule index and says
+  to use the default a rule's summary states while its key is not in the manifest schema.
+  `data/rules.json` carries each Tier-1 rule's `invariant` number, which `audit` now groups by.
 
 ### Changed
 

@@ -51,7 +51,7 @@ dialog.
 | `skills/`                           | The core `cross-stack-standard` skill, the `playwright` skill that Claude loads for browser checks, and the `adopt`, `upgrade`, `new-project`, `audit` and `doctor` skills that you run as `/cross-stack-standard:<name>`. |
 | `agents/`                           | `mechanic`, a Haiku subagent that applies a fully specified mechanical change (a rename mapping, a moved import) and reports the files it touched.                                                                         |
 | `hooks/hooks.json`                  | Hook registrations. Every event runs one Node.js entry point that checks the project's opt-out first.                                                                                                                      |
-| `scripts/`                          | The hook entry point and its helpers (Node.js built-ins only).                                                                                                                                                             |
+| `scripts/`                          | The hook entry point and its helpers, `companions.mjs` for the companion consent and status, and `rules.mjs`, the offline rule lookup (Node.js built-ins only).                                                            |
 | `templates/`                        | The kit that `adopt` copies into a project and `upgrade` reconciles: `shared` and `claude` today; the `laravel`, `web`, `mobile` and `ci` track kits arrive with their gates.                                              |
 | `templates/shared/cross-stack/bin/` | `cross-stack.mjs`, the project tool (see below).                                                                                                                                                                           |
 | `data/`                             | Runtime data generated from the repository's rule registry and schemas. Do not edit it by hand.                                                                                                                            |
@@ -62,6 +62,8 @@ dialog.
 when it is out of date. It holds:
 
 - `rules.json`: the fields of every rule that the skills and hooks need at runtime;
+- `rule-details.json`: each rule's summary, adoption note, evasions, target level, configurable
+  keys and decision record, which `scripts/rules.mjs show <ID>` prints;
 - `standard.schema.json`: the JSON Schema of a project's `.cross-stack/standard.json`;
 - `allowlist.schema.json`: the JSON Schema of `.cross-stack/allowlists/<RULE-ID>.json`;
 - `protected-paths.json`: the files and shell commands the PreToolUse hook asks about;

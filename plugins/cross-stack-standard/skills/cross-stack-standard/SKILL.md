@@ -8,9 +8,15 @@ description: "Applies the Cross-Stack Standard, an enforceable engineering stand
 The Standard is a registry of rules. Each rule has an ID (`BE-`, `WEB-`, `MOB-`, `SEC-`, `I18N-`,
 `UI-`, `PROC-` or `CI-` and three digits), a track, a tier, an optional module and an honesty label.
 This skill tells you which rules apply to the project in front of you and how to work under them.
-Cite rules by ID; do not restate them from memory. Titles and current labels are in
-`${CLAUDE_PLUGIN_ROOT}/data/rules.json`; the full catalogue with rationale is the
-[rule index][rules], and every rule cites a decision record (ADR).
+Cite rules by ID; do not restate them from memory. Titles, current labels and Tier-1 invariant
+numbers are in `${CLAUDE_PLUGIN_ROOT}/data/rules.json`. For a rule's summary, adoption note, known
+evasions, configurable keys and decision record (ADR), run
+`node "${CLAUDE_PLUGIN_ROOT}/scripts/rules.mjs" show <ID>...`; it works offline. The
+[rule index][rules] has the same catalogue online.
+
+A rule that names a configured value (a line limit, a coverage floor) reads it from the manifest
+once its key is in the schema. Until then use the default that `rules.mjs show` prints from the
+rule's summary, and ask the user when the summary states none.
 
 ## Honesty labels and what is enforced
 
