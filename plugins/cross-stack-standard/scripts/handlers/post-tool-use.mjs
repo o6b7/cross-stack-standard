@@ -5,8 +5,9 @@
  *
  * For the edited file only (`tool_input.file_path`, or `notebook_path`):
  *
- * 1. Skipped silently when the path is outside the project directory (after resolving symbolic
- *    links), inside a dependency, build or tool directory (`node_modules`, `vendor`, `.git`,
+ * 1. Skipped silently in a project without a `.cross-stack/standard.json` (the hooks run a
+ *    project's own tools only once it is adopted), and when the path is outside the
+ *    project directory (after resolving symbolic links), inside a dependency, build or tool directory (`node_modules`, `vendor`, `.git`,
  *    and the rest of the list in lib/detect.mjs), not an existing file, or not a code file.
  * 2. Formatter, when installed: Prettier (js, ts, json, css, scss, md, yml and their variants) or
  *    Pint (php). The run always continues to the linter; a formatter that fails leaves a notice.
@@ -57,7 +58,7 @@ import {
   splitProblems,
 } from "../lib/formatters.mjs";
 import { failOpen, notice } from "../lib/io.mjs";
-import { MANIFEST_PATH } from "../lib/manifest.mjs";
+import { isAdopted, MANIFEST_PATH } from "../lib/manifest.mjs";
 import { isFile, isWithin, readTextCapped, realPath, relativePosix } from "../lib/project.mjs";
 import { runTool } from "../lib/spawn.mjs";
 import { recordCompanionSuccess } from "./post-tool-use-failure.mjs";
@@ -149,6 +150,10 @@ export function editedFile(ctx) {
 export default async function postToolUse(ctx) {
   if (typeof ctx.input.tool_name === "string" && ctx.input.tool_name.startsWith("mcp__")) {
     return recordCompanionSuccess(ctx);
+  }
+  if (!isAdopted(ctx.manifest)) {
+    ctx.log.debug(`PostToolUse: no ${MANIFEST_PATH}; project tools run only once adopted`);
+    return { exitCode: 0 };
   }
   const edited = editedFile(ctx);
   if ("skip" in edited) {

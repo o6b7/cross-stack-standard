@@ -1,6 +1,12 @@
 {
   "description": "A web app with a flat ESLint config and Prettier declared in package.json. The tests add the tools (stubs or the repository's own copies) to node_modules.",
   "files": {
+    ".cross-stack/standard.json": {
+      "version": "0.2.0",
+      "tracks": [
+        "web"
+      ]
+    },
     "package.json": {
       "name": "web-app",
       "private": true,

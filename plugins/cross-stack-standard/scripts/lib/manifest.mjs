@@ -210,6 +210,19 @@ export function readManifest(file) {
 }
 
 /**
+ * Whether the project is adopted: a manifest was found. Only then do the hooks run the project's
+ * own tools (its formatter, linter and `check:fast` script), which execute the repository's code
+ * and configuration. A manifest that cannot be read or parsed still counts: the file shows the
+ * project adopted the Standard, and a broken file must not switch the gates off.
+ *
+ * @param {ManifestInfo | null | undefined} info
+ * @returns {boolean}
+ */
+export function isAdopted(info) {
+  return info !== null && info !== undefined;
+}
+
+/**
  * The nearest manifest, read; null when the project has none. The entry point passes the
  * project directory and its parents up to the repository root (never the working directory),
  * with `within` set to that scope.

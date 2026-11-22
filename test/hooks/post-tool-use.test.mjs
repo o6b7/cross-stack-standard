@@ -101,6 +101,9 @@ const REAL_TOOLS_SKIP = ["eslint", "prettier"].every((name) =>
 // Helpers
 // ---------------------------------------------------------------------------------------------
 
+/** The manifest of an adopted web project: the hook runs project tools only in one. */
+const WEB_MANIFEST = { ".cross-stack/standard.json": { version: "0.2.0", tracks: ["web"] } };
+
 /** A project from fixtures/post-tool-use/projects/<name>.json, plus `extra` files. */
 function postProject(t, name, extra = {}, options = {}) {
   const files = projectFixture(`../post-tool-use/projects/${name}`);
@@ -330,8 +333,29 @@ describe("PostToolUse: which files are checked", () => {
     );
   });
 
+  test("a project that is not adopted: no tool starts, whatever is installed", async (t) => {
+    const files = projectFixture("../post-tool-use/projects/web-app");
+    delete files[".cross-stack/standard.json"];
+    const project = makeProject(t, files);
+    installWebStubs(project);
+    const result = await runPost(t, project, { file: "src/errors.ts", fixture: "write" });
+    assertSilent(result);
+    assert.deepEqual(result.calls, []);
+  });
+
+  test("a manifest that cannot be parsed still counts as adopted: a broken file switches nothing off", async (t) => {
+    for (const manifest of ["{ not json", "[]\n"]) {
+      const project = postProject(t, "web-app", { ".cross-stack/standard.json": manifest });
+      installWebStubs(project);
+      const result = await runPost(t, project, { file: "src/errors.ts", fixture: "write" });
+      assert.equal(result.exitCode, 2, manifest);
+      assert.deepEqual(tools(result), ["prettier", "eslint"], manifest);
+    }
+  });
+
   test("Prettier pulled in by another package is not used; a legacy .eslintrc is not linted", async (t) => {
     const project = makeProject(t, {
+      ...WEB_MANIFEST,
       "package.json": { name: "no-prettier", private: true, dependencies: { "some-lib": "1.0.0" } },
       ".eslintrc.json": "{}\n",
       "src/a.ts": "export const a = 1;   \n// lint-error no-undef boom\n",
@@ -386,6 +410,7 @@ describe("PostToolUse: formatters", () => {
     // The ignore files sit at the monorepo root; the Prettier signal (.prettierrc) is in
     // apps/web, which is where Prettier runs, and it would read only apps/web's ignore files.
     const project = makeProject(t, {
+      ...WEB_MANIFEST,
       ".prettierignore": "apps/web/src/vendor.js\n",
       ".gitignore": "node_modules/\n",
       "apps/web/.prettierrc": "{}\n",
@@ -980,6 +1005,7 @@ describe("PostToolUse: paths", () => {
       env: {},
       cwd: project.root,
       projectDir: project.root,
+      manifest: { manifest: { tracks: ["web"] } },
       config: { postToolUse: { phpstan: false, budgetSeconds: 5 } },
       budget: null,
       log: { debug: (line) => lines.push(line) },
@@ -1003,6 +1029,7 @@ describe(
   () => {
     function realProject(t, config) {
       const project = makeProject(t, {
+        ...WEB_MANIFEST,
         "package.json": {
           name: "real-tools",
           private: true,
@@ -1061,6 +1088,7 @@ describe(
 
     test("a file the monorepo root's .prettierignore lists stays as written when Prettier runs from a package", async (t) => {
       const project = makeProject(t, {
+        ...WEB_MANIFEST,
         "package.json": {
           name: "real-mono",
           private: true,

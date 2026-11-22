@@ -260,7 +260,7 @@ export function incompleteResult(error, ruleIds) {
   const rules = ruleIds.length > 0 ? ` (rule ${ruleIds.join(", ")})` : "";
   const hint =
     error instanceof ProtectionIncomplete
-      ? " Split a very long command, or use the Edit and Write tools for file changes."
+      ? ` ${error.hint ?? "Split a very long command, or use the Edit and Write tools for file changes."}`
       : " Reinstalling the plugin restores its files if they are damaged.";
   const context = cut(
     `Cross-Stack Standard${rules}: the PreToolUse protection check could not complete (${why}), ` +

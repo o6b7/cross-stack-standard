@@ -44,6 +44,11 @@ and a gate that is off by default is absent where it matters.
 
 **PostToolUse** (`Edit|Write|NotebookEdit`):
 
+- It runs only in an adopted project, one with `.cross-stack/standard.json`. The formatter, the
+  ESLint configuration and `check:fast` are the repository's own code, and adoption is the
+  consent to run them on every edit and turn; the Stop gate follows the same rule. A manifest
+  that cannot be parsed still counts, so a broken file cannot switch the gates off. At
+  `startup`, SessionStart names those tools to the user in one notice (added 2026-11-22).
 - It formats the edited file with the project's formatter when one is installed (Pint for PHP,
   Prettier for JavaScript, TypeScript, JSON, CSS and Markdown), then runs file-scoped ESLint from
   the track root, so the right configuration and `tsconfig` resolve.
@@ -99,6 +104,7 @@ and a gate that is off by default is absent where it matters.
   nothing; it blocks again when a turn changes files.
 - Bad, because an error an edit causes on a line it did not write reaches Claude only in the line
   that does not block; the Stop gate still fails on it.
+- Bad, because a project that is not adopted gets no per-edit feedback.
 - Bad, because `check:fast` has to be kept fast by each project; the Standard only enforces the
   budget.
 
@@ -106,10 +112,10 @@ and a gate that is off by default is absent where it matters.
 
 Hook fixtures ([0019](0019-hook-runtime-contract.md)) cover a PostToolUse lint error (exit 2 with
 the rule id), an old error on a line the edit did not write (exit 0 with one line of context), a
-warning alone, a parse error away from the edit, a clean edit, a missing tool, a failing and a
-passing `check:fast`, `stop_hook_active`, a new turn on a state the gate already blocked, the
-budget, the unchanged-tree skip, a re-edit of an already-changed file after a green run, the
-no-manifest case and each off switch. The full suite runs in CI
+warning alone, a parse error away from the edit, a project without a manifest (no tool starts), a
+clean edit, a missing tool, a failing and a passing `check:fast`, `stop_hook_active`, a new turn
+on a state the gate already blocked, the budget, the unchanged-tree skip, a re-edit of an
+already-changed file after a green run, the no-manifest case and each off switch. The full suite runs in CI
 ([0090](0090-ci-contract.md)).
 
 ## Pros and Cons of the Options

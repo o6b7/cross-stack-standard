@@ -410,6 +410,33 @@ describe("the project's own settings", { concurrency: CONCURRENCY }, () => {
     );
   });
 
+  test("a project pattern that runs past its time limit is stopped: the hook asks and names it", async (t) => {
+    const project = makeProject(t, {
+      ...PROJECT,
+      ".cross-stack/standard.json": {
+        version: "1.0.0",
+        tracks: ["web"],
+        hooks: { preToolUse: { protectCommands: ["\\bdeploy\\.sh\\b", "(a+)+$"] } },
+      },
+    });
+    // Not a read-only program: the patterns read its words.
+    const command = `./build.sh ${"a".repeat(40)}b`;
+    const result = await preToolUse(project, stdinFor(project, "Bash", { command }));
+    const output = assertIncomplete(result);
+    assert.match(
+      output.permissionDecisionReason,
+      /hooks\.preToolUse\.protectCommands\[1\] ran past its 250 ms limit on this command/,
+    );
+    assert.match(output.additionalContext, /Simplify hooks\.preToolUse\.protectCommands\[1\]/);
+    assert.ok(result.durationMs < 4_000, `answered after ${result.durationMs} ms`);
+    // A pattern that finishes in time still works as before.
+    assertSilent(await preToolUse(project, stdinFor(project, "Bash", { command: "ls" })), "ls");
+    assertAsk(await preToolUse(project, stdinFor(project, "Bash", { command: "./deploy.sh" })), {
+      entries: ["project-command-1"],
+      kind: "shell",
+    });
+  });
+
   test("the sanctioned baseline scripts are not inspected, even by a project pattern", async (t) => {
     const project = makeProject(t, {
       ...PROJECT,

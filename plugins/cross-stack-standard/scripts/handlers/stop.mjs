@@ -64,10 +64,12 @@ import {
   recordGreenFingerprint,
 } from "../lib/fingerprint.mjs";
 import { failOpen, NOTICE_PREFIX } from "../lib/io.mjs";
-import { TRACKS } from "../lib/manifest.mjs";
-import { isWithin, readTextCapped, relativePosix, samePath } from "../lib/project.mjs";
+import { gatePlan } from "../lib/gate-plan.mjs";
+import { isAdopted } from "../lib/manifest.mjs";
 import { resolveComposer, resolveNpmCli } from "../lib/resolve-tool.mjs";
 import { lastLines, runTool, stripAnsi, toolEnv } from "../lib/spawn.mjs";
+
+export { gatePlan, trackDirs } from "../lib/gate-plan.mjs";
 
 /** Lines of output shown for each failing command. */
 export const TAIL_LINES = 60;
@@ -85,9 +87,6 @@ export const KILL_GRACE_MS = 1_500;
 
 /** Changed paths named in the debug line of a run whose state changed while the gate ran. */
 const MAX_CHANGED_PATHS_SHOWN = 10;
-
-/** Largest composer.json or package.json read for its scripts. */
-const MAX_MANIFEST_BYTES = 1024 * 1024;
 
 /** Budget when the entry point passes none (the schema default of `hooks.stop.budgetSeconds`). */
 const DEFAULT_BUDGET_SECONDS = 90;
@@ -107,123 +106,6 @@ const SESSION_PREFIXES = Object.freeze(["CLAUDE", "CROSS_STACK_STANDARD_"]);
 const SESSION_NAMES = new Set(["AI_AGENT"]);
 
 const IS_WINDOWS = process.platform === "win32";
-
-/**
- * @typedef {object} PlanEntry
- * @property {"composer" | "npm"} ecosystem
- * @property {string} dir Absolute directory the script runs in.
- * @property {string} rel `dir` relative to the project directory (`.` for the project itself).
- * @property {string} display The command as people type it, e.g. `npm run check:fast`.
- */
-
-const ECOSYSTEMS = Object.freeze([
-  {
-    ecosystem: "composer",
-    file: "composer.json",
-    display: (command) => `composer run-script ${command}`,
-    defines: (value) =>
-      (typeof value === "string" && value.trim() !== "") ||
-      (Array.isArray(value) &&
-        value.length > 0 &&
-        value.every((step) => typeof step === "string" && step.trim() !== "")),
-  },
-  {
-    ecosystem: "npm",
-    file: "package.json",
-    display: (command) => `npm run ${command}`,
-    defines: (value) => typeof value === "string" && value.trim() !== "",
-  },
-]);
-
-function isPlainObject(value) {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
-}
-
-/**
- * The directories the gate runs in: the root of each declared track, in track order, without
- * duplicates. A track's root comes from the manifest's `trackRoots` (a project-relative
- * directory, or a list of them); a track without one, and an entry that is not a directory
- * inside the project, use the project directory. A manifest without valid tracks uses the
- * project directory.
- *
- * @param {import("../lib/manifest.mjs").ManifestInfo} info
- * @param {string} projectRoot
- * @returns {{ dirs: string[], problems: string[] }}
- */
-export function trackDirs(info, projectRoot) {
-  const roots = info.manifest?.trackRoots;
-  const tracks = TRACKS.filter((track) => info.tracks.includes(track));
-  const dirs = [];
-  const problems = [];
-  const add = (dir) => {
-    if (!dirs.some((known) => samePath(known, dir))) dirs.push(dir);
-  };
-  if (tracks.length === 0) add(projectRoot);
-  for (const track of tracks) {
-    const value = isPlainObject(roots) && Object.hasOwn(roots, track) ? roots[track] : ".";
-    const list = typeof value === "string" ? [value] : Array.isArray(value) ? value : [];
-    if (list.length === 0) problems.push(`trackRoots.${track} is not a directory or a list`);
-    for (const entry of list.length === 0 ? ["."] : list) {
-      const valid = typeof entry === "string" && entry !== "" && !path.isAbsolute(entry);
-      const dir = valid ? path.resolve(projectRoot, entry) : null;
-      if (dir === null || !isWithin(dir, projectRoot)) {
-        problems.push(`trackRoots.${track} entry ${JSON.stringify(entry)} is outside the project`);
-        add(projectRoot);
-      } else {
-        add(dir);
-      }
-    }
-  }
-  return { dirs, problems };
-}
-
-/**
- * Whether the composer.json or package.json in `dir` defines the script `command`.
- *
- * @param {string} dir
- * @param {(typeof ECOSYSTEMS)[number]} ecosystem
- * @param {string} command
- * @returns {boolean}
- */
-function definesScript(dir, ecosystem, command) {
-  const text = readTextCapped(path.join(dir, ecosystem.file), MAX_MANIFEST_BYTES);
-  if (text === null) return false;
-  let parsed;
-  try {
-    parsed = JSON.parse(text);
-  } catch {
-    return false;
-  }
-  const scripts = parsed?.scripts;
-  return (
-    isPlainObject(scripts) && Object.hasOwn(scripts, command) && ecosystem.defines(scripts[command])
-  );
-}
-
-/**
- * The scripts the gate runs: in each track directory, the Composer script and then the npm
- * script named `command`, when defined.
- *
- * @param {{ manifest: import("../lib/manifest.mjs").ManifestInfo, projectRoot: string, command: string }} options
- * @returns {{ entries: PlanEntry[], problems: string[] }}
- */
-export function gatePlan({ manifest, projectRoot, command }) {
-  const { dirs, problems } = trackDirs(manifest, projectRoot);
-  /** @type {PlanEntry[]} */
-  const entries = [];
-  for (const dir of dirs) {
-    for (const ecosystem of ECOSYSTEMS) {
-      if (!definesScript(dir, ecosystem, command)) continue;
-      entries.push({
-        ecosystem: ecosystem.ecosystem,
-        dir,
-        rel: relativePosix(projectRoot, dir),
-        display: ecosystem.display(command),
-      });
-    }
-  }
-  return { entries, problems };
-}
 
 /**
  * The environment of the gate's scripts: the hook's environment without Claude Code's session
@@ -348,7 +230,7 @@ function where(entry) {
 /**
  * The stderr block of one failing command.
  *
- * @param {PlanEntry} entry
+ * @param {import("../lib/gate-plan.mjs").PlanEntry} entry
  * @param {import("../lib/spawn.mjs").ToolResult} result
  * @param {string[]} [homes]
  * @returns {string}
@@ -407,7 +289,7 @@ export function commandLine(entry, tool, command, env = {}) {
 
 /**
  * @typedef {object} Outcome
- * @property {PlanEntry} entry
+ * @property {import("../lib/gate-plan.mjs").PlanEntry} entry
  * @property {"passed" | "failed" | "timeout" | "not-run" | "skipped"} status
  * @property {string} [reason] Why a script was skipped.
  * @property {import("../lib/spawn.mjs").ToolResult} [result]
@@ -424,7 +306,7 @@ export default async function stop(ctx) {
     log.debug("Stop: the gate is turned off");
     return {};
   }
-  if (ctx.manifest === null) {
+  if (!isAdopted(ctx.manifest)) {
     log.debug("Stop: no manifest; nothing to run");
     return {};
   }

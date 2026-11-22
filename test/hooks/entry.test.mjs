@@ -38,6 +38,10 @@ import {
 
 const { HANDLERS } = await importPlugin("scripts/hook.mjs");
 const { maxWatchdogMs, watchdogMs } = await importPlugin("scripts/lib/budget.mjs");
+const { STDIN_TIMEOUT_MS } = await importPlugin("scripts/lib/io.mjs");
+
+/** Time allowed for Node.js to start and load the plugin's modules, in a slow environment. */
+const STARTUP_ALLOWANCE_MS = 1_000;
 const { SCHEMA_FILE, VALIDATOR_FILE } = await importPlugin("scripts/lib/manifest.mjs");
 const { PROTECTED_PATHS_FILE } = await importPlugin("scripts/lib/formatters.mjs");
 const { realPath } = await importPlugin("scripts/lib/project.mjs");
@@ -252,6 +256,12 @@ describe("hooks.json", () => {
         hook.timeout * 1000 > limit,
         `${event}: timeout ${hook.timeout} s must exceed the ${limit} ms watchdog`,
       );
+      // The stdin wait comes before the watchdog starts: both, and the start-up, must fit.
+      assert.ok(
+        hook.timeout * 1000 >= STDIN_TIMEOUT_MS + limit + STARTUP_ALLOWANCE_MS,
+        `${event}: the ${STDIN_TIMEOUT_MS} ms stdin wait and the ${limit} ms watchdog must fit ` +
+          `in the ${hook.timeout} s timeout`,
+      );
       assert.ok(watchdogMs(event, undefined) <= limit, `${event}: default watchdog within max`);
     }
   });
@@ -354,6 +364,57 @@ describe("input", () => {
       }
     });
   }
+
+  test("stdin that never closes: the run answers after the stdin wait, inside the platform timeout", async (t) => {
+    const project = makeProject(t);
+    // The shortest timeout of each event's hooks.json entries.
+    const timeout = (event) =>
+      Math.min(...hooksConfig.hooks[event].flatMap((group) => group.hooks.map((h) => h.timeout))) *
+      1000;
+    const stalled = async (event) => {
+      const started = Date.now();
+      const child = spawn(process.execPath, [ENTRY, event], {
+        cwd: project.root,
+        env: cleanEnv({ CLAUDE_PROJECT_DIR: project.root }),
+        stdio: ["pipe", "pipe", "pipe"],
+        shell: false,
+      });
+      const out = [];
+      const err = [];
+      child.stdout.on("data", (chunk) => out.push(chunk));
+      child.stderr.on("data", (chunk) => err.push(chunk));
+      child.stdin.on("error", () => {});
+      child.stdin.write('{"hook_event_name":');
+      const guard = setTimeout(() => child.kill("SIGKILL"), 20_000);
+      const exitCode = await new Promise((resolve) => child.on("close", (code) => resolve(code)));
+      clearTimeout(guard);
+      child.stdin.destroy();
+      const stdout = Buffer.concat(out).toString("utf8");
+      return {
+        exitCode,
+        stdout,
+        stderr: Buffer.concat(err).toString("utf8"),
+        json: JSON.parse(stdout),
+        elapsed: Date.now() - started,
+      };
+    };
+    const [pre, stop] = await Promise.all([stalled("PreToolUse"), stalled("Stop")]);
+    assert.match(assertProtectionUnavailable(pre).permissionDecisionReason, /stdin timeout/);
+    assertNotice(stop, /stdin timeout/);
+    for (const [event, run] of [
+      ["PreToolUse", pre],
+      ["Stop", stop],
+    ]) {
+      assert.ok(
+        run.elapsed >= STDIN_TIMEOUT_MS - 100,
+        `${event}: answered after ${run.elapsed} ms`,
+      );
+      assert.ok(
+        run.elapsed < timeout(event) - 2_000,
+        `${event}: answered after ${run.elapsed} ms, too close to the platform timeout`,
+      );
+    }
+  });
 
   test("unreadable stdin in an opted-out project stays silent", async (t) => {
     const project = makeProject(t, { "CLAUDE.md": "cross-stack-standard: declined\n" });

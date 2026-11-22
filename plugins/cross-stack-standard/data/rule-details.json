@@ -4360,9 +4360,10 @@
       "id": "PROC-030",
       "targetEnforcement": "GUARDED",
       "summary": "After an agent edits or writes a file, the installed formatter formats it and file-scoped ESLint runs from the track root within a time budget. Errors on the lines the edit wrote, and parse errors anywhere, go back to the agent as file:line rule message lines while the file is in context; errors on other lines and warnings go back as one line that does not block.",
-      "adoption": "Nothing needed: the hook only reports, and a project without a formatter or ESLint installed is skipped.",
+      "adoption": "Nothing needed: adopt writes the manifest the hooks require before they run a project's own tools; the hook only reports, and a project without a formatter or ESLint installed is skipped.",
       "evasions": [
         "the hook cannot undo or block the edit, so reported errors remain until the agent fixes them or the Stop gate runs",
+        "a project without .cross-stack/standard.json gets no lint feedback, because the hooks run a project's own tools only once it is adopted",
         "a formatter or linter that is not installed is skipped silently",
         "a linter that crashes or rejects its configuration leaves a notice for the user instead of feedback",
         "a run past the time budget fails open",

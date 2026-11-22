@@ -58,6 +58,7 @@ import os from "node:os";
 import path from "node:path";
 import { performance } from "node:perf_hooks";
 import process from "node:process";
+import vm from "node:vm";
 
 import { findOptOutLine, MEMORY_FILES } from "./opt-out.mjs";
 import { readTextCapped } from "./project.mjs";
@@ -82,6 +83,14 @@ export const PROJECT_PATHS_RULE_ID = "project-protect";
 
 /** Id prefix of the rules built from `hooks.preToolUse.protectCommands`. */
 export const PROJECT_COMMAND_RULE_PREFIX = "project-command";
+
+/**
+ * Longest one `hooks.preToolUse.protectCommands` pattern may run on one view of a command. A
+ * pattern with nested repetition can take exponentially long on a crafted command, and a regular
+ * expression cannot be stopped from the thread that runs it, so these patterns run in a node:vm
+ * context whose timeout stops them; the check then counts as incomplete and the hook asks.
+ */
+export const PROJECT_PATTERN_TIMEOUT_MS = 250;
 
 /** Directory names a containment walk does not enter (dependencies and build output). */
 export const WALK_PRUNED = Object.freeze([
@@ -136,10 +145,14 @@ const MAX_ALIAS_DEPTH = 5;
  * Thrown when a check cannot complete within its bounds; the hook then asks for confirmation.
  */
 export class ProtectionIncomplete extends Error {
-  /** @param {string} reason */
-  constructor(reason) {
+  /**
+   * @param {string} reason
+   * @param {string | null} [hint] How to avoid it, when the usual advice does not fit.
+   */
+  constructor(reason, hint = null) {
     super(reason);
     this.name = "ProtectionIncomplete";
+    this.hint = hint;
   }
 }
 
@@ -604,6 +617,8 @@ export function compileProtection(list, options = {}) {
       sourceMatcher: entry.sourceMatcher === "opt-out-line" ? "opt-out-line" : null,
       opaque: entry.opaque === true,
       targetEvidence: entry.targetEvidence === true,
+      // The project setting a pattern came from; such a pattern runs under a time limit.
+      setting: typeof entry.setting === "string" ? entry.setting : null,
     };
   };
   const commands = [];
@@ -616,11 +631,13 @@ export function compileProtection(list, options = {}) {
     if (rule !== null) commands.push(rule);
   }
   stringList(protectCommands).forEach((pattern, index) => {
-    const rule = tryCompile(`hooks.preToolUse.protectCommands[${index}]`, () =>
+    const setting = `hooks.preToolUse.protectCommands[${index}]`;
+    const rule = tryCompile(setting, () =>
       compileCommand({
         id: `${PROJECT_COMMAND_RULE_PREFIX}-${index + 1}`,
         description: "Matches a pattern listed in hooks.preToolUse.protectCommands",
         pattern,
+        setting,
       }),
     );
     if (rule !== null) commands.push(rule);
@@ -5406,8 +5423,10 @@ export function inspectCommand({
 function patternMatch(rule, ctx) {
   const view = ctx.view();
   if (rule.pattern !== null) {
-    const raw = rule.pattern.exec(view.raw);
-    const match = raw ?? rule.pattern.exec(view.text);
+    const exec = (text) =>
+      rule.setting === null ? rule.pattern.exec(text) : limitedExec(rule, text);
+    const raw = exec(view.raw);
+    const match = raw ?? exec(view.text);
     // A pattern made of lookaheads matches no text; the command itself is shown then.
     if (match !== null) return { path: null, match: match[0] || ctx.raw };
   }
@@ -5427,6 +5446,40 @@ function patternMatch(rule, ctx) {
     }
   }
   return null;
+}
+
+/** The node:vm context the project's patterns run in, made on first use. */
+let patternSandbox = null;
+
+/**
+ * `rule.pattern.exec(text)` within {@link PROJECT_PATTERN_TIMEOUT_MS}.
+ *
+ * @param {{ pattern: RegExp, setting: string }} rule
+ * @param {string} text
+ * @returns {RegExpExecArray | null}
+ * @throws {ProtectionIncomplete} When the pattern runs past the limit.
+ */
+function limitedExec(rule, text) {
+  patternSandbox ??= {
+    context: vm.createContext({ pattern: null, text: "" }),
+    script: new vm.Script("pattern.exec(text)"),
+  };
+  const { context, script } = patternSandbox;
+  context.pattern = rule.pattern;
+  context.text = text;
+  try {
+    return script.runInContext(context, { timeout: PROJECT_PATTERN_TIMEOUT_MS });
+  } catch (error) {
+    if (error?.code !== "ERR_SCRIPT_EXECUTION_TIMEOUT") throw error;
+    throw new ProtectionIncomplete(
+      `${rule.setting} ran past its ${PROJECT_PATTERN_TIMEOUT_MS} ms limit on this command`,
+      `Simplify ${rule.setting} in .cross-stack/standard.json: nested repetition such as ` +
+        "(a+)+ can take exponentially long.",
+    );
+  } finally {
+    context.pattern = null;
+    context.text = "";
+  }
 }
 
 function matcherMatch(rule, analyses, ctx) {

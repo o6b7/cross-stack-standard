@@ -184,13 +184,14 @@ plugin's hooks still run.
 | Agent Skills layer                | Provider-neutral instructions and rule references                      | `skills/cross-stack-standard/`                                                                                                                                                 | Available to Gemini CLI, Codex and other Agent Skills hosts; no Claude-specific hooks or commands             |
 | Claude Code layer                 | Detection, per-edit feedback, fast gate, gate-file protection          | The plugin's six hook events, seven skills and one agent                                                                                                                       | Hooks and skills ship; four core rules and SEC-074 / SEC-075 for companion consent are GUARDED by CI fixtures |
 
-The Claude Code hooks already do their work: SessionStart names the project's tracks and tier,
-PostToolUse formats and lints each edited file with your installed tools, Stop runs your `check:fast`
-script (in an adopted project that defines one) before Claude ends a turn, and PreToolUse asks before
-an edit or shell command touches a gate file. UserPromptSubmit and PostToolUseFailure support the
-companion integrations. The four core hook rules and two companion-consent rules are GUARDED with
-clean and violation fixtures. The portable Agent Skill gives other hosts the same rule guidance but
-does not provide these Claude Code hooks.
+The Claude Code hooks already do their work: SessionStart names the project's tracks and tier, and
+PreToolUse asks before an edit or shell command touches a gate file. In an adopted project,
+PostToolUse also formats and lints each edited file with your installed tools, Stop runs your
+`check:fast` script (when the project defines one) before Claude ends a turn, and SessionStart
+tells you at startup which of those tools will run. UserPromptSubmit and PostToolUseFailure
+support the companion integrations. The four core hook rules and two companion-consent rules are
+GUARDED with clean and violation fixtures. The portable Agent Skill gives other hosts the same
+rule guidance but does not provide these Claude Code hooks.
 
 ## Modules
 

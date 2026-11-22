@@ -47,6 +47,13 @@ Security. A release renames that section to the version and its date.
 
 ### Changed
 
+- The hooks run a project's own tools only in an adopted project, one with
+  `.cross-stack/standard.json`: PostToolUse no longer formats and lints in a repository that never
+  adopted the Standard, as the Stop gate already did. A manifest that cannot be parsed still
+  counts, so a broken file cannot switch the gates off. At startup in an adopted project,
+  SessionStart tells the user in one notice which tools the hooks run (ADR 0020).
+- The caveman plan-mode reminder comes only when a copy of caveman is installed and enabled, so a
+  session without caveman no longer gets a reminder about it (ADR 0106).
 - PostToolUse lint feedback covers what the edit touched. Only errors on the lines the edit wrote,
   and parse errors anywhere, exit 2; errors elsewhere in the file and warnings reach Claude as one
   line that does not block, after the report or, alone, as `additionalContext` with exit 0. An
@@ -66,6 +73,12 @@ Security. A release renames that section to the version and its date.
 
 ### Fixed
 
+- A hook whose stdin never closes answers after 3 s instead of 10 s. The wait matched the 10 s
+  platform timeout, so a stalled PreToolUse run was stopped by the platform, which lets the tool
+  call through, before it could ask (ADR 0019).
+- A `hooks.preToolUse.protectCommands` pattern with nested repetition, such as `(a+)+`, could run
+  for seconds on a crafted command and hold every shell command until the watchdog. Each project
+  pattern now has a 250 ms limit; past it, the hook asks and names the pattern (ADR 0021).
 - The PreToolUse hook no longer asks about commands that only name a gate. It read the command
   patterns against the raw text, so `grep -rn -- --no-verify docs`, a commit message that
   mentions `core.hooksPath`, `git config --get core.hooksPath`, `git sparse-checkout list`,

@@ -1,6 +1,17 @@
 {
   "description": "A Laravel API next to a web workspace. Prettier and ESLint are hoisted to the root; the flat ESLint config lives in apps/web (the track root); Pint lives in api/vendor.",
   "files": {
+    ".cross-stack/standard.json": {
+      "version": "0.2.0",
+      "tracks": [
+        "laravel",
+        "web"
+      ],
+      "trackRoots": {
+        "laravel": "api",
+        "web": "apps/web"
+      }
+    },
     "package.json": {
       "name": "monorepo",
       "private": true,

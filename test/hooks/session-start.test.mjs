@@ -19,6 +19,8 @@ const SKILL_LINE =
 const ADOPT_LINE =
   "Not adopted yet: /cross-stack-standard:adopt writes the manifest and installs the gates.";
 
+const TOOLS_NOTICE = /^Cross-Stack Standard: the hooks run this project's own tools\. /;
+
 const LARAVEL = { require: { "laravel/framework": "^13.0" } };
 const NEXT = { dependencies: { next: "16.3.6", react: "19.2.0" } };
 
@@ -31,11 +33,27 @@ function sessionStart(project, { cwd, env, source = "startup" } = {}) {
   });
 }
 
+/** The context the run gives Claude: plain-text stdout, or the JSON form's additionalContext. */
+function contextText(result) {
+  return result.json === undefined
+    ? result.stdout
+    : result.json.hookSpecificOutput.additionalContext;
+}
+
+/** The context lines. JSON only with the tools notice for the user, in that exact shape. */
 function lines(result) {
   assert.equal(result.exitCode, 0, result.stdout + result.stderr);
   assert.equal(result.stderr, "");
-  assert.ok(!result.stdout.trim().startsWith("{"), "context is plain text, not JSON");
-  return result.stdout.split("\n").filter(Boolean);
+  if (result.json !== undefined) {
+    assert.deepEqual(Object.keys(result.json), ["systemMessage", "hookSpecificOutput"]);
+    assert.match(result.json.systemMessage, TOOLS_NOTICE);
+    assert.deepEqual(Object.keys(result.json.hookSpecificOutput), [
+      "hookEventName",
+      "additionalContext",
+    ]);
+    assert.equal(result.json.hookSpecificOutput.hookEventName, "SessionStart");
+  }
+  return contextText(result).split("\n").filter(Boolean);
 }
 
 function assertSilent(result) {
@@ -217,7 +235,7 @@ describe("only validated values reach Claude's context", () => {
     const output = lines(result);
     assert.equal(output[3], "Modules: i18n.");
     assert.doesNotMatch(result.stdout, /do-not-run-tests|IMPORTANT/);
-    assert.match(result.stdout, /"modules" has 2 unknown entries/);
+    assert.match(contextText(result), /"modules" has 2 unknown entries/);
   });
 
   test("unknown tracks are counted, never quoted", async (t) => {
@@ -227,7 +245,7 @@ describe("only validated values reach Claude's context", () => {
     });
     const result = await sessionStart(project);
     assert.doesNotMatch(result.stdout, /IMPORTANT/);
-    assert.match(result.stdout, /"tracks" has 2 unknown entries/);
+    assert.match(contextText(result), /"tracks" has 2 unknown entries/);
   });
 
   test("setting names and values from the manifest are cleaned and cut", async (t) => {
@@ -275,6 +293,97 @@ describe("only validated values reach Claude's context", () => {
   });
 });
 
+describe("the notice naming the project tools the hooks run", () => {
+  const FULLSTACK = {
+    ".cross-stack/standard.json": {
+      version: "1.0.0",
+      tracks: ["laravel", "web"],
+      trackRoots: { laravel: "api", web: "web" },
+    },
+    "api/composer.json": { ...LARAVEL, scripts: { "check:fast": "pest --parallel" } },
+    "web/package.json": { ...NEXT, scripts: { "check:fast": "vitest run" } },
+  };
+  const AFTER_EDIT =
+    "After each edit: the installed Prettier, ESLint and Pint, on the edited file.";
+
+  test("at startup in an adopted project: one notice for the user, the context unchanged", async (t) => {
+    const project = makeProject(t, FULLSTACK);
+    const result = await sessionStart(project);
+    const context = lines(result);
+    assert.equal(
+      result.json.systemMessage,
+      `Cross-Stack Standard: the hooks run this project's own tools. ${AFTER_EDIT} ` +
+        "Before a turn ends: composer run-script check:fast in api, npm run check:fast in web.",
+    );
+    assert.deepEqual(context, lines(await sessionStart(project, { source: "resume" })));
+  });
+
+  test("PHPStan is named when it is on; the Stop gate only when it is on and has a script", async (t) => {
+    const manifest = (hooks) => ({
+      ".cross-stack/standard.json": { version: "1.0.0", tracks: ["laravel"], hooks },
+    });
+    const phpstan = makeProject(t, { ...manifest({ postToolUse: { phpstan: true } }) });
+    assert.equal(
+      (await sessionStart(phpstan)).json.systemMessage,
+      "Cross-Stack Standard: the hooks run this project's own tools. After each edit: the " +
+        "installed Prettier, ESLint, Pint and PHPStan, on the edited file.",
+    );
+    const off = makeProject(t, {
+      ...manifest({ stop: { enabled: false } }),
+      "composer.json": { ...LARAVEL, scripts: { "check:fast": "pest" } },
+    });
+    assert.doesNotMatch((await sessionStart(off)).json.systemMessage, /Before a turn ends/);
+    const root = makeProject(t, {
+      ...manifest({}),
+      "composer.json": { ...LARAVEL, scripts: { "check:fast": "pest" } },
+    });
+    assert.match(
+      (await sessionStart(root)).json.systemMessage,
+      /Before a turn ends: composer run-script check:fast\.$/,
+    );
+  });
+
+  test("no notice when resuming, clearing or compacting, or in a project that is not adopted", async (t) => {
+    const project = makeProject(t, FULLSTACK);
+    for (const source of ["resume", "clear", "compact"]) {
+      const result = await sessionStart(project, { source });
+      assert.equal(result.json, undefined, source);
+      assert.match(result.stdout, /^Tracks: laravel, web\.$/m, source);
+    }
+    const files = { ...FULLSTACK };
+    delete files[".cross-stack/standard.json"];
+    const result = await sessionStart(makeProject(t, files));
+    assert.equal(result.json, undefined);
+    assert.match(result.stdout, /^Tracks: laravel/m);
+  });
+
+  test("a manifest that cannot be parsed still gets the notice, with the default settings", async (t) => {
+    const project = makeProject(t, {
+      ...FULLSTACK,
+      ".cross-stack/standard.json": "{ not json",
+      "package.json": { ...NEXT, scripts: { "check:fast": "vitest run" } },
+    });
+    const result = await sessionStart(project);
+    lines(result);
+    assert.equal(
+      result.json.systemMessage,
+      `Cross-Stack Standard: the hooks run this project's own tools. ${AFTER_EDIT} ` +
+        "Before a turn ends: npm run check:fast.",
+    );
+  });
+
+  test("hooks.sessionStart.detect: false keeps the whole hook silent", async (t) => {
+    const project = makeProject(t, {
+      ...FULLSTACK,
+      ".cross-stack/standard.json": {
+        ...FULLSTACK[".cross-stack/standard.json"],
+        hooks: { sessionStart: { detect: false } },
+      },
+    });
+    assertSilent(await sessionStart(project));
+  });
+});
+
 describe("without a manifest (fallback detection)", () => {
   test("a Laravel + Next.js monorepo reports both tracks and the adopt hint", async (t) => {
     const project = makeProject(t, projectFixture("laravel-next-monorepo"));
@@ -312,7 +421,7 @@ describe("without a manifest (fallback detection)", () => {
     const outputs = [];
     for (const fixture of EVENT_FIXTURES.SessionStart) {
       const source = fixture.split("/")[1];
-      outputs.push((await sessionStart(project, { source })).stdout);
+      outputs.push(contextText(await sessionStart(project, { source })));
     }
     assert.equal(new Set(outputs).size, 1);
     assert.match(outputs[0], /^Tracks: laravel/m);
@@ -393,7 +502,7 @@ describe("without a manifest (fallback detection)", () => {
       },
     });
     const result = await sessionStart(project);
-    assert.ok(result.stdout.length <= MAX_OUTPUT_CHARS);
+    assert.ok(contextText(result).length <= MAX_OUTPUT_CHARS);
     assert.ok(MAX_OUTPUT_CHARS < 10_000, "far below Claude Code's 10,000-character cap");
   });
 });

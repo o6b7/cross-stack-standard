@@ -107,7 +107,9 @@ leaving every tool the user's choice.
 - **caveman stays off until asked.** Without its hooks, caveman is on only after the user types
   `/caveman`. The Standard's UserPromptSubmit hook adds a reminder in plan mode that pauses it for
   the turn, because a plan is a conversation that needs complete prose, and caveman never shortens
-  pasted check output (PROC-021).
+  pasted check output (PROC-021). The reminder comes only when a copy of caveman is installed and
+  enabled, from the pin, another commit, another marketplace or by hand; consent does not decide
+  it, since a copy installed for the user answers `/caveman` in every project (added 2026-11-22).
 - **Rules.** SEC-074 and SEC-075 are GUARDED by the PreToolUse gates; UI-013 and UI-021 apply when
   their module is on; UI-022 and SEC-073 keep the planned project-tool doctor checks of the pins;
   SEC-048 keeps browser tooling on test accounts.

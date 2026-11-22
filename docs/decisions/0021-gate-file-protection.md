@@ -56,7 +56,11 @@ claims only what the mechanism guarantees.
   `npm audit --audit-level=none`), baseline deletion or regeneration, and in-place edits,
   redirects, copies or moves onto a protected path. The sanctioned `<tool>:baseline:update`
   scripts, which regenerate a baseline and fail when it grows ([0005](0005-explicit-exceptions.md)),
-  are not inspected. Projects add patterns with `hooks.preToolUse.protectCommands`.
+  are not inspected. Projects add patterns with `hooks.preToolUse.protectCommands`. Each of those
+  runs in a `node:vm` context with a 250 ms limit per reading of the command, since nested
+  repetition can take exponentially long on a crafted command and a regular expression cannot be
+  stopped from its own thread; a pattern that runs past the limit makes the check incomplete, and
+  the hook asks and names the pattern (added 2026-11-22).
 - **What the command patterns read.** The patterns read the command as the shell runs it, not as
   text. They skip a segment that only reads or prints (`grep`, `rg`, `cat`, `echo`, `ls` and
   the like, named bare, writing no file and piping only into another such segment, in a command

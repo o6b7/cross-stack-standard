@@ -20,8 +20,13 @@ import process from "node:process";
 /** Largest hook input read (a Write of a large file carries its whole content). */
 export const MAX_STDIN_BYTES = 64 * 1024 * 1024;
 
-/** How long the entry point waits for stdin to close. */
-export const STDIN_TIMEOUT_MS = 10_000;
+/**
+ * How long the entry point waits for stdin to close. The wait comes before the event's watchdog,
+ * and both fit inside the shortest hooks.json timeout (10 s; a test checks it), so a stalled
+ * input still gets the run's own answer (`ask` for PreToolUse) rather than the platform's
+ * timeout, which lets the tool call through.
+ */
+export const STDIN_TIMEOUT_MS = 3_000;
 
 /** Longest notice, in characters; Claude Code caps a `systemMessage` at 10,000. */
 export const MAX_NOTICE_CHARS = 600;

@@ -965,11 +965,12 @@ After an agent edits or writes a file, the installed formatter formats it and fi
 | Decision | [ADR 0020](../decisions/0020-feedback-hooks.md) |
 | Since | 0.1.0 |
 | Violation fixture | `test/fixtures/shared/violations/PROC-030/` |
-| Adoption | Nothing needed: the hook only reports, and a project without a formatter or ESLint installed is skipped. |
+| Adoption | Nothing needed: adopt writes the manifest the hooks require before they run a project's own tools; the hook only reports, and a project without a formatter or ESLint installed is skipped. |
 
 Known evasions:
 
 - the hook cannot undo or block the edit, so reported errors remain until the agent fixes them or the Stop gate runs
+- a project without .cross-stack/standard.json gets no lint feedback, because the hooks run a project's own tools only once it is adopted
 - a formatter or linter that is not installed is skipped silently
 - a linter that crashes or rejects its configuration leaves a notice for the user instead of feedback
 - a run past the time budget fails open

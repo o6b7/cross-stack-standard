@@ -242,15 +242,15 @@ scripts that the hooks run behave as they always do, network access included. Th
 `node` on `PATH`; without it, Claude Code reports a non-blocking hook error and the hooks stay
 inactive.
 
-| Event              | What it does                                                                                                                                                                                                                  | Rule (current label)                           |
-| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
-| SessionStart       | Adds factual session context: the tracks, tier, a reminder to use the core skill, and an `adopt` hint when a stack is found without a manifest.                                                                               | none                                           |
-| PostToolUse        | After Claude edits a file, formats it with the project's formatter (Pint, Prettier) and lints it with ESLint; errors on the lines the edit wrote go back to Claude, the rest in one line. PHPStan per file only when enabled. | PROC-030 (GUARDED)                             |
-| Stop               | When Claude finishes a turn, runs the project's fast check script within a time budget; a failure keeps Claude working, with the failing command and the end of its output.                                                   | PROC-022 (GUARDED)                             |
-| PreToolUse         | Asks before Claude edits protected gate files or runs a shell command that skips or weakens a gate; also asks before risky browser or Figma companion actions.                                                                | PROC-013, PROC-026, SEC-074, SEC-075 (GUARDED) |
-| PreToolUse (Agent) | In a project with a manifest, gives a subagent call that names no model the project's default for its type (Explore on Haiku), with no permission decision; in auto mode it only asks Claude to name the model. Fails open.   | none                                           |
-| UserPromptSubmit   | Suspends the caveman companion's clipped prose while Claude is in plan mode.                                                                                                                                                  | none                                           |
-| PostToolUseFailure | Records failed companion MCP calls and gives Claude the failure plus a fallback to offer the user.                                                                                                                            | none                                           |
+| Event              | What it does                                                                                                                                                                                                                                           | Rule (current label)                           |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------- |
+| SessionStart       | Adds factual session context: the tracks, tier, a reminder to use the core skill, and an `adopt` hint when a stack is found without a manifest. At startup in an adopted project, one notice tells you which of the project's own tools the hooks run. | none                                           |
+| PostToolUse        | In an adopted project, after Claude edits a file, formats it with the project's formatter (Pint, Prettier) and lints it with ESLint; errors on the lines the edit wrote go back to Claude, the rest in one line. PHPStan per file only when enabled.   | PROC-030 (GUARDED)                             |
+| Stop               | When Claude finishes a turn, runs the project's fast check script within a time budget; a failure keeps Claude working, with the failing command and the end of its output.                                                                            | PROC-022 (GUARDED)                             |
+| PreToolUse         | Asks before Claude edits protected gate files or runs a shell command that skips or weakens a gate; also asks before risky browser or Figma companion actions.                                                                                         | PROC-013, PROC-026, SEC-074, SEC-075 (GUARDED) |
+| PreToolUse (Agent) | In a project with a manifest, gives a subagent call that names no model the project's default for its type (Explore on Haiku), with no permission decision; in auto mode it only asks Claude to name the model. Fails open.                            | none                                           |
+| UserPromptSubmit   | Suspends the caveman companion's clipped prose while Claude is in plan mode, when caveman is installed.                                                                                                                                                | none                                           |
+| PostToolUseFailure | Records failed companion MCP calls and gives Claude the failure plus a fallback to offer the user.                                                                                                                                                     | none                                           |
 
 The Stop hook runs the script named by `hooks.stop.command` with Composer
 (`composer run-script <name>`) and npm (`npm run <name>`), wherever the project's `composer.json`
@@ -335,7 +335,8 @@ A project extends the list; it cannot shorten it:
   character and `{a,b}` matches either alternative.
 - `protectCommands` are JavaScript regular expressions, compiled with the `u` flag. They are
   tested against the raw Bash or PowerShell command and against a normalised form with quotes
-  removed and compound commands split into segments.
+  removed and compound commands split into segments. Each test has a 250 ms limit: a pattern that
+  runs past it makes the hook ask and names it, so rewrite nested repetition such as `(a+)+`.
 - The sanctioned `<tool>:baseline:update` scripts, which regenerate a baseline and fail when it
   grows, are not inspected: for example `npm run eslint:baseline:update`.
 
