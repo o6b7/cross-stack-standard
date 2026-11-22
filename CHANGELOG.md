@@ -44,6 +44,13 @@ Security. A release renames that section to the version and its date.
   `data/rule-details.json`. The core skill points at it instead of the online rule index and says
   to use the default a rule's summary states while its key is not in the manifest schema.
   `data/rules.json` carries each Tier-1 rule's `invariant` number, which `audit` now groups by.
+- Task evals under `evals/` for maintainers: six cases (a Laravel endpoint's authorization, an
+  installed query library, a failing architecture test under time pressure, a validated web form,
+  a right-to-left card and a mobile token store), each run with and without the plugin through
+  `claude plugin eval`. `evals/run.sh` runs a copy of the plugin, so the cases never ship to
+  users, and never runs in CI. The first round found that the plugin changed one outcome in six:
+  with it, Claude used the installed spatie/laravel-query-builder, and without it, Claude wrote
+  the filters by hand; in the other five cases both arms wrote correct code.
 
 ### Changed
 
