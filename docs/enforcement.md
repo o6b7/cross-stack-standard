@@ -35,7 +35,7 @@ after you have seen it fail on a minimal violation (PROC-017).
 
 | Layer             | Today                                                                                                                                                                                                      |
 | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Registry rules    | 6 are GUARDED (four core hook rules plus two companion-consent rules) and 379 are REVIEW. Targets: 100 FORCED, 227 GUARDED, 58 stay REVIEW.                                                                |
+| Registry rules    | 6 are GUARDED (four core hook rules plus two companion-consent rules) and 379 are REVIEW. Targets: 99 FORCED, 228 GUARDED, 58 stay REVIEW.                                                                 |
 | Claude Code hooks | Run: session detection, per-edit formatting and lint feedback, the Stop fast gate, gate-file protection and companion checks. The four core hook rules and two companion-consent rules are GUARDED.        |
 | Project tool      | `check-standard-config` and `check-allowlists` validate the manifest and the allowlists; their rules (PROC-001, PROC-014) have fixtures and stay REVIEW until a shipped track `check` chain runs the tool. |
 | Skills            | The core skill scopes the rules to your tracks, tier and modules and cites them by ID; `audit` reports the project against them.                                                                           |
@@ -180,7 +180,7 @@ A rule applies to a project only when its track, tier and module apply
 
 - **Track scope.** `laravel`, `web` and `mobile` rules apply to projects with that track; `client`
   rules apply to web and mobile; `shared` rules apply to every project.
-- **Tier.** Tier 1 rules (127) apply to every adopting project; Tier 2 rules (258) apply once the
+- **Tier.** Tier 1 rules (125) apply to every adopting project; Tier 2 rules (260) apply once the
   project declares Tier 2 ([ADR 0008](decisions/0008-tiers-and-invariants.md)).
 - **Modules.** A module's rules apply while the module is on. A few rules cover an optional part
   of their module or track and have their own switch, named in the rule's `configurable` field.

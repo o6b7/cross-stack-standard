@@ -4,7 +4,7 @@
 
 Rules for the Laravel track: a JSON API with its architecture, validation, authorization, persistence and tests.
 
-151 rules: 0 FORCED, 0 GUARDED, 151 REVIEW; 132 awaiting promotion to a gated level. Target levels: 48 FORCED, 84 GUARDED, 19 REVIEW. Back to the [rule index](README.md).
+151 rules: 0 FORCED, 0 GUARDED, 151 REVIEW; 132 awaiting promotion to a gated level. Target levels: 47 FORCED, 85 GUARDED, 19 REVIEW. Back to the [rule index](README.md).
 
 | ID | Title | Tier | Enforcement | Target |
 | --- | --- | --- | --- | --- |
@@ -117,7 +117,7 @@ Rules for the Laravel track: a JSON API with its architecture, validation, autho
 | [BE-107](#be-107) | Fail the test run on incomplete and risky tests | 1 | REVIEW | GUARDED |
 | [SEC-001](#sec-001) | Call no insecure PHP functions such as eval, exec, md5, sha1, unserialize or rand | 1 | REVIEW | GUARDED |
 | [SEC-002](#sec-002) | Map GET and HEAD routes only to index, show or allowlisted read actions | 1 | REVIEW | GUARDED |
-| [SEC-003](#sec-003) | Declare authorize() in every FormRequest and never return a constant true from it | 1 | REVIEW | FORCED |
+| [SEC-003](#sec-003) | Declare authorize() in every FormRequest and never return a constant true from it | 1 | REVIEW | GUARDED |
 | [SEC-004](#sec-004) | Resolve every non-public route to an existing policy ability, and allowlist public routes | 1 | REVIEW | GUARDED |
 | [SEC-005](#sec-005) | Require authentication on every non-public API route | 1 | REVIEW | FORCED |
 | [SEC-006](#sec-006) | Rate-limit every unauthenticated API route with a bounded limiter | 1 | REVIEW | GUARDED |
@@ -2658,7 +2658,7 @@ Known evasions:
 
 **Call no insecure PHP functions such as eval, exec, md5, sha1, unserialize or rand.**
 
-The Pest security preset scans the application namespace for insecure functions such as eval, exec, shell_exec, system, md5, sha1, uniqid, rand, mt_rand, unserialize, extract and assert, with exceptions only through dated ->ignoring() allowlist entries.
+The Pest security preset fails the application namespaces on insecure functions such as eval, exec, shell_exec, system, md5, sha1, uniqid, rand, mt_rand, unserialize, extract and assert; a digest that protects nothing, such as a cache key or an ETag, uses hash() with a named algorithm instead of an allowlist entry.
 
 | Property | Value |
 | --- | --- |
@@ -2673,13 +2673,14 @@ The Pest security preset scans the application namespace for insecure functions 
 | Decision | [ADR 0036](../decisions/0036-pest-replaces-phpunit-runner.md) |
 | Since | 0.1.0 |
 | Violation fixture | planned — `test/fixtures/laravel/violations/SEC-001/` |
-| Adoption | Allowlist: ship the exact ->ignoring() list (rand() in factories, echo in seeders and commands), each entry with the rule ID and an expiry date; brownfield hits get dated entries. |
+| Adoption | Allowlist: the kit ships dated entries for seeders and factories, where rand() and shuffle() pick sample data; brownfield hits get dated entries with a reason in .cross-stack/allowlists/SEC-001.json. |
 
 Known evasions:
 
 - dynamic invocation through call_user_func or a variable function
 - the backtick shell operator
-- an insecure function missing from the preset list
+- an insecure function the preset does not list, such as proc_open, popen or parse_str
+- md5 or sha1 called through hash() where the digest protects something
 
 ## SEC-002
 
@@ -2700,7 +2701,7 @@ A route-table test maps every GET and HEAD route to an index, show or allowliste
 | Decision | [ADR 0042](../decisions/0042-api-routing.md) |
 | Since | 0.1.0 |
 | Violation fixture | planned — `test/fixtures/laravel/violations/SEC-002/` |
-| Adoption | Allowlist: ship the framework's GET email-verification route and any existing GET logout route as default entries with reasons, and check only application controller actions. |
+| Adoption | Allowlist: a read-only GET action that is not index or show gets a dated entry in .cross-stack/allowlists/SEC-002.json naming its route; the kit ships entries for the signed email-verification route and any GET logout route. |
 
 Known evasions:
 
@@ -2715,7 +2716,7 @@ A custom PHPStan rule fails a FormRequest that does not declare authorize(), whi
 | Property | Value |
 | --- | --- |
 | Enforcement | REVIEW |
-| Target enforcement | FORCED |
+| Target enforcement | GUARDED |
 | Gate | planned — phpstan: `crossStack.noBareAuthorizeTrue` |
 | Tier | 1 — invariant 2: Server authority |
 | Module | core |
@@ -2726,6 +2727,11 @@ A custom PHPStan rule fails a FormRequest that does not declare authorize(), whi
 | Since | 0.1.0 |
 | Violation fixture | planned — `test/fixtures/laravel/violations/SEC-003/` |
 | Adoption | Baseline: existing hits go into the shrink-only PHPStan baseline; new requests cannot add one. |
+
+Known evasions:
+
+- a helper method, property or closure that always returns true
+- a policy ability that grants every caller
 
 ## SEC-004
 

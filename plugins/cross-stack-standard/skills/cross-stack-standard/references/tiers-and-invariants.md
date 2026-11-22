@@ -10,28 +10,29 @@ to that web profile.
 - The manifest declares `"tier": 1` or `"tier": 2` (PROC-001). When it is missing, ask the user;
   never infer the tier from repository size, age or contributor count.
 - Tier 2 is due when at least two of these hold: the project is multi-tenant, more than one
-  developer works on it, it is long-lived. Declining Tier 2 while two hold needs a recorded reason
-  in the project's decision log (PROC-002).
+  developer works on it, it is long-lived. Recommend it when two hold; the choice is the team's.
+  PROC-002, which asks for a recorded reason to stay at Tier 1, is off by default.
 - Re-check the trigger when the project changes: a new developer, a tenancy requirement or a longer
   planned life can move a Tier-1 project into Tier 2, and the manifest does not update itself.
 
-Tier 2 also requires a decision log:
+Tier 2 also requires a decision log and the stack records that live in it
+([ADR 0110][0110]):
 
 - **PROC-019** Keep a numbered ADR log in the configured decisions directory in a Tier-2 project
+- **PROC-005** Record the stack table in the manifest, every concern filled and every named package installed
+- **PROC-009** Land each new runtime dependency with an ADR that names the alternatives considered
 
 ## Tier 1
 
 ### 1. Stack-first
 
-The installed library owns its concern; one library per concern; new dependencies by ADR
+The installed library owns its concern; one library per concern; ask before adding a dependency
 ([ADR 0006][0006]).
 
 - **UI-005** Style with one system: no preprocessor stylesheets, CSS-in-JS modules or `<style jsx>` blocks
-- **PROC-005** Record the stack table in the manifest, every concern filled and every named package installed
 - **PROC-006** Prefer the installed library's idiomatic API, then its escape hatch, and explain hand-written code
 - **PROC-007** Install at most one library per concern, test runners included
 - **PROC-008** Import a deprecated library only inside its declared legacy paths, so new code uses the winner
-- **PROC-009** Land each new runtime dependency with an ADR that names the alternatives considered
 
 ### 2. Server authority
 
@@ -123,7 +124,7 @@ that runs every check member, and a passing fast gate before an agent session en
 - **MOB-031** Meet the configured mobile unit-test coverage floors
 - **I18N-009** Leave no server locale plumbing behind while the i18n module is off
 - **PROC-001** Declare tracks, tier and modules in a schema-valid manifest that covers every detected stack
-- **PROC-002** Declare Tier 2 when at least two tier triggers hold, or record why it is declined
+- **PROC-002** Declare Tier 2 when at least two tier triggers hold, or record why it is declined _(off by default)_
 - **PROC-003** Install each declared track and module as a complete unit, and leave no substrate of the others
 - **PROC-021** Before claiming done, re-read the diff, run the checks and report their real output verbatim
 - **PROC-022** Pass the fast gate before an agent session ends
@@ -236,6 +237,7 @@ the ten-invariant cap are checked in review.
 - [ADR 0057][0057]: Tenancy module: model-level scoping verified against the migrated schema, failing closed
 - [ADR 0077][0077]: i18n module: configurable locales, server-localized messages, no half-state
 - [ADR 0083][0083]: Credential and client storage per platform
+- [ADR 0110][0110]: Narrow the default Tier 1: the stack table and dependency records move to Tier 2
 
 [0001]: https://github.com/o6b7/cross-stack-standard/blob/main/docs/decisions/0001-record-architecture-decisions.md
 [0005]: https://github.com/o6b7/cross-stack-standard/blob/main/docs/decisions/0005-explicit-exceptions.md
@@ -246,3 +248,4 @@ the ten-invariant cap are checked in review.
 [0057]: https://github.com/o6b7/cross-stack-standard/blob/main/docs/decisions/0057-tenancy-module.md
 [0077]: https://github.com/o6b7/cross-stack-standard/blob/main/docs/decisions/0077-i18n-module.md
 [0083]: https://github.com/o6b7/cross-stack-standard/blob/main/docs/decisions/0083-credential-and-client-storage.md
+[0110]: https://github.com/o6b7/cross-stack-standard/blob/main/docs/decisions/0110-narrow-default-tier-1.md

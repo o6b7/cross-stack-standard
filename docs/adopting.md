@@ -27,7 +27,8 @@ upgrade), [ADR 0010](decisions/0010-opt-in-modules.md) (modules) and
 | Modules  | `api-contract`, `i18n`, `bff-auth`, `tenancy`, `design`, `browser-check` | Defaults follow from tracks and locales ([ADR 0011](decisions/0011-default-module-set.md)); `observability` is planned after 1.0.                                                                |
 
 Tier 2 is a product decision, so `adopt` asks instead of guessing. Declining Tier 2 when two
-triggers hold is allowed; record why (PROC-002).
+triggers hold is allowed; the rule that asks for a recorded reason, PROC-002, is off by default
+([ADR 0110](decisions/0110-narrow-default-tier-1.md)).
 
 ## Greenfield: a new project
 

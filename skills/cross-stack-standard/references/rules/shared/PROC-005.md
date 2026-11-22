@@ -11,7 +11,7 @@ The manifest's stack section names the installed library for each configured con
 | Enforcement | REVIEW |
 | Target enforcement | GUARDED |
 | Gate | planned — script: `check-standard-config` / `stack-table` |
-| Tier | 1 — invariant 1: Stack-first |
+| Tier | 2 |
 | Module | core |
 | Profiles | n/a |
 | Enabled by default | yes |

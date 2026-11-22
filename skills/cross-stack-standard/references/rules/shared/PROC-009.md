@@ -11,7 +11,7 @@ Each package added to the production dependencies of a package.json or composer.
 | Enforcement | REVIEW |
 | Target enforcement | GUARDED |
 | Gate | planned — script: `check-new-deps-adr` |
-| Tier | 1 — invariant 1: Stack-first |
+| Tier | 2 |
 | Module | core |
 | Profiles | n/a |
 | Enabled by default | yes |

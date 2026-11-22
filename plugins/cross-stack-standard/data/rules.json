@@ -3030,7 +3030,7 @@
         "id": "check-standard-config",
         "discriminator": "tier-triggers"
       },
-      "defaultEnabled": true,
+      "defaultEnabled": false,
       "profiles": null
     },
     {
@@ -3069,8 +3069,8 @@
       "id": "PROC-005",
       "title": "Record the stack table in the manifest, every concern filled and every named package installed",
       "track": "shared",
-      "tier": 1,
-      "invariant": 1,
+      "tier": 2,
+      "invariant": null,
       "module": null,
       "enforcement": "REVIEW",
       "gate": {
@@ -3128,8 +3128,8 @@
       "id": "PROC-009",
       "title": "Land each new runtime dependency with an ADR that names the alternatives considered",
       "track": "shared",
-      "tier": 1,
-      "invariant": 1,
+      "tier": 2,
+      "invariant": null,
       "module": null,
       "enforcement": "REVIEW",
       "gate": {

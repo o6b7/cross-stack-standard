@@ -77,7 +77,9 @@ single, machine-readable answer to "who may call this".
 
 - A custom PHPStan rule in the kit's Laravel package fails a FormRequest `authorize()` whose return
   type PHPStan infers as the constant `true` (so `return true`, `return !false` and
-  `return (bool) 1` all fail) ([0037](0037-phpstan-rules-and-reflection-tests.md)): FORCED.
+  `return (bool) 1` all fail) ([0037](0037-phpstan-rules-and-reflection-tests.md)): GUARDED,
+  because a helper that always returns `true` passes it; the policy-ability meta-test below is the
+  backstop.
 - The policy-ability meta-test ([0039](0039-backend-testing-floor.md)) iterates the registered
   routes, extracts the ability and model from the FormRequest, the controller's `Gate` calls, the
   `can` middleware or the attribute, and asserts that the model's policy defines that method; public

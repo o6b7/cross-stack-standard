@@ -29,26 +29,27 @@ conventions in [0001](0001-record-architecture-decisions.md).
   with `status: proposed` and the `gates:` value the check derives, and add a row to the table for
   its section.
 
-109 records: 97 accepted, 10 proposed, 2 superseded. Gates: 2 shipped, 1 partial, 70 planned, 36 none.
+110 records: 98 accepted, 10 proposed, 2 superseded. Gates: 2 shipped, 1 partial, 70 planned, 37 none.
 
 ## Foundations
 
-| Number                                        | Title                                                                                                  | Status   | Gates   |
-| --------------------------------------------- | ------------------------------------------------------------------------------------------------------ | -------- | ------- |
-| [0001](0001-record-architecture-decisions.md) | Record architecture decisions as MADR records that every rule cites                                    | Accepted | Planned |
-| [0002](0002-gates-over-guidelines.md)         | Gates over guidelines: FORCED, GUARDED and REVIEW honesty labels                                       | Accepted | None    |
-| [0003](0003-rule-registry.md)                 | One rule registry is the single source of truth                                                        | Accepted | None    |
-| [0004](0004-fail-then-pass.md)                | Fail-then-pass: every gate is proven against a clean and a violation fixture                           | Accepted | Planned |
-| [0005](0005-explicit-exceptions.md)           | Exceptions are explicit: dated allowlist entries, shrink-only baselines and described disable comments | Accepted | Planned |
-| [0006](0006-stack-first.md)                   | Stack-first: the installed library wins; Standard enforcement tools are pre-exempted                   | Accepted | Planned |
-| [0007](0007-one-mechanism-per-concern.md)     | One declared mechanism per cross-cutting concern                                                       | Accepted | Planned |
-| [0008](0008-tiers-and-invariants.md)          | Tier model: at most ten Tier-1 invariants; Tier 2 by declared criteria                                 | Accepted | Planned |
-| [0009](0009-tracks-profiles-and-scope.md)     | Tracks, profiles and scope: laravel, web and mobile; unruled areas declared                            | Accepted | None    |
-| [0010](0010-opt-in-modules.md)                | Opt-in modules declared in the project manifest, installed as whole units                              | Accepted | Planned |
-| [0011](0011-default-module-set.md)            | Default module set                                                                                     | Accepted | None    |
-| [0012](0012-backend-authority.md)             | The backend is authoritative; clients mirror the contract and defer business rules                     | Accepted | None    |
-| [0013](0013-dry-policy.md)                    | DRY policy: rule of three, extract at two for business rules, one-caller abstractions are defects      | Accepted | None    |
-| [0014](0014-working-procedure.md)             | Working procedure: name the rule, stop and ask in unknown territory, report real gate output           | Accepted | Planned |
+| Number                                        | Title                                                                                                  | Status                                                     | Gates   |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------- | ------- |
+| [0001](0001-record-architecture-decisions.md) | Record architecture decisions as MADR records that every rule cites                                    | Accepted                                                   | Planned |
+| [0002](0002-gates-over-guidelines.md)         | Gates over guidelines: FORCED, GUARDED and REVIEW honesty labels                                       | Accepted                                                   | None    |
+| [0003](0003-rule-registry.md)                 | One rule registry is the single source of truth                                                        | Accepted                                                   | None    |
+| [0004](0004-fail-then-pass.md)                | Fail-then-pass: every gate is proven against a clean and a violation fixture                           | Accepted                                                   | Planned |
+| [0005](0005-explicit-exceptions.md)           | Exceptions are explicit: dated allowlist entries, shrink-only baselines and described disable comments | Accepted                                                   | Planned |
+| [0006](0006-stack-first.md)                   | Stack-first: the installed library wins; Standard enforcement tools are pre-exempted                   | Accepted, amended by [0110](0110-narrow-default-tier-1.md) | Planned |
+| [0007](0007-one-mechanism-per-concern.md)     | One declared mechanism per cross-cutting concern                                                       | Accepted                                                   | Planned |
+| [0008](0008-tiers-and-invariants.md)          | Tier model: at most ten Tier-1 invariants; Tier 2 by declared criteria                                 | Accepted, amended by [0110](0110-narrow-default-tier-1.md) | Planned |
+| [0009](0009-tracks-profiles-and-scope.md)     | Tracks, profiles and scope: laravel, web and mobile; unruled areas declared                            | Accepted                                                   | None    |
+| [0010](0010-opt-in-modules.md)                | Opt-in modules declared in the project manifest, installed as whole units                              | Accepted                                                   | Planned |
+| [0011](0011-default-module-set.md)            | Default module set                                                                                     | Accepted                                                   | None    |
+| [0012](0012-backend-authority.md)             | The backend is authoritative; clients mirror the contract and defer business rules                     | Accepted                                                   | None    |
+| [0013](0013-dry-policy.md)                    | DRY policy: rule of three, extract at two for business rules, one-caller abstractions are defects      | Accepted                                                   | None    |
+| [0014](0014-working-procedure.md)             | Working procedure: name the rule, stop and ask in unknown territory, report real gate output           | Accepted                                                   | Planned |
+| [0110](0110-narrow-default-tier-1.md)         | Narrow the default Tier 1: the stack table and dependency records move to Tier 2                       | Accepted                                                   | None    |
 
 ## Distribution, runtime and repository maintenance
 

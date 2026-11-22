@@ -14,12 +14,12 @@ When at least two of the declared tier triggers hold (multi-tenant, more than on
 | Tier | 1 — invariant 7: The project is declared and green |
 | Module | core |
 | Profiles | n/a |
-| Enabled by default | yes |
-| Configurable | `rules.PROC-002.triggers` (planned), `decisions.<name>` (planned) |
+| Enabled by default | no (opt-in) |
+| Configurable | `rules.PROC-002.enabled` (planned), `rules.PROC-002.triggers` (planned), `decisions.<name>` (planned) |
 | Decision | [ADR 0008](https://github.com/o6b7/cross-stack-standard/blob/main/docs/decisions/0008-tiers-and-invariants.md) |
 | Since | 0.1.0 |
 | Violation fixture | planned — `test/fixtures/shared/violations/PROC-002/` |
-| Adoption | Nothing needed: adopt asks for the triggers and records tier 2, or writes the decision record that declines it and references it from the manifest. |
+| Adoption | Opt-in: a project that turns it on with rules.PROC-002.enabled declares its triggers, then records tier 2 or the decision record that declines it. |
 
 Known evasions:
 

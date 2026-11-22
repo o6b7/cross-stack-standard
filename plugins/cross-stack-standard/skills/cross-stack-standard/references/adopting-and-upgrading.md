@@ -28,7 +28,7 @@ PHPStan, Pest architecture tests, CI workflows); they arrive in later 0.x releas
 ### Declaring the project
 
 - **PROC-001** Declare tracks, tier and modules in a schema-valid manifest that covers every detected stack _(Tier 1)_
-- **PROC-002** Declare Tier 2 when at least two tier triggers hold, or record why it is declined _(Tier 1)_
+- **PROC-002** Declare Tier 2 when at least two tier triggers hold, or record why it is declined _(Tier 1, off by default)_
 - **PROC-003** Install each declared track and module as a complete unit, and leave no substrate of the others _(Tier 1)_
 - **PROC-004** Enable the Standard's plugin in the repository's committed `.claude/settings.json`
 - **PROC-011** Keep copied gate files equal to the adopted templates, except inside declared configuration regions _(Tier 1)_

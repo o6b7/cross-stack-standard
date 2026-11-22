@@ -54,6 +54,18 @@ Security. A release renames that section to the version and its date.
 
 ### Changed
 
+- Tier 1 asks less of a small project (ADR 0110). PROC-005 (the stack table in the manifest) and
+  PROC-009 (a decision record for each new runtime dependency) move to Tier 2, which already adds
+  the decision log they write to. PROC-002 (a recorded reason for staying at Tier 1 while two tier
+  triggers hold) stays in Tier 1 but is off by default, and `adopt` no longer asks for that
+  reason. Tier 1 now has 115 rules with a gate target instead of 117.
+- SEC-003 (no constant-true FormRequest `authorize()`) now targets GUARDED instead of FORCED: a
+  helper that always returns true passes its PHPStan rule, and the policy-ability test (SEC-004)
+  is the backstop. Both evasions are listed.
+- SEC-001 (no insecure PHP functions) says how to hash something that protects nothing, such as a
+  cache key or an ETag: `hash()` with a named algorithm, without an allowlist entry. Its adoption
+  note names the allowlist file and no longer says the preset flags `echo`, which it does not.
+  SEC-002's adoption note names its allowlist file and what an entry matches.
 - The portable skill's rule reference is split into pages an agent can read whole: the rule index
   keeps the counts and the Tier-1 invariants, each track has an index with one row per rule, and
   each rule has its own page at `references/rules/<track>/<ID>.md` with its summary, gate,

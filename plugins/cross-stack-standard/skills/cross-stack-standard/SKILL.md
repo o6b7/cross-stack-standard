@@ -126,13 +126,14 @@ tracks in scope. The installed library owns its concern ([ADR 0006][0006], [ADR 
 - Never add a library that competes with an installed one, test runners included (PROC-007). A
   concern under migration keeps the old library inside its declared legacy paths; new code imports
   only the winner (PROC-008).
-- A new runtime dependency lands with an ADR that names the alternatives considered (PROC-009).
+- Ask before adding a runtime dependency. In a Tier-2 project it lands with an ADR that names the
+  alternatives considered (PROC-009).
 - The Standard's gate tools are pre-exempted: Pest (it replaces the PHPUnit runner and runs existing
   PHPUnit classes, so it is not a second runner), Larastan, dependency-cruiser, knip, jscpd,
   lefthook, commitlint, gitleaks and the kit's vendored gate packages.
-- Record the table (PROC-005). The manifest's `stack` section accepts only `competingGroups` and
-  per-concern `deprecated` lists so far, so keep the full table in the pull request description
-  until the schema gains it.
+- A Tier-2 project records the table (PROC-005). The manifest's `stack` section accepts only
+  `competingGroups` and per-concern `deprecated` lists so far, so keep the full table in the pull
+  request description until the schema gains it.
 
 Details: [stack-first.md](references/stack-first.md).
 
@@ -142,7 +143,7 @@ Tier 1 applies to every adopting project ([ADR 0008][0008]). Invariants 5, 9 and
 module is on, and a rule that belongs to a module applies only with that module. Rule titles:
 [tiers-and-invariants.md](references/tiers-and-invariants.md).
 
-1. **Stack-first**: UI-005, PROC-005, PROC-006, PROC-007, PROC-008, PROC-009.
+1. **Stack-first**: UI-005, PROC-006, PROC-007, PROC-008.
 2. **Server authority**: SEC-003, SEC-004, SEC-005, SEC-034, SEC-058, PROC-010.
 3. **Credentials are short-lived, revocable and never script-readable**: SEC-010, SEC-011, SEC-036,
    SEC-038, SEC-046, SEC-049, SEC-050, SEC-052, SEC-053.
@@ -168,9 +169,10 @@ module is on, and a rule that belongs to a module applies only with that module.
 
 Tier 2 applies when the manifest declares `"tier": 2`. Its trigger is at least two of: the project
 is multi-tenant, more than one developer works on it, it is long-lived. When two hold and the
-manifest says `1`, say that declining Tier 2 needs a recorded reason (PROC-002). Tier 2 adds layer
-tables, file placement, service discipline, frontend patterns and a numbered ADR log (PROC-019): the
-tier-2 rules in each track reference.
+manifest says `1`, recommend Tier 2; the choice is the team's (PROC-002, which asks for a recorded
+reason, is off by default). Tier 2 adds layer tables, file placement, service discipline, frontend
+patterns, the stack table (PROC-005) and a numbered ADR log (PROC-019) with a record for each new
+runtime dependency (PROC-009): the tier-2 rules in each track reference.
 
 ## Working procedure
 

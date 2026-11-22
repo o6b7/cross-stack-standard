@@ -22,18 +22,18 @@ rule-ID citations, not the fixture results.
 
 ## Counts
 
-385 rules: 0 FORCED, 6 GUARDED, 379 REVIEW; 321 awaiting promotion to a gated level. Target levels: 100 FORCED, 227 GUARDED, 58 REVIEW.
+385 rules: 0 FORCED, 6 GUARDED, 379 REVIEW; 321 awaiting promotion to a gated level. Target levels: 99 FORCED, 228 GUARDED, 58 REVIEW.
 
 | Level | Enforcement | Target |
 | --- | --- | --- |
-| FORCED | 0 | 100 |
-| GUARDED | 6 | 227 |
+| FORCED | 0 | 99 |
+| GUARDED | 6 | 228 |
 | REVIEW | 379 | 58 |
 | Total | 385 | 385 |
 
 | Track | FORCED | GUARDED | REVIEW | Target FORCED | Target GUARDED | Target REVIEW | Total |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| [Laravel](laravel.md) | 0 | 0 | 151 | 48 | 84 | 19 | 151 |
+| [Laravel](laravel.md) | 0 | 0 | 151 | 47 | 85 | 19 | 151 |
 | [Web](web.md) | 0 | 0 | 88 | 19 | 56 | 13 | 88 |
 | [Mobile](mobile.md) | 0 | 0 | 52 | 13 | 32 | 7 | 52 |
 | [Web and mobile](client.md) | 0 | 0 | 44 | 18 | 21 | 5 | 44 |
@@ -46,24 +46,22 @@ Tier 1 applies to every adopting project: at most ten invariants
 that belongs to a module applies once the project turns that module on. Tier 2 rules apply
 once the project declares Tier 2.
 
-127 of the 385 rules are tier 1; 258 are tier 2.
+125 of the 385 rules are tier 1; 260 are tier 2.
 
 ### 1. Stack-first
 
 | ID | Title | Track | Module | Enforcement | Target |
 | --- | --- | --- | --- | --- | --- |
 | [UI-005](web/UI-005.md) | Style with one system: no preprocessor stylesheets, CSS-in-JS modules or &lt;style jsx> blocks | Web | core | REVIEW | GUARDED |
-| [PROC-005](shared/PROC-005.md) | Record the stack table in the manifest, every concern filled and every named package installed | Shared | core | REVIEW | GUARDED |
 | [PROC-006](shared/PROC-006.md) | Prefer the installed library's idiomatic API, then its escape hatch, and explain hand-written code | Shared | core | REVIEW | REVIEW |
 | [PROC-007](shared/PROC-007.md) | Install at most one library per concern, test runners included | Shared | core | REVIEW | GUARDED |
 | [PROC-008](client/PROC-008.md) | Import a deprecated library only inside its declared legacy paths, so new code uses the winner | Web and mobile | core | REVIEW | GUARDED |
-| [PROC-009](shared/PROC-009.md) | Land each new runtime dependency with an ADR that names the alternatives considered | Shared | core | REVIEW | GUARDED |
 
 ### 2. Server authority
 
 | ID | Title | Track | Module | Enforcement | Target |
 | --- | --- | --- | --- | --- | --- |
-| [SEC-003](laravel/SEC-003.md) | Declare authorize() in every FormRequest and never return a constant true from it | Laravel | core | REVIEW | FORCED |
+| [SEC-003](laravel/SEC-003.md) | Declare authorize() in every FormRequest and never return a constant true from it | Laravel | core | REVIEW | GUARDED |
 | [SEC-004](laravel/SEC-004.md) | Resolve every non-public route to an existing policy ability, and allowlist public routes | Laravel | core | REVIEW | GUARDED |
 | [SEC-005](laravel/SEC-005.md) | Require authentication on every non-public API route | Laravel | core | REVIEW | FORCED |
 | [SEC-034](web/SEC-034.md) | Re-verify the session in every Route Handler and Server Action, and authorize in the backend | Web | core | REVIEW | GUARDED |

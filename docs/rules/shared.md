@@ -25,10 +25,10 @@ Rules that apply to every project, whatever its tracks: the project configuratio
 | [PROC-002](#proc-002) | Declare Tier 2 when at least two tier triggers hold, or record why it is declined | 1 | REVIEW | GUARDED |
 | [PROC-003](#proc-003) | Install each declared track and module as a complete unit, and leave no substrate of the others | 1 | REVIEW | GUARDED |
 | [PROC-004](#proc-004) | Enable the Standard's plugin in the repository's committed .claude/settings.json | 2 | REVIEW | GUARDED |
-| [PROC-005](#proc-005) | Record the stack table in the manifest, every concern filled and every named package installed | 1 | REVIEW | GUARDED |
+| [PROC-005](#proc-005) | Record the stack table in the manifest, every concern filled and every named package installed | 2 | REVIEW | GUARDED |
 | [PROC-006](#proc-006) | Prefer the installed library's idiomatic API, then its escape hatch, and explain hand-written code | 1 | REVIEW | REVIEW |
 | [PROC-007](#proc-007) | Install at most one library per concern, test runners included | 1 | REVIEW | GUARDED |
-| [PROC-009](#proc-009) | Land each new runtime dependency with an ADR that names the alternatives considered | 1 | REVIEW | GUARDED |
+| [PROC-009](#proc-009) | Land each new runtime dependency with an ADR that names the alternatives considered | 2 | REVIEW | GUARDED |
 | [PROC-010](#proc-010) | Keep business rules on the backend, and name and test the source of any deliberate client mirror | 1 | REVIEW | REVIEW |
 | [PROC-011](#proc-011) | Keep copied gate files equal to the adopted templates, except inside declared configuration regions | 1 | REVIEW | GUARDED |
 | [PROC-012](#proc-012) | Never delete or weaken a gate to get green; fix the code, record a dated exception or a waiver | 1 | REVIEW | REVIEW |
@@ -400,12 +400,12 @@ When at least two of the declared tier triggers hold (multi-tenant, more than on
 | Tier | 1 — invariant 7: The project is declared and green |
 | Module | core |
 | Profiles | n/a |
-| Enabled by default | yes |
-| Configurable | `rules.PROC-002.triggers` (planned), `decisions.<name>` (planned) |
+| Enabled by default | no (opt-in) |
+| Configurable | `rules.PROC-002.enabled` (planned), `rules.PROC-002.triggers` (planned), `decisions.<name>` (planned) |
 | Decision | [ADR 0008](../decisions/0008-tiers-and-invariants.md) |
 | Since | 0.1.0 |
 | Violation fixture | planned — `test/fixtures/shared/violations/PROC-002/` |
-| Adoption | Nothing needed: adopt asks for the triggers and records tier 2, or writes the decision record that declines it and references it from the manifest. |
+| Adoption | Opt-in: a project that turns it on with rules.PROC-002.enabled declares its triggers, then records tier 2 or the decision record that declines it. |
 
 Known evasions:
 
@@ -475,7 +475,7 @@ The manifest's stack section names the installed library for each configured con
 | Enforcement | REVIEW |
 | Target enforcement | GUARDED |
 | Gate | planned — script: `check-standard-config` / `stack-table` |
-| Tier | 1 — invariant 1: Stack-first |
+| Tier | 2 |
 | Module | core |
 | Profiles | n/a |
 | Enabled by default | yes |
@@ -548,7 +548,7 @@ Each package added to the production dependencies of a package.json or composer.
 | Enforcement | REVIEW |
 | Target enforcement | GUARDED |
 | Gate | planned — script: `check-new-deps-adr` |
-| Tier | 1 — invariant 1: Stack-first |
+| Tier | 2 |
 | Module | core |
 | Profiles | n/a |
 | Enabled by default | yes |

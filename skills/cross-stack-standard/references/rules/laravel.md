@@ -4,7 +4,7 @@
 
 Rules for the Laravel track: a JSON API with its architecture, validation, authorization, persistence and tests.
 
-151 rules: 0 FORCED, 0 GUARDED, 151 REVIEW; 132 awaiting promotion to a gated level. Target levels: 48 FORCED, 84 GUARDED, 19 REVIEW. Back to the [rule index](README.md).
+151 rules: 0 FORCED, 0 GUARDED, 151 REVIEW; 132 awaiting promotion to a gated level. Target levels: 47 FORCED, 85 GUARDED, 19 REVIEW. Back to the [rule index](README.md).
 
 One page per rule, `laravel/<ID>.md`, holds its summary, gate, adoption note and known evasions.
 
@@ -119,7 +119,7 @@ One page per rule, `laravel/<ID>.md`, holds its summary, gate, adoption note and
 | [BE-107](laravel/BE-107.md) | Fail the test run on incomplete and risky tests | 1 | REVIEW | GUARDED |
 | [SEC-001](laravel/SEC-001.md) | Call no insecure PHP functions such as eval, exec, md5, sha1, unserialize or rand | 1 | REVIEW | GUARDED |
 | [SEC-002](laravel/SEC-002.md) | Map GET and HEAD routes only to index, show or allowlisted read actions | 1 | REVIEW | GUARDED |
-| [SEC-003](laravel/SEC-003.md) | Declare authorize() in every FormRequest and never return a constant true from it | 1 | REVIEW | FORCED |
+| [SEC-003](laravel/SEC-003.md) | Declare authorize() in every FormRequest and never return a constant true from it | 1 | REVIEW | GUARDED |
 | [SEC-004](laravel/SEC-004.md) | Resolve every non-public route to an existing policy ability, and allowlist public routes | 1 | REVIEW | GUARDED |
 | [SEC-005](laravel/SEC-005.md) | Require authentication on every non-public API route | 1 | REVIEW | FORCED |
 | [SEC-006](laravel/SEC-006.md) | Rate-limit every unauthenticated API route with a bounded limiter | 1 | REVIEW | GUARDED |

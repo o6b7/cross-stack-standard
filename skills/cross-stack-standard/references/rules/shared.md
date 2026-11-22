@@ -27,10 +27,10 @@ One page per rule, `shared/<ID>.md`, holds its summary, gate, adoption note and 
 | [PROC-002](shared/PROC-002.md) | Declare Tier 2 when at least two tier triggers hold, or record why it is declined | 1 | REVIEW | GUARDED |
 | [PROC-003](shared/PROC-003.md) | Install each declared track and module as a complete unit, and leave no substrate of the others | 1 | REVIEW | GUARDED |
 | [PROC-004](shared/PROC-004.md) | Enable the Standard's plugin in the repository's committed .claude/settings.json | 2 | REVIEW | GUARDED |
-| [PROC-005](shared/PROC-005.md) | Record the stack table in the manifest, every concern filled and every named package installed | 1 | REVIEW | GUARDED |
+| [PROC-005](shared/PROC-005.md) | Record the stack table in the manifest, every concern filled and every named package installed | 2 | REVIEW | GUARDED |
 | [PROC-006](shared/PROC-006.md) | Prefer the installed library's idiomatic API, then its escape hatch, and explain hand-written code | 1 | REVIEW | REVIEW |
 | [PROC-007](shared/PROC-007.md) | Install at most one library per concern, test runners included | 1 | REVIEW | GUARDED |
-| [PROC-009](shared/PROC-009.md) | Land each new runtime dependency with an ADR that names the alternatives considered | 1 | REVIEW | GUARDED |
+| [PROC-009](shared/PROC-009.md) | Land each new runtime dependency with an ADR that names the alternatives considered | 2 | REVIEW | GUARDED |
 | [PROC-010](shared/PROC-010.md) | Keep business rules on the backend, and name and test the source of any deliberate client mirror | 1 | REVIEW | REVIEW |
 | [PROC-011](shared/PROC-011.md) | Keep copied gate files equal to the adopted templates, except inside declared configuration regions | 1 | REVIEW | GUARDED |
 | [PROC-012](shared/PROC-012.md) | Never delete or weaken a gate to get green; fix the code, record a dated exception or a waiver | 1 | REVIEW | REVIEW |

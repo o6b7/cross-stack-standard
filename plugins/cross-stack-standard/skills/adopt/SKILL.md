@@ -80,8 +80,8 @@ the tier question.
   its guidance is limited. Say so.
 - **Tier.** Never assume one. Tier 1 is the ten invariants and applies to every project. Tier 2 is
   the full Standard, for projects where at least two of these hold: multi-tenant, more than one
-  developer, long-lived. If two hold and the user still picks Tier 1, ask them to record why in
-  the project's decision records (PROC-002).
+  developer, long-lived. If two hold, recommend Tier 2 and accept the user's choice; PROC-002,
+  which asks for a recorded reason to stay at Tier 1, is off by default.
 - **Modules.** Write an explicit value for every module (ADR 0011 defaults):
 
   | Module          | Default                                                             |

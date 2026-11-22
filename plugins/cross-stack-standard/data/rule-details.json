@@ -3805,12 +3805,16 @@
       "id": "PROC-002",
       "targetEnforcement": "GUARDED",
       "summary": "When at least two of the declared tier triggers hold (multi-tenant, more than one developer, long-lived; multi-tenant is implied by the tenancy module), the manifest declares tier 2 or references, under decisions, the project decision record that gives the reason for staying at tier 1.",
-      "adoption": "Nothing needed: adopt asks for the triggers and records tier 2, or writes the decision record that declines it and references it from the manifest.",
+      "adoption": "Opt-in: a project that turns it on with rules.PROC-002.enabled declares its triggers, then records tier 2 or the decision record that declines it.",
       "evasions": [
         "tier triggers declared falsely in the manifest",
         "a boilerplate decline reason"
       ],
       "configurable": [
+        {
+          "key": "rules.PROC-002.enabled",
+          "declared": false
+        },
         {
           "key": "rules.PROC-002.triggers",
           "declared": false
@@ -4453,12 +4457,13 @@
     {
       "id": "SEC-001",
       "targetEnforcement": "GUARDED",
-      "summary": "The Pest security preset scans the application namespace for insecure functions such as eval, exec, shell_exec, system, md5, sha1, uniqid, rand, mt_rand, unserialize, extract and assert, with exceptions only through dated ->ignoring() allowlist entries.",
-      "adoption": "Allowlist: ship the exact ->ignoring() list (rand() in factories, echo in seeders and commands), each entry with the rule ID and an expiry date; brownfield hits get dated entries.",
+      "summary": "The Pest security preset fails the application namespaces on insecure functions such as eval, exec, shell_exec, system, md5, sha1, uniqid, rand, mt_rand, unserialize, extract and assert; a digest that protects nothing, such as a cache key or an ETag, uses hash() with a named algorithm instead of an allowlist entry.",
+      "adoption": "Allowlist: the kit ships dated entries for seeders and factories, where rand() and shuffle() pick sample data; brownfield hits get dated entries with a reason in .cross-stack/allowlists/SEC-001.json.",
       "evasions": [
         "dynamic invocation through call_user_func or a variable function",
         "the backtick shell operator",
-        "an insecure function missing from the preset list"
+        "an insecure function the preset does not list, such as proc_open, popen or parse_str",
+        "md5 or sha1 called through hash() where the digest protects something"
       ],
       "configurable": [],
       "decision": {
@@ -4472,7 +4477,7 @@
       "id": "SEC-002",
       "targetEnforcement": "GUARDED",
       "summary": "A route-table test maps every GET and HEAD route to an index, show or allowlisted read-only action, because RFC 9110 defines both methods as safe and browsers, caches and crawlers send them without the user's intent, so a state-changing GET invites request forgery.",
-      "adoption": "Allowlist: ship the framework's GET email-verification route and any existing GET logout route as default entries with reasons, and check only application controller actions.",
+      "adoption": "Allowlist: a read-only GET action that is not index or show gets a dated entry in .cross-stack/allowlists/SEC-002.json naming its route; the kit ships entries for the signed email-verification route and any GET logout route.",
       "evasions": ["a write performed inside an index or show action"],
       "configurable": [],
       "decision": {
@@ -4484,10 +4489,13 @@
     },
     {
       "id": "SEC-003",
-      "targetEnforcement": "FORCED",
+      "targetEnforcement": "GUARDED",
       "summary": "A custom PHPStan rule fails a FormRequest that does not declare authorize(), which Laravel treats as authorized, and one whose inferred return type is the constant true (return true, return !false, return (bool) 1); a helper returning bool passes, so SEC-004's policy-ability meta-test does the real authorization check.",
       "adoption": "Baseline: existing hits go into the shrink-only PHPStan baseline; new requests cannot add one.",
-      "evasions": [],
+      "evasions": [
+        "a helper method, property or closure that always returns true",
+        "a policy ability that grants every caller"
+      ],
       "configurable": [],
       "decision": {
         "number": "0043",
