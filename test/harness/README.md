@@ -169,13 +169,14 @@ that way: run Node tools as `{node} node_modules/<pkg>/<bin>.js` and PHP tools a
 
 ## Hosts in this directory
 
-| Host   | Purpose                                                                                                                                                |
-| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `repo` | A scratch git repository with an initial commit, for repository-level gates: workflows, CODEOWNERS, hook configuration, commit ranges (`base`/`head`). |
-| `node` | A plain Node.js project with no dependencies, for `script` gates.                                                                                      |
-| `hook` | An empty project for `hook` gates: the plugin's real hook entry point runs on the work directory with the fixture's hook input.                        |
+| Host      | Purpose                                                                                                                                                |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `repo`    | A scratch git repository with an initial commit, for repository-level gates: workflows, CODEOWNERS, hook configuration, commit ranges (`base`/`head`). |
+| `node`    | A plain Node.js project with no dependencies, for `script` gates.                                                                                      |
+| `hook`    | An empty project for `hook` gates: the plugin's real hook entry point runs on the work directory with the fixture's hook input.                        |
+| `laravel` | A Laravel 13 JSON API with Pest 5, Larastan and Pint, for `pest` gates (see [the Laravel host](#the-laravel-host)).                                    |
 
-Both run `script` gates through the kit's dependency-free binary, named by the `kitBin`
+`repo` and `node` run `script` gates through the kit's dependency-free binary, named by the `kitBin`
 variable (default: `plugins/cross-stack-standard/templates/shared/cross-stack/bin/cross-stack.mjs`,
 the file `adopt` copies to `.cross-stack/bin/` in a project). Point it at another build with
 `--var kitBin=/abs/path/cross-stack.mjs`. The calling convention the binary must accept:
@@ -245,14 +246,60 @@ runs project tools brings a minimal project in its clean overlay: a `package.jso
 (`rename`) for the PostToolUse hook. `test/scripts/fixtures-runner/hook-gate.test.mjs` covers the
 mapping, the routing and a run through the fixture runner.
 
+## The Laravel host
+
+`laravel` is the smallest Laravel 13 app that runs the Laravel track's gates: API routing only
+(`routes/api.php` is empty; fixtures add the routes their gates check), Sanctum, the `User` model,
+and Pest 5 with the Laravel plugin, Larastan and Pint as dev dependencies. `composer.lock` is
+committed, and its versions are recorded in `docs/maintainers/verified-versions.md`. It needs
+PHP 8.4 or later and Composer 2.
+
+- **Setup.** `composer install` runs once per invocation and fills `vendor/` (about 150 MB). On
+  Windows, `composer` is a `.bat` shim the runner cannot spawn without a shell: run
+  `composer install` in `test/harness/laravel` yourself and pass `--skip-setup`.
+- **Copy.** Every work directory hard-links `vendor/`. The autoloader is not optimized
+  (`"optimize-autoloader": false`), so Composer finds `App\` and `Tests\` classes through
+  `__DIR__`, inside the work directory: a fixture can add classes and tests without a
+  `composer dump-autoload`, and `prepare` is empty. Pest rewrites
+  `vendor/pestphp/pest/.temp/test-run-history` on every run, so that directory is detached. A
+  `.phpunit.cache/` or `junit.xml` left in the host by a run by hand is never copied.
+- **Gate.** `php vendor/bin/pest --compact --filter '{gateIdPattern}' --log-junit junit.xml`, with
+  `failExitCodes: [1]`. Pest reads the filter as a case-insensitive regular expression, so it runs
+  only a test whose description contains the gate id. In compact output a passing test prints
+  only `.`, so a clean run prints no rule id:
+
+| The named test                             | Pest exits | Verdict                                                                           |
+| ------------------------------------------ | ---------- | --------------------------------------------------------------------------------- |
+| passes                                     | 0          | clean                                                                             |
+| fails an assertion                         | 1          | violation: the `FAILED` line names the test, and the JUnit report shows it failed |
+| throws an exception                        | 2          | none: 2 is not in `failExitCodes`                                                 |
+| does not exist, or its file does not parse | 1          | none: the JUnit report has no test named after the gate id                        |
+
+A Pest gate is a test whose description is exactly the registry gate's `id`, such as
+`arch('[BE-001] every namespaced PHP file declares strict types')`:
+
+- an `arch()` failure prints the application file that breaks the rule, so architecture tests can
+  share `tests/Unit/ArchTest.php` (`docs/decisions/0036-pest-replaces-phpunit-runner.md`);
+- a `test()` or `it()` failure prints the test file's lines around the failing line, where a
+  neighbouring test's description would print another rule id, so each such test gets a file of
+  its own;
+- no datasets: Pest appends `with data set "…"` to a dataset test's JUnit name, so the report no
+  longer names the gate id;
+- under `tests/Unit/` the app is not booted; under `tests/Feature/` the test extends
+  `Tests\TestCase`, which boots the app with `phpunit.xml`'s testing environment (an in-memory
+  SQLite database, array cache and session).
+
+`test/scripts/fixtures-runner/laravel-host.test.mjs` runs the real host on probe fixtures: a clean
+pass, a caught violation, an exception that is not a verdict, and no write into the host. It
+skips when PHP or `vendor/` is missing; `CROSS_STACK_REQUIRE_LARAVEL_HOST=1`, set in CI's
+fixtures job, turns that skip into a failure.
+
 ## Adding a host
 
-The `laravel`, `web`, `mobile` and `fullstack` hosts follow the same contract. They are built with
-the gates that need them: the Laravel host with the first Pest and PHPStan gates (it also proves
-the hard-link copy with `composer dump-autoload` in `prepare` and `pest --filter`), the web host
-with the first ESLint, dependency-cruiser and Vitest gates (`vitest -t`), and the mobile host with
-the first Jest and mobile ESLint gates. Until then only `node`, `repo` and `hook` exist, and
-every rule that would need another host stays REVIEW.
+The `web`, `mobile` and `fullstack` hosts follow the same contract. They are built with the gates
+that need them: the web host with the first ESLint, dependency-cruiser and Vitest gates
+(`vitest -t`), and the mobile host with the first Jest and mobile ESLint gates. Until a host
+exists, every rule that would need it stays REVIEW.
 
 1. Create `test/harness/<name>/` with the smallest project that runs the track's gates: the
    manifest and **committed lockfile** (`composer.json` + `composer.lock`, `package.json` +
@@ -267,9 +314,10 @@ every rule that would need another host stays REVIEW.
    than the host. Symbolic links (such as `node_modules/.bin`) are recreated as links.
 4. Hard-linked files share their content with the host. The runner never writes through a
    link (it replaces files instead), but a tool that rewrites files in place would change the
-   host. List such paths in `copy.detach`. For Laravel, `composer dump-autoload` rewrites
-   `vendor/composer/` and `vendor/autoload.php`: detach both and run the command in `prepare`
-   when fixtures add classes that the autoloader must find.
+   host. List such paths in `copy.detach`: the Laravel host detaches Pest's
+   `vendor/pestphp/pest/.temp/`. A `composer dump-autoload` in `prepare` would rewrite
+   `vendor/composer/` and `vendor/autoload.php`, so a host that needs one detaches both; the
+   Laravel host needs none.
 5. Map each gate kind the track uses in `gates`. Set `failExitCodes` where the tool separates
    findings from crashes (ESLint exits 1 for lint errors and 2 for a crash). Run ESLint with
    `--max-warnings=0`, so a warning cannot pass as clean. For test runners (Pest, Vitest, Jest),
@@ -279,30 +327,11 @@ every rule that would need another host stays REVIEW.
 6. Hard links need the work directories on the same device as the host. When the system temp
    directory is elsewhere, the copy falls back to real copies (the report shows
    `"fallback": "EXDEV"`); pass `--temp-dir` on the host's device to keep links.
-7. Run `node --test test/scripts/fixtures-runner/` (it validates every `host.json` here) and
-   the matrix for one rule of the track.
+7. Run `node --test "test/scripts/fixtures-runner/*.test.mjs"` (it validates every `host.json`
+   here) and the matrix for one rule of the track.
 
-A Laravel host, as a sketch (verify tool flags against `docs/maintainers/verified-versions.md`
-before relying on them):
-
-```json
-{
-  "name": "laravel",
-  "description": "Laravel API skeleton with Pest and PHPStan.",
-  "setup": [["composer", "install", "--no-interaction", "--no-progress"]],
-  "prepare": [["composer", "dump-autoload", "--no-interaction"]],
-  "copy": {
-    "hardlink": ["vendor"],
-    "detach": ["vendor/composer", "vendor/autoload.php"],
-    "exclude": ["storage/logs/*.log"]
-  },
-  "gates": {
-    "pest": { "argv": ["php", "vendor/bin/pest", "--filter", "{gateIdPattern}"] }
-  }
-}
-```
-
-A `fullstack` host composes others instead of installing twice:
+`test/harness/laravel/host.json` is a worked example. A `fullstack` host composes others instead
+of installing twice:
 
 ```json
 {

@@ -21,7 +21,8 @@ through the [security policy](SECURITY.md), never a public issue.
 
 ## Set up
 
-You need Node.js 22.13 or later and Git.
+You need Node.js 22.13 or later and Git. Fixture runs of Laravel rules also need PHP 8.4 or later
+and Composer 2, for the `laravel` harness host ([test/harness/README.md](test/harness/README.md)).
 
 ```sh
 npm ci                                                 # repository tooling; also installs the Git hooks

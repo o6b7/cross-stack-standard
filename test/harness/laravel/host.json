@@ -1,0 +1,26 @@
+{
+  "name": "laravel",
+  "description": "A Laravel 13 JSON API with Pest 5, Larastan and Pint, for pest gates. Each work directory hard-links the installed vendor/; the autoloader is not optimized, so fixture classes load from the work directory without a dump-autoload. Pest runs only the test named after the gate id, in compact output (a passing test prints no title, so no rule id), and writes a JUnit report: exit 1 with that test failed is a violation, exit 2 is an error inside a test.",
+  "setup": [["composer", "install", "--no-interaction", "--no-progress"]],
+  "prepare": [],
+  "copy": {
+    "hardlink": ["vendor"],
+    "detach": ["vendor/pestphp/pest/.temp"],
+    "exclude": [".phpunit.cache", "junit.xml"]
+  },
+  "gates": {
+    "pest": {
+      "argv": [
+        "php",
+        "vendor/bin/pest",
+        "--compact",
+        "--filter",
+        "{gateIdPattern}",
+        "--log-junit",
+        "junit.xml"
+      ],
+      "junit": "junit.xml",
+      "failExitCodes": [1]
+    }
+  }
+}

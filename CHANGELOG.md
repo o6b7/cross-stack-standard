@@ -61,6 +61,11 @@ Security. A release renames that section to the version and its date.
   freshness test fails when the version ledger, a template's `next` range or the new-project
   scaffold's pin disagrees with it. `audit` runs the check as evidence for SEC-045, which stays
   REVIEW until the web track's `check` chain runs it.
+- The `laravel` harness host (`test/harness/laravel/`), for the Laravel track's Pest gates: a
+  Laravel 13 JSON API with Pest 5, Larastan and Pint, a committed `composer.lock` and a
+  hard-linked `vendor/`. Pest runs only the test named after the gate id, in compact output, and
+  writes a JUnit report; an exception inside the test is never a caught violation. CI's fixtures
+  job installs the host and runs its test on probe fixtures. No rule uses the host yet.
 
 ### Changed
 
@@ -108,6 +113,9 @@ Security. A release renames that section to the version and its date.
 
 ### Fixed
 
+- The fixture runner deletes a gate's JUnit report before the gate runs, so a report the host or
+  a fixture layer left in the work directory can no longer stand in for a gate that stopped
+  before writing its own.
 - When the PostToolUse budget runs out after the formatter, before the linter starts, the notice
   now says so; it said the linter was running and had been stopped.
 - A hook whose stdin never closes answers after 3 s instead of 10 s. The wait matched the 10 s

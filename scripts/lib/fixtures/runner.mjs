@@ -429,6 +429,9 @@ export async function runFixtures(options) {
       const junitFile = gate.junit
         ? path.resolve(workdir, expandString(gate.junit, values, `${where}.junit`))
         : null;
+      // Only the report this gate run writes counts: one the host copy or a layer left behind
+      // would otherwise stand in for a gate that crashed before writing its own.
+      if (junitFile) fs.rmSync(junitFile, { force: true });
       const proc = await runProcess({ argv, cwd, env, timeoutMs, stdinFile, signal });
       if (junitFile) {
         try {

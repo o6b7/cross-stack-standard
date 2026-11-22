@@ -81,7 +81,7 @@ jobs:
           if touches '^(plugins/[^/]+/(hooks|scripts|data)/|schemas/protected-paths\.json$|test/hooks/|\.gitattributes$)'; then
             hooks=true
           fi
-          if touches '^(registry/|schemas/|packages/|plugins/|scripts/|test/(fixtures|harness)/)'; then
+          if touches '^(registry/|schemas/|packages/|plugins/|scripts/|test/(fixtures|harness|scripts/fixtures-runner)/)'; then
             fixtures=true
           fi
           { echo "plugin=$plugin"; echo "hooks=$hooks"; echo "fixtures=$fixtures"; } >> "$GITHUB_OUTPUT"
@@ -508,6 +508,14 @@ jobs:
 
       - name: Install repository tooling
         run: npm ci --ignore-scripts
+
+      - name: Install the Laravel harness host
+        run: composer install --no-interaction --no-progress --working-dir test/harness/laravel
+
+      - name: The Laravel harness host runs Pest gates
+        env:
+          CROSS_STACK_REQUIRE_LARAVEL_HOST: "1"
+        run: node --test test/scripts/fixtures-runner/laravel-host.test.mjs
 
       - name: Fail-then-pass fixture matrix
         run: node scripts/run-fixtures.mjs --report "$RUNNER_TEMP/fixture-report.json"
