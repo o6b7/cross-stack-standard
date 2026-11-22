@@ -1,8 +1,8 @@
 {
   "name": "laravel",
-  "description": "A Laravel 13 JSON API in the state the Standard's kit leaves it, for pest gates: Pest 5, Larastan, Pint and the kit's gate package, installed from the kit. Each work directory gets the kit's phpstan.neon.dist, pint.json and tests/ from the plugin and hard-links the installed vendor/; the autoloader is not optimized, so fixture classes load from the work directory without a dump-autoload. Pest runs only the test named after the gate id, in compact output (a passing test prints no title, so no rule id), and writes a JUnit report: exit 1 with that test failed is a violation, exit 2 is an error inside a test.",
+  "description": "A Laravel 13 JSON API in the state the Standard's kit leaves it, for pest gates: Pest 5, Larastan, Pint and the kit's gate package, installed from the kit, and the Standard's manifest. Each work directory gets the kit's phpstan.neon.dist, pint.json and tests/ from the plugin and hard-links the installed vendor/; the autoloader is not optimized, so fixture classes load from the work directory without a dump-autoload. prepare creates an empty .env, without which Pest prints a warning naming every feature test. Pest runs only the test named after the gate id, in compact output (a passing test prints no title, so no rule id), 200 columns wide (Pest cuts a failing test's title at the terminal width, which could cut the rule id), and writes a JUnit report: exit 1 with that test failed is a violation, exit 2 is an error inside a test.",
   "setup": [["composer", "install", "--no-interaction", "--no-progress"]],
-  "prepare": [],
+  "prepare": [["php", "-r", "touch('.env');"]],
   "copy": {
     "hardlink": ["vendor"],
     "detach": ["vendor/pestphp/pest/.temp"],
@@ -23,6 +23,9 @@
         "--log-junit",
         "junit.xml"
       ],
+      "env": {
+        "COLUMNS": "200"
+      },
       "junit": "junit.xml",
       "failExitCodes": [1]
     }

@@ -64,12 +64,14 @@ Security. A release renames that section to the version and its date.
 - The `laravel` harness host (`test/harness/laravel/`), for the Laravel track's Pest gates: a
   Laravel 13 JSON API in the state that adopting the Laravel kit leaves a project in, with Pest 5,
   Larastan, Pint and the kit's gate package, a committed `composer.lock` and a hard-linked
-  `vendor/`. Every work directory gets the kit's configuration and tests from the plugin; the host
-  carries the kit's Composer scripts and PHPUnit settings, and its PHP files declare strict types.
-  Pest runs only the test named after the gate id, in compact output, and writes a JUnit report;
-  an exception inside the test is never a caught violation. CI's fixtures job installs the host,
-  runs its test on probe fixtures and runs the kit's `check` and `check:fast` scripts in it. No
-  rule uses the host yet.
+  `vendor/`. Every work directory gets the kit's configuration and tests from the plugin and an
+  empty `.env`, without which Pest prints a warning that names every feature test; the host
+  carries the manifest, the kit's Composer scripts and PHPUnit settings and the skeleton's and
+  Sanctum's migrations, and its PHP files declare strict types. Pest runs only the test named
+  after the gate id, in compact output at 200 columns, because Pest cuts a failing test's title
+  at the terminal width, and writes a JUnit report; an exception inside the test is never a caught
+  violation. CI's fixtures job installs the host, runs its test on probe fixtures and runs the
+  kit's `check` and `check:fast` scripts in it.
 - The Laravel gate package, `packages/laravel/` (Composer package
   `o6b7/cross-stack-standard-laravel`), which the plugin build vendors into the kit at
   `templates/laravel/vendor/laravel/`. Its `Manifest` and `Allowlist` classes read the project's
@@ -83,8 +85,8 @@ Security. A release renames that section to the version and its date.
   gate passes in (I18N-009). `Allowlist::problems()` turns a gate's findings into its verdict and
   fails on an entry that excuses nothing, so an allowlist only shrinks. CI's fixtures job runs the
   package's Pest tests, PHPStan at level max and Pint, and compares what the classes read with
-  what the project tool reads from the same files. `adopt` does not install the package yet, and
-  no gate uses it yet.
+  what the project tool reads from the same files. `adopt` does not install the package yet; the
+  kit's Pest gates use it.
 - The Laravel kit's templates in `templates/laravel/`: `phpstan.neon.dist` (Larastan and the gate
   package's extension at level 8 over `app`, `database`, `routes` and `tests`), `pint.json` (the
   `laravel` preset plus `declare_strict_types`), `tests/Unit/ArchTest.php` for the architecture
@@ -92,12 +94,37 @@ Security. A release renames that section to the version and its date.
   every `<env>` is forced) and `composer.merge.json` (the `lint`, `format`, `analyse`, `test`,
   `check` and `check:fast` scripts). The templates' README says where each one lands. `adopt`
   does not apply them yet.
+- The Laravel kit's first gates, Pest tests that its templates carry and that `adopt` does not
+  install yet: `tests/Unit/CrossStackStandard/StrictTypesTest.php` (BE-001), Pest's security
+  preset over the application's Composer namespaces in `tests/Unit/ArchTest.php`, factories and
+  seeders left out (SEC-001), `tests/Feature/CrossStackStandard/ErrorResponsesTest.php`, which
+  raises a runtime and a query exception with debug off and fails on a response that is not a
+  server error or that names the exception's message, class, file or trace (SEC-012), and
+  `tests/Feature/CrossStackStandard/LocalePlumbingTest.php`, which migrates the test database and
+  fails on a second locale's strings, code or schema while the `i18n` module is off (I18N-009).
+  The PreToolUse hook protects the two new test directories (`gate-tests`). CI runs
+  `test/scripts/plugin/laravel-gates.test.mjs`, which runs the tests on 44 variants: what each
+  one catches and leaves out, its allowlist, and a case for each evasion the registry lists,
+  which must still get through, so that the list stays true.
+- Decision record 0111 (proposed): BE-001 reads strict types with PHP's tokenizer instead of
+  Pest's `toUseStrictTypes()`, which misses files of functions and misnamed classes, accepts a
+  declaration inside a string and lets a comment switch it off.
 - A `kit` field in a fixture host's `host.json`: kit files that the fixture runner copies into
   every work directory after the host's own, so fixture runs use the files the kit ships. The
   fingerprint of each result covers the whole kit directory the host copies from.
 
 ### Changed
 
+- Promoted: `BE-001` (FORCED), `SEC-001`, `SEC-012` and `I18N-009` (GUARDED). An existing
+  project adopts them as follows. BE-001: a file that keeps loose typing gets a dated allowlist
+  entry naming its path and leaves the list once it is converted; Pint's `declare_strict_types`
+  fixer is switched on when the list is empty. SEC-001: factories and seeders are left out, and
+  any other hit gets a dated entry naming its class or namespace. SEC-012: nothing, for Laravel's
+  default handler; a renderer that copies exception messages into responses switches to generic
+  details. I18N-009: remove leftover locale fragments or switch the `i18n` module on, and give a
+  fragment kept on purpose a dated entry. A kit gate enforces its rule only in a project that has
+  its test, and `adopt` does not install the Laravel kit yet, so the docs, the skills and the
+  offline rule lookup now say so: the lookup prints such a gate as "shipped in the kit".
 - Tier 1 asks less of a small project (ADR 0110). PROC-005 (the stack table in the manifest) and
   PROC-009 (a decision record for each new runtime dependency) move to Tier 2, which already adds
   the decision log they write to. PROC-002 (a recorded reason for staying at Tier 1 while two tier

@@ -18,10 +18,12 @@ read-only task. `${CLAUDE_PLUGIN_ROOT}` below is the installed plugin.
 - **Evidence or nothing.** Every status cites where it comes from: a command's real output, or a
   `path:line` in the code. When you cannot tell, the status is "not assessed", with the reason.
 - **Honest labels.** A rule counts as gate-enforced only when `${CLAUDE_PLUGIN_ROOT}/data/rules.json`
-  labels it FORCED or GUARDED. A REVIEW rule that the code follows is "followed", never "passed".
-  Today only the plugin's hook gates are GUARDED (PROC-013, PROC-022, PROC-026, PROC-030, SEC-074,
-  SEC-075); every other rule is REVIEW: guidance with a planned gate when it has a `gate` entry,
-  and checked in review by design when its `gate` is null.
+  labels it FORCED or GUARDED and its gate runs in the project. A REVIEW rule that the code follows
+  is "followed", never "passed". The plugin's hook gates are GUARDED (PROC-013, PROC-022, PROC-026,
+  PROC-030, SEC-074, SEC-075) and run wherever the plugin is enabled; a FORCED or GUARDED rule with
+  another kind of gate, such as a Laravel kit Pest test, runs only when the project has that test.
+  Every other rule is REVIEW: guidance with a planned gate when it has a `gate` entry, and checked
+  in review by design when its `gate` is null.
 - **Cite IDs, not paraphrases.** Use the rule ID and its registry title.
 
 ## Step 1: Establish the scope

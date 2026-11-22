@@ -22,18 +22,18 @@ rule-ID citations, not the fixture results.
 
 ## Counts
 
-385 rules: 0 FORCED, 6 GUARDED, 379 REVIEW; 321 awaiting promotion to a gated level. Target levels: 99 FORCED, 228 GUARDED, 58 REVIEW.
+385 rules: 1 FORCED, 9 GUARDED, 375 REVIEW; 317 awaiting promotion to a gated level. Target levels: 99 FORCED, 228 GUARDED, 58 REVIEW.
 
 | Level | Enforcement | Target |
 | --- | --- | --- |
-| FORCED | 0 | 99 |
-| GUARDED | 6 | 228 |
-| REVIEW | 379 | 58 |
+| FORCED | 1 | 99 |
+| GUARDED | 9 | 228 |
+| REVIEW | 375 | 58 |
 | Total | 385 | 385 |
 
 | Track | FORCED | GUARDED | REVIEW | Target FORCED | Target GUARDED | Target REVIEW | Total |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| [Laravel](laravel.md) | 0 | 0 | 151 | 47 | 85 | 19 | 151 |
+| [Laravel](laravel.md) | 1 | 3 | 147 | 47 | 85 | 19 | 151 |
 | [Web](web.md) | 0 | 0 | 88 | 19 | 56 | 13 | 88 |
 | [Mobile](mobile.md) | 0 | 0 | 52 | 13 | 32 | 7 | 52 |
 | [Web and mobile](client.md) | 0 | 0 | 44 | 18 | 21 | 5 | 44 |
@@ -86,10 +86,10 @@ once the project declares Tier 2.
 
 | ID | Title | Track | Module | Enforcement | Target |
 | --- | --- | --- | --- | --- | --- |
-| [SEC-001](laravel/SEC-001.md) | Call no insecure PHP functions such as eval, exec, md5, sha1, unserialize or rand | Laravel | core | REVIEW | GUARDED |
+| [SEC-001](laravel/SEC-001.md) | Call no insecure PHP functions such as eval, exec, md5, sha1, unserialize or rand | Laravel | core | GUARDED | GUARDED |
 | [SEC-002](laravel/SEC-002.md) | Map GET and HEAD routes only to index, show or allowlisted read actions | Laravel | core | REVIEW | GUARDED |
 | [SEC-006](laravel/SEC-006.md) | Rate-limit every unauthenticated API route with a bounded limiter | Laravel | core | REVIEW | GUARDED |
-| [SEC-012](laravel/SEC-012.md) | Expose no exception message, class or trace in error responses when debug is off | Laravel | core | REVIEW | GUARDED |
+| [SEC-012](laravel/SEC-012.md) | Expose no exception message, class or trace in error responses when debug is off | Laravel | core | GUARDED | GUARDED |
 | [SEC-013](laravel/SEC-013.md) | Persist only validated input in write actions, never raw request input | Laravel | core | REVIEW | GUARDED |
 | [SEC-014](laravel/SEC-014.md) | Pair a key-only guarded model with the strip middleware, creating hook and validated writes | Laravel | core | REVIEW | GUARDED |
 | [SEC-035](web/SEC-035.md) | Refuse cross-site, missing and null origins on mutating requests in the same-origin check | Web | `bff-auth` | REVIEW | FORCED |
@@ -127,7 +127,7 @@ once the project declares Tier 2.
 
 | ID | Title | Track | Module | Enforcement | Target |
 | --- | --- | --- | --- | --- | --- |
-| [BE-001](laravel/BE-001.md) | Declare strict_types=1 in every namespaced PHP file | Laravel | core | REVIEW | FORCED |
+| [BE-001](laravel/BE-001.md) | Declare strict_types=1 in every namespaced PHP file | Laravel | core | FORCED | FORCED |
 | [BE-002](laravel/BE-002.md) | Format PHP with Pint against a committed configuration that names its preset | Laravel | core | REVIEW | FORCED |
 | [BE-003](laravel/BE-003.md) | Pass Larastan at the project's level, with every parameter, return and property typed | Laravel | core | REVIEW | FORCED |
 | [BE-004](laravel/BE-004.md) | Keep the effective Larastan level, analysed paths and unmatched-ignore reporting at the floor | Laravel | core | REVIEW | GUARDED |
@@ -138,7 +138,7 @@ once the project declares Tier 2.
 | [WEB-030](web/WEB-030.md) | Meet the configured unit-test coverage floors | Web | core | REVIEW | GUARDED |
 | [MOB-026](client/MOB-026.md) | Type-check every JavaScript track in TypeScript strict mode | Web and mobile | core | REVIEW | GUARDED |
 | [MOB-031](mobile/MOB-031.md) | Meet the configured mobile unit-test coverage floors | Mobile | core | REVIEW | GUARDED |
-| [I18N-009](laravel/I18N-009.md) | Leave no server locale plumbing behind while the i18n module is off | Laravel | core | REVIEW | GUARDED |
+| [I18N-009](laravel/I18N-009.md) | Leave no server locale plumbing behind while the i18n module is off | Laravel | core | GUARDED | GUARDED |
 | [PROC-001](shared/PROC-001.md) | Declare tracks, tier and modules in a schema-valid manifest that covers every detected stack | Shared | core | REVIEW | FORCED |
 | [PROC-002](shared/PROC-002.md) | Declare Tier 2 when at least two tier triggers hold, or record why it is declined | Shared | core | REVIEW | GUARDED |
 | [PROC-003](shared/PROC-003.md) | Install each declared track and module as a complete unit, and leave no substrate of the others | Shared | core | REVIEW | GUARDED |

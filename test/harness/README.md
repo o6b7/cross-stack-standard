@@ -253,10 +253,13 @@ mapping, the routing and a run through the fixture runner.
 ## The Laravel host
 
 `laravel` is the smallest Laravel 13 app that runs the Laravel track's gates, in the state that
-adopting the Standard's Laravel kit leaves a project in: API routing only (`routes/api.php` is
-empty; fixtures add the routes their gates check), Sanctum, the `User` model, an empty
-`database/`, and Pest 5 with the Laravel plugin, Larastan, Pint and the kit's gate package as dev
-dependencies. `composer.lock` is committed, and its versions are recorded in
+adopting the Standard's Laravel kit leaves a project in: the Standard's manifest
+(`.cross-stack/standard.json`, the laravel track and no module), API routing only
+(`routes/api.php` is empty; fixtures add the routes their gates check), Sanctum, the `User`
+model, the skeleton's migrations and Sanctum's, and Pest 5 with the Laravel plugin, Larastan,
+Pint and the kit's gate package as dev dependencies. A gate that reads the migrated schema fails
+on an empty one, so the host keeps the migrations; it has no factory or seeder, which would need
+Faker. `composer.lock` is committed, and its versions are recorded in
 `docs/maintainers/verified-versions.md`. It needs PHP 8.4 or later and Composer 2.
 
 - **Kit.** Every work directory gets the kit's `phpstan.neon.dist`, `pint.json` and `tests/` from
@@ -273,13 +276,15 @@ dependencies. `composer.lock` is committed, and its versions are recorded in
 - **Copy.** Every work directory hard-links `vendor/`. The autoloader is not optimized
   (`"optimize-autoloader": false`), so Composer finds `App\` and `Tests\` classes through
   `__DIR__`, inside the work directory: a fixture can add classes and tests without a
-  `composer dump-autoload`, and `prepare` is empty. Pest rewrites
+  `composer dump-autoload`. `prepare` only creates an empty `.env`: without one, Pest prints a
+  warning that names every feature test, and so the rule id of every feature gate. Pest rewrites
   `vendor/pestphp/pest/.temp/test-run-history` on every run, so that directory is detached. A
   `.phpunit.cache/` or `junit.xml` left in the host by a run by hand is never copied.
 - **Gate.** `php vendor/bin/pest --compact --filter '{gateIdPattern}' --log-junit junit.xml`, with
   `failExitCodes: [1]`. Pest reads the filter as a case-insensitive regular expression, so it runs
   only a test whose description contains the gate id. In compact output a passing test prints
-  only `.`, so a clean run prints no rule id:
+  only `.`, so a clean run prints no rule id. `COLUMNS=200` keeps the whole title of a failing
+  test, which Pest cuts at the terminal width:
 
 | The named test                             | Pest exits | Verdict                                                                           |
 | ------------------------------------------ | ---------- | --------------------------------------------------------------------------------- |
@@ -289,7 +294,7 @@ dependencies. `composer.lock` is committed, and its versions are recorded in
 | does not exist, or its file does not parse | 1          | none: the JUnit report has no test named after the gate id                        |
 
 A Pest gate is a test whose description is exactly the registry gate's `id`, such as
-`arch('[BE-001] every namespaced PHP file declares strict types')`:
+`arch('[SEC-001] application code uses no insecure PHP functions')`:
 
 - an `arch()` failure prints the application file that breaks the rule, so architecture tests can
   share `tests/Unit/ArchTest.php` (`docs/decisions/0036-pest-replaces-phpunit-runner.md`);
@@ -302,12 +307,16 @@ A Pest gate is a test whose description is exactly the registry gate's `id`, suc
   `Tests\TestCase`, which boots the app with `phpunit.xml`'s testing environment (an in-memory
   SQLite database, array cache and session).
 
-`test/scripts/fixtures-runner/laravel-host.test.mjs` runs the real host on probe fixtures: a clean
-pass, a caught violation, an exception that is not a verdict, and no write into the host. It also
-checks that the host carries the kit's merges and keeps no copy of a kit file, and runs the kit's
-`check` and `check:fast` scripts in a work directory with no fixture layers. It skips when PHP or
-`vendor/` is missing, and the check scripts also when Composer is;
-`CROSS_STACK_REQUIRE_LARAVEL_HOST=1`, set in CI's fixtures job, turns those skips into failures.
+`test/scripts/fixtures-runner/laravel-host.test.mjs` runs the real host on probe fixtures, with
+probe gate ids that keep the kit's own gates out of the run: a clean pass, a caught violation, an
+exception that is not a verdict, and no write into the host. It also checks that the host carries
+the kit's merges and keeps no copy of a kit file, and runs the kit's `check` and `check:fast`
+scripts, the kit's gates included, in a work directory with no fixture layers.
+`test/scripts/plugin/laravel-gates.test.mjs` runs each of the kit's Laravel gates on the cases the
+fixture matrix leaves out: the variants it catches, its allowlist, the module switch, the scope it
+leaves out, and the evasions the registry lists for it. Both skip when PHP or `vendor/` is
+missing, and the check scripts also when Composer is; `CROSS_STACK_REQUIRE_LARAVEL_HOST=1`, set
+in CI's fixtures job, turns those skips into failures.
 
 ## Adding a host
 

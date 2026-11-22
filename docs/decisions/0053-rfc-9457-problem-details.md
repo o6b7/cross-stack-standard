@@ -1,6 +1,6 @@
 ---
 status: accepted
-gates: planned
+gates: partial
 date: 2026-09-25
 decision-makers: Qusai Abdullah
 ---
@@ -82,9 +82,10 @@ because it adopts the standard media type and a machine-readable `type` while ke
 
 ### Confirmation
 
-> **Gates: planned.** The rules this record governs stay REVIEW until their gates ship. A FORCED
-> or GUARDED label below is the level a rule reaches when its gate ships with its fixtures
-> ([0004](0004-fail-then-pass.md)).
+> **Gates: partial.** SEC-012's gate has shipped; the other rules this record governs stay REVIEW
+> until theirs ship. A FORCED or GUARDED label below is the level a rule reaches when its gate
+> ships with its fixtures ([0004](0004-fail-then-pass.md)); the [rule catalog](../rules/README.md)
+> gives each rule's current label.
 
 - A renderer test raises each mapped exception through an API route and asserts the content type,
   `type`, `title` and `status`, the `errors` member on 422 and the status code. GUARDED, because an
@@ -94,6 +95,10 @@ because it adopts the standard media type and a machine-readable `type` while ke
 - With the bff-auth module, errors the BFF fabricates itself use the same format (vitest). GUARDED.
 - On mobile, a table-driven test maps a problem body for each configured status, and the 422
   `errors` member, to typed error kinds. GUARDED.
+- Without the module, the kit's Pest test turns debug off, raises a runtime exception and a query
+  exception through an `api/` route and a web route, asks for JSON, HTML and any format, and fails
+  on a response that is not a server error or that names the exception's message, class, file or
+  trace. GUARDED, because the message of an HTTP exception is passed through.
 
 Rules enter the registry as REVIEW and take these labels when the gate passes its clean and
 violation fixtures ([0004](0004-fail-then-pass.md)).

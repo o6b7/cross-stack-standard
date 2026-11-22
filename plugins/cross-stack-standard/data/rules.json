@@ -9,7 +9,7 @@
       "tier": 1,
       "invariant": 7,
       "module": null,
-      "enforcement": "REVIEW",
+      "enforcement": "FORCED",
       "gate": {
         "kind": "pest",
         "id": "[BE-001] every namespaced PHP file declares strict types"
@@ -1982,7 +1982,7 @@
       "tier": 1,
       "invariant": 7,
       "module": null,
-      "enforcement": "REVIEW",
+      "enforcement": "GUARDED",
       "gate": {
         "kind": "pest",
         "id": "[I18N-009] ships no server locale plumbing without the i18n module"
@@ -3516,7 +3516,7 @@
       "tier": 1,
       "invariant": 4,
       "module": null,
-      "enforcement": "REVIEW",
+      "enforcement": "GUARDED",
       "gate": {
         "kind": "pest",
         "id": "[SEC-001] application code uses no insecure PHP functions"
@@ -3681,7 +3681,7 @@
       "tier": 1,
       "invariant": 4,
       "module": null,
-      "enforcement": "REVIEW",
+      "enforcement": "GUARDED",
       "gate": {
         "kind": "pest",
         "id": "[SEC-012] error responses hide exception internals when debug is off"

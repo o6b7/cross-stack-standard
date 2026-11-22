@@ -4,11 +4,11 @@
 
 Rules for the Laravel track: a JSON API with its architecture, validation, authorization, persistence and tests.
 
-151 rules: 0 FORCED, 0 GUARDED, 151 REVIEW; 132 awaiting promotion to a gated level. Target levels: 47 FORCED, 85 GUARDED, 19 REVIEW. Back to the [rule index](README.md).
+151 rules: 1 FORCED, 3 GUARDED, 147 REVIEW; 128 awaiting promotion to a gated level. Target levels: 47 FORCED, 85 GUARDED, 19 REVIEW. Back to the [rule index](README.md).
 
 | ID | Title | Tier | Enforcement | Target |
 | --- | --- | --- | --- | --- |
-| [BE-001](#be-001) | Declare strict_types=1 in every namespaced PHP file | 1 | REVIEW | FORCED |
+| [BE-001](#be-001) | Declare strict_types=1 in every namespaced PHP file | 1 | FORCED | FORCED |
 | [BE-002](#be-002) | Format PHP with Pint against a committed configuration that names its preset | 1 | REVIEW | FORCED |
 | [BE-003](#be-003) | Pass Larastan at the project's level, with every parameter, return and property typed | 1 | REVIEW | FORCED |
 | [BE-004](#be-004) | Keep the effective Larastan level, analysed paths and unmatched-ignore reporting at the floor | 1 | REVIEW | GUARDED |
@@ -115,7 +115,7 @@ Rules for the Laravel track: a JSON API with its architecture, validation, autho
 | [BE-105](#be-105) | Let the authenticated user's tenant take precedence over a pinned tenant context | 2 | REVIEW | GUARDED |
 | [BE-106](#be-106) | Reference tenants with restrict-on-delete foreign keys and non-nullable business tenant columns | 2 | REVIEW | FORCED |
 | [BE-107](#be-107) | Fail the test run on incomplete and risky tests | 1 | REVIEW | GUARDED |
-| [SEC-001](#sec-001) | Call no insecure PHP functions such as eval, exec, md5, sha1, unserialize or rand | 1 | REVIEW | GUARDED |
+| [SEC-001](#sec-001) | Call no insecure PHP functions such as eval, exec, md5, sha1, unserialize or rand | 1 | GUARDED | GUARDED |
 | [SEC-002](#sec-002) | Map GET and HEAD routes only to index, show or allowlisted read actions | 1 | REVIEW | GUARDED |
 | [SEC-003](#sec-003) | Declare authorize() in every FormRequest and never return a constant true from it | 1 | REVIEW | GUARDED |
 | [SEC-004](#sec-004) | Resolve every non-public route to an existing policy ability, and allowlist public routes | 1 | REVIEW | GUARDED |
@@ -126,7 +126,7 @@ Rules for the Laravel track: a JSON API with its architecture, validation, autho
 | [SEC-009](#sec-009) | Return the access token at the documented response path from the token login route | 2 | REVIEW | FORCED |
 | [SEC-010](#sec-010) | Revoke the current access token on logout | 1 | REVIEW | FORCED |
 | [SEC-011](#sec-011) | Give access tokens a finite expiration at or below the configured bound | 1 | REVIEW | FORCED |
-| [SEC-012](#sec-012) | Expose no exception message, class or trace in error responses when debug is off | 1 | REVIEW | GUARDED |
+| [SEC-012](#sec-012) | Expose no exception message, class or trace in error responses when debug is off | 1 | GUARDED | GUARDED |
 | [SEC-013](#sec-013) | Persist only validated input in write actions, never raw request input | 1 | REVIEW | GUARDED |
 | [SEC-014](#sec-014) | Pair a key-only guarded model with the strip middleware, creating hook and validated writes | 1 | REVIEW | GUARDED |
 | [SEC-015](#sec-015) | Apply the tenant scope to every model whose table has the tenant column, with no exceptions | 1 | REVIEW | FORCED |
@@ -154,7 +154,7 @@ Rules for the Laravel track: a JSON API with its architecture, validation, autho
 | [I18N-006](#i18n-006) | Keep server lang files in parity across the configured locales | 1 | REVIEW | FORCED |
 | [I18N-007](#i18n-007) | Define every statically referenced server translation key in every configured locale | 1 | REVIEW | GUARDED |
 | [I18N-008](#i18n-008) | Translate the attribute name of every validated field in every configured locale | 2 | REVIEW | GUARDED |
-| [I18N-009](#i18n-009) | Leave no server locale plumbing behind while the i18n module is off | 1 | REVIEW | GUARDED |
+| [I18N-009](#i18n-009) | Leave no server locale plumbing behind while the i18n module is off | 1 | GUARDED | GUARDED |
 | [I18N-011](#i18n-011) | Store each model's multilingual content with one declared strategy, never a mix | 2 | REVIEW | REVIEW |
 | [I18N-043](#i18n-043) | Answer in the requested configured locale, falling back to the default for an unlisted one | 2 | REVIEW | GUARDED |
 | [CI-001](#ci-001) | Run format, analysis, tests with the coverage floor and baseline growth in the Laravel chain | 1 | REVIEW | GUARDED |
@@ -164,22 +164,22 @@ Rules for the Laravel track: a JSON API with its architecture, validation, autho
 
 **Declare strict_types=1 in every namespaced PHP file.**
 
-Every file in the application and database namespaces declares strict_types=1, checked by a Pest architecture test, and Pint's declare_strict_types fixer adds the declaration to route and config files as well.
+A Pest test reads every namespaced PHP file that Pint formats by default with PHP's tokenizer, files of functions and classes Composer cannot load included, and fails on one that does not declare strict_types=1 as PHP reads it; Pint's declare_strict_types fixer adds the declaration.
 
 | Property | Value |
 | --- | --- |
-| Enforcement | REVIEW |
+| Enforcement | FORCED |
 | Target enforcement | FORCED |
-| Gate | planned — pest: `[BE-001] every namespaced PHP file declares strict types` |
+| Gate | pest: `[BE-001] every namespaced PHP file declares strict types` |
 | Tier | 1 — invariant 7: The project is declared and green |
 | Module | core |
 | Profiles | n/a |
 | Enabled by default | yes |
-| Configurable | `rules.BE-001.namespaces` (planned) |
+| Configurable | — |
 | Decision | [ADR 0089](../decisions/0089-formatter-config-and-strict-types.md) |
 | Since | 0.1.0 |
-| Violation fixture | planned — `test/fixtures/laravel/violations/BE-001/` |
-| Adoption | Allowlist: brownfield files get dated ->ignoring() entries that only shrink and the Pint fixer runs on changed files, never a mass rewrite, because strict types turn scalar coercion into type errors. |
+| Violation fixture | `test/fixtures/laravel/violations/BE-001/` |
+| Adoption | Allowlist: a brownfield file that keeps loose typing gets a dated entry with its path in .cross-stack/allowlists/BE-001.json and leaves the list once it is converted and its tests pass; Pint's declare_strict_types fixer is switched on when the list is empty, because before that it would rewrite every file at once, and strict types turn scalar coercion into type errors. |
 
 ## BE-002
 
@@ -2658,13 +2658,13 @@ Known evasions:
 
 **Call no insecure PHP functions such as eval, exec, md5, sha1, unserialize or rand.**
 
-The Pest security preset fails the application namespaces on insecure functions such as eval, exec, shell_exec, system, md5, sha1, uniqid, rand, mt_rand, unserialize, extract and assert; a digest that protects nothing, such as a cache key or an ETag, uses hash() with a named algorithm instead of an allowlist entry.
+Pest's security preset fails the classes of the application's Composer namespaces on eval, exec, shell_exec, system, passthru, md5, sha1, uniqid, rand, mt_rand, str_shuffle, shuffle, array_rand, tempnam, unserialize, extract, mb_parse_str, create_function, dl and assert; a digest that protects nothing, such as a cache key or an ETag, uses hash() with a named algorithm instead.
 
 | Property | Value |
 | --- | --- |
-| Enforcement | REVIEW |
+| Enforcement | GUARDED |
 | Target enforcement | GUARDED |
-| Gate | planned — pest: `[SEC-001] application code uses no insecure PHP functions` |
+| Gate | pest: `[SEC-001] application code uses no insecure PHP functions` |
 | Tier | 1 — invariant 4: Untrusted input is hardened at the boundary |
 | Module | core |
 | Profiles | n/a |
@@ -2672,8 +2672,8 @@ The Pest security preset fails the application namespaces on insecure functions 
 | Configurable | — |
 | Decision | [ADR 0036](../decisions/0036-pest-replaces-phpunit-runner.md) |
 | Since | 0.1.0 |
-| Violation fixture | planned — `test/fixtures/laravel/violations/SEC-001/` |
-| Adoption | Allowlist: the kit ships dated entries for seeders and factories, where rand() and shuffle() pick sample data; brownfield hits get dated entries with a reason in .cross-stack/allowlists/SEC-001.json. |
+| Violation fixture | `test/fixtures/laravel/violations/SEC-001/` |
+| Adoption | Allowlist: the kit's test leaves factories and seeders out, where rand() and shuffle() pick sample data, and a brownfield hit gets a dated entry naming its class or namespace in .cross-stack/allowlists/SEC-001.json. |
 
 Known evasions:
 
@@ -2681,6 +2681,10 @@ Known evasions:
 - the backtick shell operator
 - an insecure function the preset does not list, such as proc_open, popen or parse_str
 - md5 or sha1 called through hash() where the digest protects something
+- code outside the classes Composer loads from the application's namespaces, such as routes, config, migrations, files of functions and misnamed classes
+- a class that fails to load, such as one whose parent class comes from a package that is not installed, which Pest's architecture layer skips
+- code in the Database\\Factories and Database\\Seeders namespaces, which the kit's test leaves out
+- a class whose name starts with an allowlisted class or namespace name
 
 ## SEC-002
 
@@ -2927,13 +2931,13 @@ When the API issues its own bearer tokens, declared by configuring the token log
 
 **Expose no exception message, class or trace in error responses when debug is off.**
 
-With debug off, a renderer test raises a generic exception through an API route and asserts a generic body with no exception message, class name or stack trace, in any response format, and with the api-contract module on also a problem-details response.
+With debug off, a Pest test raises a runtime exception and a query exception through an api/ route and a web route, asks for JSON, HTML and any format, and fails unless every response is a server error whose body holds no exception message, class name, file name or stack trace.
 
 | Property | Value |
 | --- | --- |
-| Enforcement | REVIEW |
+| Enforcement | GUARDED |
 | Target enforcement | GUARDED |
-| Gate | planned — pest: `[SEC-012] error responses hide exception internals when debug is off` |
+| Gate | pest: `[SEC-012] error responses hide exception internals when debug is off` |
 | Tier | 1 — invariant 4: Untrusted input is hardened at the boundary |
 | Module | core |
 | Profiles | n/a |
@@ -2941,13 +2945,14 @@ With debug off, a renderer test raises a generic exception through an API route 
 | Configurable | — |
 | Decision | [ADR 0053](../decisions/0053-rfc-9457-problem-details.md) |
 | Since | 0.1.0 |
-| Violation fixture | planned — `test/fixtures/laravel/violations/SEC-012/` |
-| Adoption | Nothing needed: the kit's central renderer satisfies it; a project renderer that copies exception messages switches to generic details first. |
+| Violation fixture | `test/fixtures/laravel/violations/SEC-012/` |
+| Adoption | Nothing needed: Laravel's default exception handler satisfies it; a project renderer that copies exception messages into responses switches to generic details first. |
 
 Known evasions:
 
-- an HttpException message passed through verbatim
-- a custom exception handler that bypasses the central renderer
+- an HttpException's message, which Laravel's handler passes through, such as abort(500, $e->getMessage()) or the 404 for a missing model, which names the model class
+- a renderer that leaks only for an exception type or a request the test does not send
+- code that catches an exception and answers with its details itself, bypassing the exception handler
 
 ## SEC-013
 
@@ -3590,13 +3595,13 @@ Known evasions:
 
 **Leave no server locale plumbing behind while the i18n module is off.**
 
-When the i18n module is off, a test fails on a second locale directory under lang/, setLocale() calls or a locale middleware in app/ and bootstrap/, and \*\_&lt;locale> columns in the migrated schema, so a project wires localization completely or not at all.
+While the i18n module is off, a Pest test fails on strings for a second locale under lang/, on code in app/, routes/ and bootstrap/ that switches or negotiates the locale or localizes models, and on per-locale columns, locale columns and translation tables in the migrated test database, so a project wires localization completely or not at all.
 
 | Property | Value |
 | --- | --- |
-| Enforcement | REVIEW |
+| Enforcement | GUARDED |
 | Target enforcement | GUARDED |
-| Gate | planned — pest: `[I18N-009] ships no server locale plumbing without the i18n module` |
+| Gate | pest: `[I18N-009] ships no server locale plumbing without the i18n module` |
 | Tier | 1 — invariant 7: The project is declared and green |
 | Module | core |
 | Profiles | n/a |
@@ -3604,13 +3609,17 @@ When the i18n module is off, a test fails on a second locale directory under lan
 | Configurable | — |
 | Decision | [ADR 0077](../decisions/0077-i18n-module.md) |
 | Since | 0.1.0 |
-| Violation fixture | planned — `test/fixtures/laravel/violations/I18N-009/` |
-| Adoption | Fix first: remove leftover locale fragments or switch the module on; a project that published only the default locale's lang files already passes. |
+| Violation fixture | `test/fixtures/laravel/violations/I18N-009/` |
+| Adoption | Fix first: remove leftover locale fragments or switch the module on, and give a fragment kept on purpose a dated entry in .cross-stack/allowlists/I18N-009.json; a project that published only the default locale's lang files already passes. |
 
 Known evasions:
 
-- locale fragments the scan does not recognise, such as per-locale branches in plain PHP
-- locale-suffixed columns whose suffix is outside the scanned language codes
+- locale handling the scan does not recognise, such as a branch on Accept-Language without a locale call
+- a per-locale column whose suffix is not a scanned language code, or that has neither its base column nor another locale's copy beside it
+- a localizing trait or contract that the app reaches only through a parent class or a package
+- code outside app/, routes/ and bootstrap/, or under a linked directory
+- translations stored in a column or a table the scan does not name, such as a JSON column of translations
+- tables of a database connection other than the default one
 
 ## I18N-011
 

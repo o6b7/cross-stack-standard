@@ -1,0 +1,11 @@
+{
+  "rule": "I18N-009",
+  "entries": [
+    {
+      "match": "users.locale",
+      "reason": "The mobile app's push notifications read the column; it moves under the i18n module when that is turned on.",
+      "expires": "2999-12-31",
+      "owner": "maintainers"
+    }
+  ]
+}

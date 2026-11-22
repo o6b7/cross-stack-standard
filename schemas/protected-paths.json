@@ -84,6 +84,11 @@
       ]
     },
     {
+      "id": "gate-tests",
+      "description": "The Standard's gate tests, copied by its kits",
+      "globs": ["**/tests/Unit/CrossStackStandard/**", "**/tests/Feature/CrossStackStandard/**"]
+    },
+    {
       "id": "test-runner-config",
       "description": "Test runner configuration, including coverage thresholds",
       "globs": [

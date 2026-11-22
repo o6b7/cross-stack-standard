@@ -7,14 +7,16 @@ fixture host is the one project in their state: every work directory the fixture
 from it gets the files below that are copied, from this directory, and the host carries the
 merges and installs the gate package. This README itself is not copied.
 
-| Template                  | Lands in the project as                                                | How it will be applied                                                                              |
-| ------------------------- | ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `tests/Unit/ArchTest.php` | `tests/Unit/ArchTest.php`                                              | not applied yet; copied                                                                             |
-| `phpstan.neon.dist`       | `phpstan.neon.dist`                                                    | not applied yet; copied                                                                             |
-| `pint.json`               | `pint.json`                                                            | not applied yet; copied when the project has none, and an existing one is kept                      |
-| `phpunit.merge.xml`       | the root `<phpunit>` element and the `<env>` elements of `phpunit.xml` | not applied yet; merged, never copied                                                               |
-| `composer.merge.json`     | `scripts` and `scripts-descriptions` in `composer.json`                | not applied yet; merged, never copied                                                               |
-| `vendor/laravel/`         | `.cross-stack/vendor/laravel/`                                         | not applied yet; copied and installed from a Composer `path` repository pinned to the kit's version |
+| Template                            | Lands in the project as                                                | How it will be applied                                                                              |
+| ----------------------------------- | ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `tests/Unit/ArchTest.php`           | `tests/Unit/ArchTest.php`                                              | not applied yet; copied                                                                             |
+| `tests/Unit/CrossStackStandard/`    | `tests/Unit/CrossStackStandard/`                                       | not applied yet; copied                                                                             |
+| `tests/Feature/CrossStackStandard/` | `tests/Feature/CrossStackStandard/`                                    | not applied yet; copied                                                                             |
+| `phpstan.neon.dist`                 | `phpstan.neon.dist`                                                    | not applied yet; copied                                                                             |
+| `pint.json`                         | `pint.json`                                                            | not applied yet; copied when the project has none, and an existing one is kept                      |
+| `phpunit.merge.xml`                 | the root `<phpunit>` element and the `<env>` elements of `phpunit.xml` | not applied yet; merged, never copied                                                               |
+| `composer.merge.json`               | `scripts` and `scripts-descriptions` in `composer.json`                | not applied yet; merged, never copied                                                               |
+| `vendor/laravel/`                   | `.cross-stack/vendor/laravel/`                                         | not applied yet; copied and installed from a Composer `path` repository pinned to the kit's version |
 
 ## `tests/Unit/ArchTest.php`
 
@@ -22,8 +24,26 @@ The Standard's architecture tests
 ([ADR 0036](../../../../docs/decisions/0036-pest-replaces-phpunit-runner.md)). Each test is named
 after the gate it is: the rule ID in brackets, then what the rule requires, exactly as the rule
 registry records the gate id. The registry check finds a gate by that name, so renaming a test
-turns its rule's gate off. The file holds no test yet; the first ones arrive with the Laravel
-gates.
+turns its rule's gate off. An `arch()` failure prints the application file that breaks the rule,
+so the architecture gates share this file. It holds SEC-001: Pest's security preset over the
+application's namespaces, factories and seeders left out, and the entries of the rule's allowlist
+passed to the preset's `ignoring()`.
+
+## `tests/Unit/CrossStackStandard/` and `tests/Feature/CrossStackStandard/`
+
+The Standard's other Pest gates, one `test()` to a file: a failing `test()` prints its own file
+around the failing line, where a neighbouring test's name would print another rule ID. A test
+under `tests/Unit/` runs without booting the app; one under `tests/Feature/` runs in the app,
+booted with `phpunit.xml`'s testing environment. The BE-001 and I18N-009 tests read the manifest
+and the rule's allowlist through the gate package and fail on an entry that excuses nothing, so
+the allowlist only shrinks; the SEC-012 test takes no entries. The PreToolUse hook protects both
+directories (`gate-tests`).
+
+| File                                                      | Rule     | What it checks                                                                  |
+| --------------------------------------------------------- | -------- | ------------------------------------------------------------------------------- |
+| `tests/Unit/CrossStackStandard/StrictTypesTest.php`       | BE-001   | every namespaced PHP file that Pint formats declares `strict_types=1`           |
+| `tests/Feature/CrossStackStandard/ErrorResponsesTest.php` | SEC-012  | with debug off, a server error names no exception message, class, file or trace |
+| `tests/Feature/CrossStackStandard/LocalePlumbingTest.php` | I18N-009 | with the `i18n` module off, no strings, code or schema for a second locale      |
 
 ## `phpstan.neon.dist`
 
@@ -39,9 +59,10 @@ package's extension by path, so it does not depend on `phpstan/extension-install
 
 Pint's `laravel` preset plus one rule, `declare_strict_types`
 ([ADR 0089](../../../../docs/decisions/0089-formatter-config-and-strict-types.md)):
-rule BE-001 requires every namespaced PHP file to declare strict types, and Pint adds the
-declaration. Each rule a project adds beyond the preset needs a reason of its own (BE-002). In a
-new project Pint runs once at adoption and adds the declaration everywhere.
+rule BE-001 requires every namespaced PHP file to declare strict types, Pint adds the
+declaration, and `tests/Unit/CrossStackStandard/StrictTypesTest.php` checks it. Each rule a
+project adds beyond the preset needs a reason of its own (BE-002). In a new project Pint runs once
+at adoption and adds the declaration everywhere.
 
 ## `phpunit.merge.xml`
 

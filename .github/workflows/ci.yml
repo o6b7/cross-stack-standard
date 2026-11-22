@@ -81,7 +81,7 @@ jobs:
           if touches '^(plugins/[^/]+/(hooks|scripts|data)/|schemas/protected-paths\.json$|test/hooks/|\.gitattributes$)'; then
             hooks=true
           fi
-          if touches '^(registry/|schemas/|packages/|plugins/|scripts/|test/(fixtures|harness|packages|scripts/fixtures-runner)/)'; then
+          if touches '^(registry/|schemas/|packages/|plugins/|scripts/|test/(fixtures|harness|packages|scripts/fixtures-runner)/|test/scripts/plugin/laravel-gates\.test\.mjs$)'; then
             fixtures=true
           fi
           { echo "plugin=$plugin"; echo "hooks=$hooks"; echo "fixtures=$fixtures"; } >> "$GITHUB_OUTPUT"
@@ -519,6 +519,11 @@ jobs:
         env:
           CROSS_STACK_REQUIRE_LARAVEL_HOST: "1"
         run: node --test test/scripts/fixtures-runner/laravel-host.test.mjs
+
+      - name: The kit's Laravel gates catch their variants and let their evasions through
+        env:
+          CROSS_STACK_REQUIRE_LARAVEL_HOST: "1"
+        run: node --test test/scripts/plugin/laravel-gates.test.mjs
 
       - name: Install the Laravel gate package's development dependencies
         run: composer install --no-interaction --no-progress --working-dir packages/laravel

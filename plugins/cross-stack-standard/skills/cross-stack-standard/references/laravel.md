@@ -213,21 +213,80 @@ each name starting with its rule ID in brackets; Larastan at level 8 for greenfi
 `force="true"`; route-coverage and policy-ability meta-tests; scenario tests named after the
 invariant they protect.
 
+**Gate tests** ([ADR 0004][0004], [ADR 0021][0021]): the kit's Pest gates live in
+`tests/Unit/ArchTest.php`, `tests/Unit/CrossStackStandard/` and
+`tests/Feature/CrossStackStandard/`, each named after its rule ID in brackets, so
+`php vendor/bin/pest --filter BE-001` runs one. A failure names the file or the response that
+breaks the rule: fix the code, or ask the user before adding a dated entry to
+`.cross-stack/allowlists/<RULE-ID>.json`. Never edit a gate test; the hooks ask before anyone does.
+
+**Strict types** ([ADR 0089][0089], [ADR 0111][0111]): a namespaced PHP file declares strict types
+before any other statement, and `pint` adds the declaration where it is missing:
+
+```php
+<?php
+
+declare(strict_types=1);
+
+namespace App\Actions;
+```
+
+Gate: `tests/Unit/CrossStackStandard/StrictTypesTest.php` (BE-001, FORCED) reads every PHP file
+that Pint formats with PHP's tokenizer, files of functions included. A brownfield file that stays
+loose has a dated entry naming its path in `.cross-stack/allowlists/BE-001.json` until it is
+converted; an entry that excuses no file fails the test.
+
 **Rate limits and status codes** ([ADR 0050][0050]): a named limiter on every unauthenticated route,
 and on every mutating authenticated route once SEC-007 (off by default) is on; strict attempt caps on login and password routes, and the
 throttle headers kept so `Retry-After` reaches the client. The status vocabulary is in
 [api-contract.md](api-contract.md); failed logins get one generic answer whatever the cause.
 
+**Unsafe functions** ([ADR 0036][0036]): no `eval`, shell execution, `unserialize` or `extract`
+in application code. Random values come from `random_int()` or `Str::random()`, and a digest that
+protects nothing, such as a cache key or an ETag, uses `hash('xxh128', $body)` instead of `md5()`.
+Factories and seeders may use `rand()` and `shuffle()` for sample data.
+
+Gate: `tests/Unit/ArchTest.php` (SEC-001, GUARDED) runs Pest's security preset over the classes
+of the application's Composer namespaces. It does not see routes, config, migrations, files of
+functions or a call through `call_user_func()`; review those by hand. A brownfield hit gets a dated
+entry naming its class or namespace in `.cross-stack/allowlists/SEC-001.json`.
+
+**Error responses** ([ADR 0053][0053]): with debug off, an error response names no exception
+message, class, file or trace. Laravel's default handler already answers a server error with
+`{"message": "Server Error"}`, and a renderer in `withExceptions()` builds its body from fixed
+text, never from `$e->getMessage()`. Laravel passes an HTTP exception's message through, so
+`abort()` takes a fixed message, and the 404 for a missing model, which names the model class,
+gets one of its own:
+
+```php
+$exceptions->render(function (NotFoundHttpException $e, Request $request) {
+    if ($request->is('api/*')) {
+        return response()->json(['message' => 'Not found.'], 404);
+    }
+});
+```
+
+Gate: `tests/Feature/CrossStackStandard/ErrorResponsesTest.php` (SEC-012, GUARDED) raises a
+runtime and a query exception through an `api/` route and a web route and checks the JSON, HTML
+and any-format answers. It raises no HTTP exception, so it misses the two leaks above.
+
 ## Status
 
-Today the rules in this file are REVIEW guidance: apply them when writing and reviewing code, and
-do not describe them as enforced by a gate. The Pest architecture tests, custom PHPStan rules,
-reflection meta-tests and CI steps that will enforce them arrive in later 0.x releases; until then
-the hooks and the project's own Pint, Larastan and Pest runs are the only mechanical checks.
-`enforcement` in `${CLAUDE_PLUGIN_ROOT}/data/rules.json` is authoritative for each ID.
+Four rules in this file have gates, Pest tests that the Laravel kit ships: BE-001 is FORCED, and
+SEC-001, SEC-012 and I18N-009 are GUARDED, with the known evasions that
+`node "${CLAUDE_PLUGIN_ROOT}/scripts/rules.mjs" show <ID>` lists. A gate enforces its rule only in
+a project that has its test, and `adopt` does not install the Laravel kit yet: check for the test
+before calling a rule enforced, and review the evasions by hand. The other rules here are REVIEW
+guidance: apply them when writing and reviewing code, and do not describe them as enforced by a
+gate. Their Pest tests, custom PHPStan rules, reflection meta-tests and CI steps arrive in later
+0.x releases; until then the hooks and the project's own Pint, Larastan and Pest runs are the only
+mechanical checks. `enforcement` in `${CLAUDE_PLUGIN_ROOT}/data/rules.json` is authoritative for
+each ID.
 
 ## Decision records
 
+- [ADR 0004][0004]: Fail-then-pass: every gate is proven against a clean and a violation fixture
+- [ADR 0021][0021]: Gate-file protection: PreToolUse ask, permission rules and CODEOWNERS, labelled GUARDED
 - [ADR 0036][0036]: Pest replaces the PHPUnit runner; architecture presets
 - [ADR 0038][0038]: Larastan levels with a shrink-only baseline
 - [ADR 0039][0039]: Backend testing floor: meta-tests, invariant-named scenarios and security suites that fail when empty
@@ -241,10 +300,15 @@ the hooks and the project's own Pint, Larastan and Pest runs are the only mechan
 - [ADR 0047][0047]: Model conventions: a complete mass-assignment posture, casts() and race-safe generated codes
 - [ADR 0049][0049]: Server-driven collections: declared filters and sorts, capped pages, no client pagination over a server page
 - [ADR 0050][0050]: Every unauthenticated and every mutating API route is rate-limited
+- [ADR 0053][0053]: Errors as RFC 9457 problem details with an errors extension for validation
 - [ADR 0055][0055]: Background job conventions: queue slow work, pass identifiers, declare a retry policy
 - [ADR 0088][0088]: Structured and redacted logging
+- [ADR 0089][0089]: Formatter configuration is explicit and pinned; PHP declares strict types
 - [ADR 0090][0090]: CI contract: a reusable per-track workflow that runs exactly the check members
+- [ADR 0111][0111]: BE-001 reads strict types with PHP's tokenizer, not Pest's toUseStrictTypes() (proposed)
 
+[0004]: https://github.com/o6b7/cross-stack-standard/blob/main/docs/decisions/0004-fail-then-pass.md
+[0021]: https://github.com/o6b7/cross-stack-standard/blob/main/docs/decisions/0021-gate-file-protection.md
 [0036]: https://github.com/o6b7/cross-stack-standard/blob/main/docs/decisions/0036-pest-replaces-phpunit-runner.md
 [0038]: https://github.com/o6b7/cross-stack-standard/blob/main/docs/decisions/0038-larastan-levels-shrink-only-baseline.md
 [0039]: https://github.com/o6b7/cross-stack-standard/blob/main/docs/decisions/0039-backend-testing-floor.md
@@ -258,6 +322,9 @@ the hooks and the project's own Pint, Larastan and Pest runs are the only mechan
 [0047]: https://github.com/o6b7/cross-stack-standard/blob/main/docs/decisions/0047-model-conventions.md
 [0049]: https://github.com/o6b7/cross-stack-standard/blob/main/docs/decisions/0049-server-driven-collections.md
 [0050]: https://github.com/o6b7/cross-stack-standard/blob/main/docs/decisions/0050-rate-limiting.md
+[0053]: https://github.com/o6b7/cross-stack-standard/blob/main/docs/decisions/0053-rfc-9457-problem-details.md
 [0055]: https://github.com/o6b7/cross-stack-standard/blob/main/docs/decisions/0055-background-jobs.md
 [0088]: https://github.com/o6b7/cross-stack-standard/blob/main/docs/decisions/0088-structured-redacted-logging.md
+[0089]: https://github.com/o6b7/cross-stack-standard/blob/main/docs/decisions/0089-formatter-config-and-strict-types.md
 [0090]: https://github.com/o6b7/cross-stack-standard/blob/main/docs/decisions/0090-ci-contract.md
+[0111]: https://github.com/o6b7/cross-stack-standard/blob/main/docs/decisions/0111-strict-types-token-scan.md

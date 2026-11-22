@@ -22,18 +22,18 @@ rule-ID citations, not the fixture results.
 
 ## Counts
 
-385 rules: 0 FORCED, 6 GUARDED, 379 REVIEW; 321 awaiting promotion to a gated level. Target levels: 99 FORCED, 228 GUARDED, 58 REVIEW.
+385 rules: 1 FORCED, 9 GUARDED, 375 REVIEW; 317 awaiting promotion to a gated level. Target levels: 99 FORCED, 228 GUARDED, 58 REVIEW.
 
 | Level | Enforcement | Target |
 | --- | --- | --- |
-| FORCED | 0 | 99 |
-| GUARDED | 6 | 228 |
-| REVIEW | 379 | 58 |
+| FORCED | 1 | 99 |
+| GUARDED | 9 | 228 |
+| REVIEW | 375 | 58 |
 | Total | 385 | 385 |
 
 | Track | FORCED | GUARDED | REVIEW | Target FORCED | Target GUARDED | Target REVIEW | Total |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| [Laravel](laravel.md) | 0 | 0 | 151 | 47 | 85 | 19 | 151 |
+| [Laravel](laravel.md) | 1 | 3 | 147 | 47 | 85 | 19 | 151 |
 | [Web](web.md) | 0 | 0 | 88 | 19 | 56 | 13 | 88 |
 | [Mobile](mobile.md) | 0 | 0 | 52 | 13 | 32 | 7 | 52 |
 | [Web and mobile](client.md) | 0 | 0 | 44 | 18 | 21 | 5 | 44 |
@@ -86,10 +86,10 @@ once the project declares Tier 2.
 
 | ID | Title | Track | Module | Enforcement | Target |
 | --- | --- | --- | --- | --- | --- |
-| [SEC-001](laravel.md#sec-001) | Call no insecure PHP functions such as eval, exec, md5, sha1, unserialize or rand | Laravel | core | REVIEW | GUARDED |
+| [SEC-001](laravel.md#sec-001) | Call no insecure PHP functions such as eval, exec, md5, sha1, unserialize or rand | Laravel | core | GUARDED | GUARDED |
 | [SEC-002](laravel.md#sec-002) | Map GET and HEAD routes only to index, show or allowlisted read actions | Laravel | core | REVIEW | GUARDED |
 | [SEC-006](laravel.md#sec-006) | Rate-limit every unauthenticated API route with a bounded limiter | Laravel | core | REVIEW | GUARDED |
-| [SEC-012](laravel.md#sec-012) | Expose no exception message, class or trace in error responses when debug is off | Laravel | core | REVIEW | GUARDED |
+| [SEC-012](laravel.md#sec-012) | Expose no exception message, class or trace in error responses when debug is off | Laravel | core | GUARDED | GUARDED |
 | [SEC-013](laravel.md#sec-013) | Persist only validated input in write actions, never raw request input | Laravel | core | REVIEW | GUARDED |
 | [SEC-014](laravel.md#sec-014) | Pair a key-only guarded model with the strip middleware, creating hook and validated writes | Laravel | core | REVIEW | GUARDED |
 | [SEC-035](web.md#sec-035) | Refuse cross-site, missing and null origins on mutating requests in the same-origin check | Web | `bff-auth` | REVIEW | FORCED |
@@ -127,7 +127,7 @@ once the project declares Tier 2.
 
 | ID | Title | Track | Module | Enforcement | Target |
 | --- | --- | --- | --- | --- | --- |
-| [BE-001](laravel.md#be-001) | Declare strict_types=1 in every namespaced PHP file | Laravel | core | REVIEW | FORCED |
+| [BE-001](laravel.md#be-001) | Declare strict_types=1 in every namespaced PHP file | Laravel | core | FORCED | FORCED |
 | [BE-002](laravel.md#be-002) | Format PHP with Pint against a committed configuration that names its preset | Laravel | core | REVIEW | FORCED |
 | [BE-003](laravel.md#be-003) | Pass Larastan at the project's level, with every parameter, return and property typed | Laravel | core | REVIEW | FORCED |
 | [BE-004](laravel.md#be-004) | Keep the effective Larastan level, analysed paths and unmatched-ignore reporting at the floor | Laravel | core | REVIEW | GUARDED |
@@ -138,7 +138,7 @@ once the project declares Tier 2.
 | [WEB-030](web.md#web-030) | Meet the configured unit-test coverage floors | Web | core | REVIEW | GUARDED |
 | [MOB-026](client.md#mob-026) | Type-check every JavaScript track in TypeScript strict mode | Web and mobile | core | REVIEW | GUARDED |
 | [MOB-031](mobile.md#mob-031) | Meet the configured mobile unit-test coverage floors | Mobile | core | REVIEW | GUARDED |
-| [I18N-009](laravel.md#i18n-009) | Leave no server locale plumbing behind while the i18n module is off | Laravel | core | REVIEW | GUARDED |
+| [I18N-009](laravel.md#i18n-009) | Leave no server locale plumbing behind while the i18n module is off | Laravel | core | GUARDED | GUARDED |
 | [PROC-001](shared.md#proc-001) | Declare tracks, tier and modules in a schema-valid manifest that covers every detected stack | Shared | core | REVIEW | FORCED |
 | [PROC-002](shared.md#proc-002) | Declare Tier 2 when at least two tier triggers hold, or record why it is declined | Shared | core | REVIEW | GUARDED |
 | [PROC-003](shared.md#proc-003) | Install each declared track and module as a complete unit, and leave no substrate of the others | Shared | core | REVIEW | GUARDED |
@@ -227,7 +227,7 @@ once the project declares Tier 2.
 
 | ID | Title | Track | Tier | Module | Enforcement | Target |
 | --- | --- | --- | --- | --- | --- | --- |
-| [BE-001](laravel.md#be-001) | Declare strict_types=1 in every namespaced PHP file | Laravel | 1 | core | REVIEW | FORCED |
+| [BE-001](laravel.md#be-001) | Declare strict_types=1 in every namespaced PHP file | Laravel | 1 | core | FORCED | FORCED |
 | [BE-002](laravel.md#be-002) | Format PHP with Pint against a committed configuration that names its preset | Laravel | 1 | core | REVIEW | FORCED |
 | [BE-003](laravel.md#be-003) | Pass Larastan at the project's level, with every parameter, return and property typed | Laravel | 1 | core | REVIEW | FORCED |
 | [BE-004](laravel.md#be-004) | Keep the effective Larastan level, analysed paths and unmatched-ignore reporting at the floor | Laravel | 1 | core | REVIEW | GUARDED |
@@ -420,7 +420,7 @@ once the project declares Tier 2.
 | [MOB-031](mobile.md#mob-031) | Meet the configured mobile unit-test coverage floors | Mobile | 1 | core | REVIEW | GUARDED |
 | [MOB-032](mobile.md#mob-032) | Leave no unused files, exports or dependencies on the mobile track | Mobile | 2 | core | REVIEW | GUARDED |
 | [MOB-033](mobile.md#mob-033) | Introduce no mobile copy-paste clones beyond the committed duplication baseline | Mobile | 2 | core | REVIEW | GUARDED |
-| [SEC-001](laravel.md#sec-001) | Call no insecure PHP functions such as eval, exec, md5, sha1, unserialize or rand | Laravel | 1 | core | REVIEW | GUARDED |
+| [SEC-001](laravel.md#sec-001) | Call no insecure PHP functions such as eval, exec, md5, sha1, unserialize or rand | Laravel | 1 | core | GUARDED | GUARDED |
 | [SEC-002](laravel.md#sec-002) | Map GET and HEAD routes only to index, show or allowlisted read actions | Laravel | 1 | core | REVIEW | GUARDED |
 | [SEC-003](laravel.md#sec-003) | Declare authorize() in every FormRequest and never return a constant true from it | Laravel | 1 | core | REVIEW | GUARDED |
 | [SEC-004](laravel.md#sec-004) | Resolve every non-public route to an existing policy ability, and allowlist public routes | Laravel | 1 | core | REVIEW | GUARDED |
@@ -431,7 +431,7 @@ once the project declares Tier 2.
 | [SEC-009](laravel.md#sec-009) | Return the access token at the documented response path from the token login route | Laravel | 2 | core | REVIEW | FORCED |
 | [SEC-010](laravel.md#sec-010) | Revoke the current access token on logout | Laravel | 1 | core | REVIEW | FORCED |
 | [SEC-011](laravel.md#sec-011) | Give access tokens a finite expiration at or below the configured bound | Laravel | 1 | core | REVIEW | FORCED |
-| [SEC-012](laravel.md#sec-012) | Expose no exception message, class or trace in error responses when debug is off | Laravel | 1 | core | REVIEW | GUARDED |
+| [SEC-012](laravel.md#sec-012) | Expose no exception message, class or trace in error responses when debug is off | Laravel | 1 | core | GUARDED | GUARDED |
 | [SEC-013](laravel.md#sec-013) | Persist only validated input in write actions, never raw request input | Laravel | 1 | core | REVIEW | GUARDED |
 | [SEC-014](laravel.md#sec-014) | Pair a key-only guarded model with the strip middleware, creating hook and validated writes | Laravel | 1 | core | REVIEW | GUARDED |
 | [SEC-015](laravel.md#sec-015) | Apply the tenant scope to every model whose table has the tenant column, with no exceptions | Laravel | 1 | `tenancy` | REVIEW | FORCED |
@@ -503,7 +503,7 @@ once the project declares Tier 2.
 | [I18N-006](laravel.md#i18n-006) | Keep server lang files in parity across the configured locales | Laravel | 1 | `i18n` | REVIEW | FORCED |
 | [I18N-007](laravel.md#i18n-007) | Define every statically referenced server translation key in every configured locale | Laravel | 1 | `i18n` | REVIEW | GUARDED |
 | [I18N-008](laravel.md#i18n-008) | Translate the attribute name of every validated field in every configured locale | Laravel | 2 | `i18n` | REVIEW | GUARDED |
-| [I18N-009](laravel.md#i18n-009) | Leave no server locale plumbing behind while the i18n module is off | Laravel | 1 | core | REVIEW | GUARDED |
+| [I18N-009](laravel.md#i18n-009) | Leave no server locale plumbing behind while the i18n module is off | Laravel | 1 | core | GUARDED | GUARDED |
 | [I18N-010](shared.md#i18n-010) | Have a person write or review translations, never generate them just to satisfy parity | Shared | 2 | `i18n` | REVIEW | REVIEW |
 | [I18N-011](laravel.md#i18n-011) | Store each model's multilingual content with one declared strategy, never a mix | Laravel | 2 | `i18n` | REVIEW | REVIEW |
 | [I18N-012](web.md#i18n-012) | Use logical-direction utility classes, never physical left and right | Web | 1 | `i18n` | REVIEW | GUARDED |

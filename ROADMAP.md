@@ -20,9 +20,11 @@ The foundation has shipped; the [changelog](CHANGELOG.md) lists what each releas
   [rule catalog](docs/rules/README.md);
 - the documentation.
 
-**Six rules are GUARDED and 379 are REVIEW.** No gate checks application code yet: all six GUARDED
-rules belong to the Claude Code hooks. 321 REVIEW rules target a future gate; 58 stay code-review
-rules by design. The portable Agent Skill provides guidance in compatible hosts;
+**One rule is FORCED, nine are GUARDED and 375 are REVIEW.** No gate checks application code in a
+project yet: six of the gated rules belong to the Claude Code hooks, and the other four, the first
+Laravel rules, are Pest tests in the Laravel kit that `adopt` does not install yet. 317 REVIEW
+rules target a future gate; 58 stay code-review rules by design. The portable Agent Skill provides
+guidance in compatible hosts;
 the automatic hooks and management workflows are Claude Code-specific. A rule is promoted only in
 the release that ships its gate together with a clean fixture that passes and a violation fixture
 that fails in CI
@@ -37,7 +39,7 @@ Tier-1 Laravel rules.
 
 | Stage | Track                      | Gates that land                                                                                                                                                                                                                                                                                                                                                      | Rules to promote for 1.0                                           |
 | ----- | -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| 1     | Laravel                    | The Laravel harness (Laravel 13, PHP 8.4, Pest 5); Pest presets and architecture tests; custom PHPStan rules; framework-reflection meta-tests (resolved middleware, route-to-policy); the Larastan baseline and ratchet; the `api-contract` renderer and OpenAPI export; the `tenancy` module and its isolation suites                                               | 129                                                                |
+| 1     | Laravel                    | The Laravel harness (Laravel 13, PHP 8.4, Pest 5); Pest presets and architecture tests; custom PHPStan rules; framework-reflection meta-tests (resolved middleware, route-to-policy); the Larastan baseline and ratchet; the `api-contract` renderer and OpenAPI export; the `tenancy` module and its isolation suites                                               | 129, of which 1 is FORCED and 3 are GUARDED already                |
 | 2     | Web                        | The web harness; the shared ESLint config and the `cross-stack` ESLint plugin; dependency-cruiser and Vitest architecture tests; the typed env module and query-key rules; knip, jscpd, Prettier and coverage checks; the `bff-auth` module (same-origin checks, cookie contract, BFF URL builder); client-side contract generation; the Playwright and axe template | 72 web, plus the web side of 38 shared web and mobile rules        |
 | 3     | Mobile                     | The mobile harness; the Expo ESLint configuration; storage and structure rules; the locale parity checker with plural categories (verified on the Hermes engine); the RTL contract and error kinds; the Expo SDK 58 decision                                                                                                                                         | 45 mobile, plus the mobile side of the shared web and mobile rules |
 | 4     | Shared, security, workflow | gitleaks and dependency audits; lefthook, commitlint and pull request templates for adopters; the Renovate template (with Dependabot documented); reusable CI workflows per track; `doctor` checks. The hook rules (PROC-013, PROC-022, PROC-026, PROC-030) and the companion gates (SEC-074, SEC-075) are GUARDED already                                           | 36, of which 6 are GUARDED already                                 |

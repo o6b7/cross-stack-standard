@@ -29,7 +29,7 @@ conventions in [0001](0001-record-architecture-decisions.md).
   with `status: proposed` and the `gates:` value the check derives, and add a row to the table for
   its section.
 
-110 records: 98 accepted, 10 proposed, 2 superseded. Gates: 2 shipped, 1 partial, 70 planned, 37 none.
+111 records: 98 accepted, 11 proposed, 2 superseded. Gates: 2 shipped, 5 partial, 66 planned, 38 none.
 
 ## Foundations
 
@@ -83,31 +83,31 @@ conventions in [0001](0001-record-architecture-decisions.md).
 
 ## Laravel track, with the api-contract and tenancy modules
 
-| Number                                               | Title                                                                                                        | Status   | Gates   |
-| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | -------- | ------- |
-| [0036](0036-pest-replaces-phpunit-runner.md)         | Pest replaces the PHPUnit runner; architecture presets                                                       | Accepted | Planned |
-| [0037](0037-phpstan-rules-and-reflection-tests.md)   | Rules arch() cannot express: custom PHPStan rules and framework-reflection tests                             | Accepted | None    |
-| [0038](0038-larastan-levels-shrink-only-baseline.md) | Larastan levels with a shrink-only baseline                                                                  | Accepted | Planned |
-| [0039](0039-backend-testing-floor.md)                | Backend testing floor: meta-tests, invariant-named scenarios and security suites that fail when empty        | Accepted | Planned |
-| [0040](0040-backend-layering.md)                     | Backend layering: thin controllers, disciplined services, no repositories                                    | Accepted | Planned |
-| [0041](0041-action-pattern.md)                       | One sanctioned Action pattern for reusable multi-step writes                                                 | Accepted | Planned |
-| [0042](0042-api-routing.md)                          | API routing: URI-versioned, resourceful and controller-only                                                  | Accepted | Planned |
-| [0043](0043-single-authorization-site.md)            | Authorization: a single site and a single policy ability for each endpoint                                   | Accepted | Planned |
-| [0044](0044-form-request-validation.md)              | Request validation: Store and Update FormRequests; wire names equal storage names                            | Accepted | Planned |
-| [0045](0045-resources-only-serialization.md)         | API Resources are the only model-to-JSON layer                                                               | Accepted | Planned |
-| [0046](0046-enums-on-the-wire.md)                    | Enums: string-backed, value-only on the wire, no presentation data                                           | Accepted | Planned |
-| [0047](0047-model-conventions.md)                    | Model conventions: a complete mass-assignment posture, casts() and race-safe generated codes                 | Accepted | Planned |
-| [0048](0048-http-status-vocabulary.md)               | HTTP status vocabulary                                                                                       | Accepted | Planned |
-| [0049](0049-server-driven-collections.md)            | Server-driven collections: declared filters and sorts, capped pages, no client pagination over a server page | Accepted | Planned |
-| [0050](0050-rate-limiting.md)                        | Every unauthenticated and every mutating API route is rate-limited                                           | Accepted | Planned |
-| [0051](0051-health-endpoints.md)                     | Health endpoints: a public liveness route, readiness behind operator authorization                           | Accepted | Planned |
-| [0052](0052-api-success-shape.md)                    | API success shape: Resource by default, a documented envelope as an option, never double-wrapped             | Accepted | Planned |
-| [0053](0053-rfc-9457-problem-details.md)             | Errors as RFC 9457 problem details with an errors extension for validation                                   | Accepted | Planned |
-| [0054](0054-generated-api-contract.md)               | Generated API contract: OpenAPI to committed TypeScript types, drift-checked in CI                           | Accepted | Planned |
-| [0055](0055-background-jobs.md)                      | Background job conventions: queue slow work, pass identifiers, declare a retry policy                        | Accepted | Planned |
-| [0056](0056-polling-before-push.md)                  | Live data by polling first; push channels only by ADR                                                        | Accepted | Planned |
-| [0057](0057-tenancy-module.md)                       | Tenancy module: model-level scoping verified against the migrated schema, failing closed                     | Accepted | Planned |
-| [0058](0058-background-tenant-context.md)            | Background contexts pin the tenant or declare cross-tenant access                                            | Accepted | Planned |
+| Number                                               | Title                                                                                                        | Status                                                                  | Gates   |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------- | ------- |
+| [0036](0036-pest-replaces-phpunit-runner.md)         | Pest replaces the PHPUnit runner; architecture presets                                                       | Accepted, amendment proposed in [0111](0111-strict-types-token-scan.md) | Partial |
+| [0037](0037-phpstan-rules-and-reflection-tests.md)   | Rules arch() cannot express: custom PHPStan rules and framework-reflection tests                             | Accepted                                                                | None    |
+| [0038](0038-larastan-levels-shrink-only-baseline.md) | Larastan levels with a shrink-only baseline                                                                  | Accepted                                                                | Planned |
+| [0039](0039-backend-testing-floor.md)                | Backend testing floor: meta-tests, invariant-named scenarios and security suites that fail when empty        | Accepted                                                                | Planned |
+| [0040](0040-backend-layering.md)                     | Backend layering: thin controllers, disciplined services, no repositories                                    | Accepted                                                                | Planned |
+| [0041](0041-action-pattern.md)                       | One sanctioned Action pattern for reusable multi-step writes                                                 | Accepted                                                                | Planned |
+| [0042](0042-api-routing.md)                          | API routing: URI-versioned, resourceful and controller-only                                                  | Accepted                                                                | Planned |
+| [0043](0043-single-authorization-site.md)            | Authorization: a single site and a single policy ability for each endpoint                                   | Accepted                                                                | Planned |
+| [0044](0044-form-request-validation.md)              | Request validation: Store and Update FormRequests; wire names equal storage names                            | Accepted                                                                | Planned |
+| [0045](0045-resources-only-serialization.md)         | API Resources are the only model-to-JSON layer                                                               | Accepted                                                                | Planned |
+| [0046](0046-enums-on-the-wire.md)                    | Enums: string-backed, value-only on the wire, no presentation data                                           | Accepted                                                                | Planned |
+| [0047](0047-model-conventions.md)                    | Model conventions: a complete mass-assignment posture, casts() and race-safe generated codes                 | Accepted                                                                | Planned |
+| [0048](0048-http-status-vocabulary.md)               | HTTP status vocabulary                                                                                       | Accepted                                                                | Planned |
+| [0049](0049-server-driven-collections.md)            | Server-driven collections: declared filters and sorts, capped pages, no client pagination over a server page | Accepted                                                                | Planned |
+| [0050](0050-rate-limiting.md)                        | Every unauthenticated and every mutating API route is rate-limited                                           | Accepted                                                                | Planned |
+| [0051](0051-health-endpoints.md)                     | Health endpoints: a public liveness route, readiness behind operator authorization                           | Accepted                                                                | Planned |
+| [0052](0052-api-success-shape.md)                    | API success shape: Resource by default, a documented envelope as an option, never double-wrapped             | Accepted                                                                | Planned |
+| [0053](0053-rfc-9457-problem-details.md)             | Errors as RFC 9457 problem details with an errors extension for validation                                   | Accepted                                                                | Partial |
+| [0054](0054-generated-api-contract.md)               | Generated API contract: OpenAPI to committed TypeScript types, drift-checked in CI                           | Accepted                                                                | Planned |
+| [0055](0055-background-jobs.md)                      | Background job conventions: queue slow work, pass identifiers, declare a retry policy                        | Accepted                                                                | Planned |
+| [0056](0056-polling-before-push.md)                  | Live data by polling first; push channels only by ADR                                                        | Accepted                                                                | Planned |
+| [0057](0057-tenancy-module.md)                       | Tenancy module: model-level scoping verified against the migrated schema, failing closed                     | Accepted                                                                | Planned |
+| [0058](0058-background-tenant-context.md)            | Background contexts pin the tenant or declare cross-tenant access                                            | Accepted                                                                | Planned |
 
 ## Web track, with the bff-auth module
 
@@ -141,7 +141,7 @@ conventions in [0001](0001-record-architecture-decisions.md).
 
 | Number                                          | Title                                                                                                            | Status   | Gates   |
 | ----------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | -------- | ------- |
-| [0077](0077-i18n-module.md)                     | i18n module: configurable locales, server-localized messages, no half-state                                      | Accepted | Planned |
+| [0077](0077-i18n-module.md)                     | i18n module: configurable locales, server-localized messages, no half-state                                      | Accepted | Partial |
 | [0078](0078-labels-and-multilingual-content.md) | Labels render from message files; user-entered multilingual content goes through one helper                      | Accepted | Planned |
 | [0079](0079-web-locale-routing.md)              | Web locale routing: always-prefixed URLs, no auto-detection, one navigation mechanism                            | Accepted | Planned |
 | [0080](0080-locale-parity.md)                   | Locale file parity: keys, empty values, untranslated copies, placeholders and plural categories                  | Accepted | Planned |
@@ -150,21 +150,22 @@ conventions in [0001](0001-record-architecture-decisions.md).
 
 ## Security, quality and workflow
 
-| Number                                                | Title                                                                                                                     | Status   | Gates   |
-| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | -------- | ------- |
-| [0083](0083-credential-and-client-storage.md)         | Credential and client storage per platform                                                                                | Accepted | Planned |
-| [0084](0084-secret-scanning-and-dependency-audits.md) | Secret scanning and dependency audits in pre-commit and CI                                                                | Accepted | Planned |
-| [0085](0085-environment-files.md)                     | Environment files: curated examples without secrets, every key documented                                                 | Accepted | Planned |
-| [0086](0086-no-raw-html-sinks.md)                     | No raw HTML sinks; a sanitizer path only by ADR                                                                           | Accepted | Planned |
-| [0087](0087-file-uploads.md)                          | File uploads: declared upload requests, validated types, ownership-based access, ids instead of URLs                      | Accepted | Planned |
-| [0088](0088-structured-redacted-logging.md)           | Structured and redacted logging                                                                                           | Accepted | Planned |
-| [0089](0089-formatter-config-and-strict-types.md)     | Formatter configuration is explicit and pinned; PHP declares strict types                                                 | Accepted | Planned |
-| [0090](0090-ci-contract.md)                           | CI contract: a reusable per-track workflow that runs exactly the check members                                            | Accepted | Planned |
-| [0091](0091-coverage-floors.md)                       | Coverage floors per track: configurable, measured at adoption, ratchet-only                                               | Accepted | Planned |
-| [0092](0092-dead-code-and-duplication-gates.md)       | Dead code and duplication gates: knip and jscpd with shrink-only baselines                                                | Accepted | Planned |
-| [0093](0093-todo-policy.md)                           | TODO policy: only ticket-referenced markers                                                                               | Accepted | Planned |
-| [0094](0094-developer-workflow-templates.md)          | Developer workflow templates: pre-commit hooks, Conventional Commits, a real-output PR template, CODEOWNERS on gate files | Accepted | Planned |
-| [0095](0095-adopter-dependency-updates.md)            | Adopter dependency updates: a Renovate template, with Dependabot documented                                               | Accepted | Planned |
+| Number                                                | Title                                                                                                                     | Status                                                                  | Gates   |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- | ------- |
+| [0083](0083-credential-and-client-storage.md)         | Credential and client storage per platform                                                                                | Accepted                                                                | Planned |
+| [0084](0084-secret-scanning-and-dependency-audits.md) | Secret scanning and dependency audits in pre-commit and CI                                                                | Accepted                                                                | Planned |
+| [0085](0085-environment-files.md)                     | Environment files: curated examples without secrets, every key documented                                                 | Accepted                                                                | Planned |
+| [0086](0086-no-raw-html-sinks.md)                     | No raw HTML sinks; a sanitizer path only by ADR                                                                           | Accepted                                                                | Planned |
+| [0087](0087-file-uploads.md)                          | File uploads: declared upload requests, validated types, ownership-based access, ids instead of URLs                      | Accepted                                                                | Planned |
+| [0088](0088-structured-redacted-logging.md)           | Structured and redacted logging                                                                                           | Accepted                                                                | Planned |
+| [0089](0089-formatter-config-and-strict-types.md)     | Formatter configuration is explicit and pinned; PHP declares strict types                                                 | Accepted, amendment proposed in [0111](0111-strict-types-token-scan.md) | Partial |
+| [0090](0090-ci-contract.md)                           | CI contract: a reusable per-track workflow that runs exactly the check members                                            | Accepted                                                                | Planned |
+| [0091](0091-coverage-floors.md)                       | Coverage floors per track: configurable, measured at adoption, ratchet-only                                               | Accepted                                                                | Planned |
+| [0092](0092-dead-code-and-duplication-gates.md)       | Dead code and duplication gates: knip and jscpd with shrink-only baselines                                                | Accepted                                                                | Planned |
+| [0093](0093-todo-policy.md)                           | TODO policy: only ticket-referenced markers                                                                               | Accepted                                                                | Planned |
+| [0094](0094-developer-workflow-templates.md)          | Developer workflow templates: pre-commit hooks, Conventional Commits, a real-output PR template, CODEOWNERS on gate files | Accepted                                                                | Planned |
+| [0095](0095-adopter-dependency-updates.md)            | Adopter dependency updates: a Renovate template, with Dependabot documented                                               | Accepted                                                                | Planned |
+| [0111](0111-strict-types-token-scan.md)               | BE-001 reads strict types with PHP's tokenizer, not Pest's toUseStrictTypes()                                             | Proposed                                                                | None    |
 
 ## Planned after 1.0
 

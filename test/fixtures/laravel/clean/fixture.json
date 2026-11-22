@@ -1,0 +1,5 @@
+{
+  "$schema": "../../../../schemas/fixture.schema.json",
+  "description": "The laravel host as adopting the Laravel kit leaves it: every namespaced PHP file declares strict types, application code calls no insecure PHP function, Laravel's default exception handler renders errors, and the app has one locale and no locale plumbing.",
+  "hosts": ["laravel"]
+}

@@ -320,15 +320,18 @@ the user, with the fix.
    enables the project-scope companions for the whole team). Never `.claude/settings.local.json` or `CLAUDE.local.md`. Suggest a
    Conventional Commits message such as `chore: adopt the Cross-Stack Standard v<version>`; commit
    only if the user asks.
-3. **Honest status:** state the counts from Step 1; they are authoritative. Only the rules the
-   plugin's hooks enforce are GUARDED (PROC-013, PROC-022, PROC-026, PROC-030, SEC-074, SEC-075):
-   the confirmation prompt before gate files are edited, the fast gate at the end of a turn once
-   the project defines a `check:fast` script, and the companion gates. Every other rule is REVIEW:
-   guidance that Claude and code review apply, with a planned gate where the rule has a `gate` entry. Never say a rule is enforced
-   by a gate unless `${CLAUDE_PLUGIN_ROOT}/data/rules.json` labels it FORCED or GUARDED.
-   Track gate configurations (ESLint, PHPStan, Pest architecture tests, CI workflows) are not part
-   of this version, so existing violations have nothing to be baselined against yet; they arrive
-   through `/cross-stack-standard:upgrade`.
+3. **Honest status:** state the counts from Step 1; they are authoritative. In the adopted project
+   only the rules with a `hook` gate are enforced (PROC-013, PROC-022, PROC-026, PROC-030, SEC-074,
+   SEC-075): the confirmation prompt before gate files are edited, the fast gate at the end of a
+   turn once the project defines a `check:fast` script, and the companion gates. A FORCED or
+   GUARDED rule with another kind of gate, such as the Laravel kit's Pest tests, is gated in the
+   kit but not installed here, because this version copies no track gate. Every other rule is
+   REVIEW: guidance that Claude and code review apply, with a planned gate where the rule has a
+   `gate` entry. Never say a rule is enforced by a gate unless
+   `${CLAUDE_PLUGIN_ROOT}/data/rules.json` labels it FORCED or GUARDED and its gate runs in the
+   project. Track gate configurations (ESLint, PHPStan, Pest architecture tests, CI workflows) are
+   not part of this version, so existing violations have nothing to be baselined against yet; they
+   arrive through `/cross-stack-standard:upgrade`.
 4. **Companions:** each one approved and installed, already installed, or declined, as `record`
    printed it; the output of a final
    `node "${CLAUDE_PLUGIN_ROOT}/scripts/companions.mjs" status --root . --data-dir "${CLAUDE_PLUGIN_DATA}"`;

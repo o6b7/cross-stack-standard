@@ -82,7 +82,11 @@ locales, falls back to the default, and runs before authentication, throttling a
 binding. User-visible messages come from translation keys; validation attributes are translated in
 every locale. Notifiable models implement `HasLocalePreference`, so mail and notifications use the
 recipient's stored locale, not the request's. With the module off, the server carries no locale
-plumbing at all (I18N-009).
+plumbing at all (I18N-009): no second locale under `lang/`, no `setLocale()` or locale negotiation
+in `app/`, `routes/` or `bootstrap/`, and no per-locale columns, locale columns or translation
+tables. Gate: the Laravel kit's `tests/Feature/CrossStackStandard/LocalePlumbingTest.php`
+(GUARDED), which reads the migrated test database; it does not see translations in a JSON column
+or a branch on `Accept-Language` that never calls a locale method.
 
 **Client copy and content** ([ADR 0078][0078]). User-facing copy lives in message files, never in
 JSX literals. Enum and status labels render from message files; the API sends values, never
@@ -142,10 +146,11 @@ normalization (I18N-032, [ADR 0096][0096]) rest on proposed decisions and stay o
 
 ## Status
 
-Today the rules in this file are REVIEW guidance: apply them, and do not describe them as
-enforced by a gate. The `no-physical-direction` and localized-field lint rules, the parity checker,
-the locale middleware tests and the RTL gates arrive in later 0.x releases. `enforcement` in
-`${CLAUDE_PLUGIN_ROOT}/data/rules.json` is authoritative for each ID.
+I18N-009 is GUARDED by a Pest test in the Laravel kit ([laravel.md](laravel.md)), which enforces it
+only in a project that has the test. The other rules in this file are REVIEW guidance: apply them,
+and do not describe them as enforced by a gate. The `no-physical-direction` and localized-field
+lint rules, the parity checker, the locale middleware tests and the RTL gates arrive in later 0.x
+releases. `enforcement` in `${CLAUDE_PLUGIN_ROOT}/data/rules.json` is authoritative for each ID.
 
 ## Decision records
 

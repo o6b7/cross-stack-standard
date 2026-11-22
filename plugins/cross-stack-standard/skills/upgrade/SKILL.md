@@ -153,9 +153,11 @@ code, or add a dated allowlist entry only if the user asks for one. Never weaken
 green.
 
 List the rules that `${CLAUDE_PLUGIN_ROOT}/data/rules.json` now labels FORCED or GUARDED: those are
-the ones whose gates can fail the build or stop a tool call. Today only the plugin's hook gates are
-GUARDED (PROC-013, PROC-022, PROC-026, PROC-030, SEC-074, SEC-075), and they need no project
-configuration; every other rule is REVIEW guidance with a planned gate.
+the ones whose gates can fail the build or stop a tool call. The plugin's hook gates (PROC-013,
+PROC-022, PROC-026, PROC-030, SEC-074, SEC-075) need no project configuration. A gate of another
+kind, such as a Laravel kit Pest test, fails the build only once the project has it, and this
+version's `upgrade` installs none, so list those rules as gated in the kit, not installed. Every
+other rule is REVIEW guidance with a planned gate.
 
 ## Step 6: Propose the pull request
 

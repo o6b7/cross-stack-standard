@@ -1,0 +1,5 @@
+{
+  "$schema": "../../../../../schemas/fixture.schema.json",
+  "description": "Brownfield and the preset's scope. app/Support/LegacyEtag.php hashes public file contents with md5() for HTTP caching, and a dated entry in .cross-stack/allowlists/SEC-001.json excuses the class by name. database/seeders/DemoSeeder.php picks sample data with rand(), and the gate leaves seeders and factories out. The entry is dated far ahead so that the fixture never expires; check-allowlists would refuse that date in a project.",
+  "hosts": ["laravel"]
+}

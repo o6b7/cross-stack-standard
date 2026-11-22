@@ -103,6 +103,19 @@ describe("formatRule", () => {
     assert.match(text, /^ {2}Decision: ADR 0020$/m);
   });
 
+  test("a shipped kit gate says that it runs only in a project that has it", () => {
+    const text = formatRule({
+      ...PLANNED,
+      id: "BE-001",
+      enforcement: "FORCED",
+      gate: { kind: "pest", id: "[BE-001] every namespaced PHP file declares strict types" },
+    });
+    assert.match(
+      text,
+      /^ {2}Gate: shipped in the kit: pest \[BE-001\] every namespaced PHP file declares strict types; it runs only in a project that has it$/m,
+    );
+  });
+
   test("a review-by-design rule without details", () => {
     const text = formatRule({ ...PLANNED, id: "BE-030", gate: null, defaultEnabled: false });
     assert.match(text, /^ {2}Gate: none: checked in review by design$/m);

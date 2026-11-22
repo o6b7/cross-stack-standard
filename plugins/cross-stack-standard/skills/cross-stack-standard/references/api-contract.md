@@ -111,10 +111,11 @@ both as unknown territory: stop and ask before working around either.
 
 ## Status
 
-Today the rules in this file are REVIEW guidance: apply them, and do not describe them as
-enforced by a gate. The contract tests, PHPStan rules, lint rules and CI drift jobs that will
-enforce them arrive in later 0.x releases. `enforcement` in `${CLAUDE_PLUGIN_ROOT}/data/rules.json`
-is authoritative for each ID.
+SEC-012 is GUARDED by a Pest test in the Laravel kit ([laravel.md](laravel.md)), which enforces it
+only in a project that has the test. The other rules in this file are REVIEW guidance: apply them,
+and do not describe them as enforced by a gate. The contract tests, PHPStan rules, lint rules and
+CI drift jobs that will enforce them arrive in later 0.x releases. `enforcement` in
+`${CLAUDE_PLUGIN_ROOT}/data/rules.json` is authoritative for each ID.
 
 ## Decision records
 

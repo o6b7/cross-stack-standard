@@ -162,6 +162,29 @@
       ]
     },
     {
+      "name": "a Laravel gate test",
+      "tool": "Edit",
+      "path": "tests/Unit/CrossStackStandard/StrictTypesTest.php",
+      "input": {
+        "old_string": "->toBe([]);",
+        "new_string": "->toBeArray();"
+      },
+      "entries": [
+        "gate-tests"
+      ]
+    },
+    {
+      "name": "a Laravel feature gate test in a track root",
+      "tool": "Write",
+      "path": "api/tests/Feature/CrossStackStandard/ErrorResponsesTest.php",
+      "input": {
+        "content": "<?php\n"
+      },
+      "entries": [
+        "gate-tests"
+      ]
+    },
+    {
       "name": "the PHPUnit configuration (coverage thresholds)",
       "tool": "Write",
       "path": "phpunit.xml",

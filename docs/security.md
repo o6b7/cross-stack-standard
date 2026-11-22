@@ -137,10 +137,12 @@ plugins, so turn the companion off in CI settings with
 ## Security rules for your application
 
 The Standard's `SEC-` rules cover security properties in Laravel APIs, Next.js apps, Expo apps and
-the companion tools. Application security rules are REVIEW guidance carried by the portable skill;
-Claude Code's `audit` reports them. `SEC-074` and `SEC-075` are GUARDED by the Claude Code
-PreToolUse hook, which asks before risky browser or Figma companion actions. Track gates land over
-time ([roadmap](../ROADMAP.md)).
+the companion tools. Most application security rules are REVIEW guidance carried by the portable
+skill; Claude Code's `audit` reports them. `SEC-001` (insecure PHP functions) and `SEC-012`
+(exception internals in error responses) are GUARDED by Pest tests in the Laravel kit, which
+`adopt` does not install yet. `SEC-074` and `SEC-075` are GUARDED by the Claude Code PreToolUse
+hook, which asks before risky browser or Figma companion actions. Track gates land over time
+([roadmap](../ROADMAP.md)).
 
 | Area                             | Examples                                                                                                     | Decision records                                                                                                                                                                                     |
 | -------------------------------- | ------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

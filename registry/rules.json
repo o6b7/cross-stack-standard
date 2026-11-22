@@ -9,7 +9,7 @@
       "tier": 1,
       "invariant": 7,
       "module": null,
-      "enforcement": "REVIEW",
+      "enforcement": "FORCED",
       "targetEnforcement": "FORCED",
       "gate": {
         "kind": "pest",
@@ -19,9 +19,9 @@
       "decision": "0089",
       "defaultEnabled": true,
       "since": "0.1.0",
-      "configurable": ["rules.BE-001.namespaces"],
-      "summary": "Every file in the application and database namespaces declares strict_types=1, checked by a Pest architecture test, and Pint's declare_strict_types fixer adds the declaration to route and config files as well.",
-      "adoption": "Allowlist: brownfield files get dated ->ignoring() entries that only shrink and the Pint fixer runs on changed files, never a mass rewrite, because strict types turn scalar coercion into type errors."
+      "configurable": [],
+      "summary": "A Pest test reads every namespaced PHP file that Pint formats by default with PHP's tokenizer, files of functions and classes Composer cannot load included, and fails on one that does not declare strict_types=1 as PHP reads it; Pint's declare_strict_types fixer adds the declaration.",
+      "adoption": "Allowlist: a brownfield file that keeps loose typing gets a dated entry with its path in .cross-stack/allowlists/BE-001.json and leaves the list once it is converted and its tests pass; Pint's declare_strict_types fixer is switched on when the list is empty, because before that it would rewrite every file at once, and strict types turn scalar coercion into type errors."
     },
     {
       "id": "BE-002",
@@ -4125,7 +4125,7 @@
       "tier": 1,
       "invariant": 4,
       "module": null,
-      "enforcement": "REVIEW",
+      "enforcement": "GUARDED",
       "targetEnforcement": "GUARDED",
       "gate": {
         "kind": "pest",
@@ -4135,14 +4135,18 @@
         "dynamic invocation through call_user_func or a variable function",
         "the backtick shell operator",
         "an insecure function the preset does not list, such as proc_open, popen or parse_str",
-        "md5 or sha1 called through hash() where the digest protects something"
+        "md5 or sha1 called through hash() where the digest protects something",
+        "code outside the classes Composer loads from the application's namespaces, such as routes, config, migrations, files of functions and misnamed classes",
+        "a class that fails to load, such as one whose parent class comes from a package that is not installed, which Pest's architecture layer skips",
+        "code in the Database\\Factories and Database\\Seeders namespaces, which the kit's test leaves out",
+        "a class whose name starts with an allowlisted class or namespace name"
       ],
       "decision": "0036",
       "defaultEnabled": true,
       "since": "0.1.0",
       "configurable": [],
-      "summary": "The Pest security preset fails the application namespaces on insecure functions such as eval, exec, shell_exec, system, md5, sha1, uniqid, rand, mt_rand, unserialize, extract and assert; a digest that protects nothing, such as a cache key or an ETag, uses hash() with a named algorithm instead of an allowlist entry.",
-      "adoption": "Allowlist: the kit ships dated entries for seeders and factories, where rand() and shuffle() pick sample data; brownfield hits get dated entries with a reason in .cross-stack/allowlists/SEC-001.json."
+      "summary": "Pest's security preset fails the classes of the application's Composer namespaces on eval, exec, shell_exec, system, passthru, md5, sha1, uniqid, rand, mt_rand, str_shuffle, shuffle, array_rand, tempnam, unserialize, extract, mb_parse_str, create_function, dl and assert; a digest that protects nothing, such as a cache key or an ETag, uses hash() with a named algorithm instead.",
+      "adoption": "Allowlist: the kit's test leaves factories and seeders out, where rand() and shuffle() pick sample data, and a brownfield hit gets a dated entry naming its class or namespace in .cross-stack/allowlists/SEC-001.json."
     },
     {
       "id": "SEC-002",
@@ -4375,22 +4379,23 @@
       "tier": 1,
       "invariant": 4,
       "module": null,
-      "enforcement": "REVIEW",
+      "enforcement": "GUARDED",
       "targetEnforcement": "GUARDED",
       "gate": {
         "kind": "pest",
         "id": "[SEC-012] error responses hide exception internals when debug is off"
       },
       "evasions": [
-        "an HttpException message passed through verbatim",
-        "a custom exception handler that bypasses the central renderer"
+        "an HttpException's message, which Laravel's handler passes through, such as abort(500, $e->getMessage()) or the 404 for a missing model, which names the model class",
+        "a renderer that leaks only for an exception type or a request the test does not send",
+        "code that catches an exception and answers with its details itself, bypassing the exception handler"
       ],
       "decision": "0053",
       "defaultEnabled": true,
       "since": "0.1.0",
       "configurable": [],
-      "summary": "With debug off, a renderer test raises a generic exception through an API route and asserts a generic body with no exception message, class name or stack trace, in any response format, and with the api-contract module on also a problem-details response.",
-      "adoption": "Nothing needed: the kit's central renderer satisfies it; a project renderer that copies exception messages switches to generic details first."
+      "summary": "With debug off, a Pest test raises a runtime exception and a query exception through an api/ route and a web route, asks for JSON, HTML and any format, and fails unless every response is a server error whose body holds no exception message, class name, file name or stack trace.",
+      "adoption": "Nothing needed: Laravel's default exception handler satisfies it; a project renderer that copies exception messages into responses switches to generic details first."
     },
     {
       "id": "SEC-013",
@@ -5961,22 +5966,26 @@
       "tier": 1,
       "invariant": 7,
       "module": null,
-      "enforcement": "REVIEW",
+      "enforcement": "GUARDED",
       "targetEnforcement": "GUARDED",
       "gate": {
         "kind": "pest",
         "id": "[I18N-009] ships no server locale plumbing without the i18n module"
       },
       "evasions": [
-        "locale fragments the scan does not recognise, such as per-locale branches in plain PHP",
-        "locale-suffixed columns whose suffix is outside the scanned language codes"
+        "locale handling the scan does not recognise, such as a branch on Accept-Language without a locale call",
+        "a per-locale column whose suffix is not a scanned language code, or that has neither its base column nor another locale's copy beside it",
+        "a localizing trait or contract that the app reaches only through a parent class or a package",
+        "code outside app/, routes/ and bootstrap/, or under a linked directory",
+        "translations stored in a column or a table the scan does not name, such as a JSON column of translations",
+        "tables of a database connection other than the default one"
       ],
       "decision": "0077",
       "defaultEnabled": true,
       "since": "0.1.0",
       "configurable": [],
-      "summary": "When the i18n module is off, a test fails on a second locale directory under lang/, setLocale() calls or a locale middleware in app/ and bootstrap/, and *_<locale> columns in the migrated schema, so a project wires localization completely or not at all.",
-      "adoption": "Fix first: remove leftover locale fragments or switch the module on; a project that published only the default locale's lang files already passes."
+      "summary": "While the i18n module is off, a Pest test fails on strings for a second locale under lang/, on code in app/, routes/ and bootstrap/ that switches or negotiates the locale or localizes models, and on per-locale columns, locale columns and translation tables in the migrated test database, so a project wires localization completely or not at all.",
+      "adoption": "Fix first: remove leftover locale fragments or switch the module on, and give a fragment kept on purpose a dated entry in .cross-stack/allowlists/I18N-009.json; a project that published only the default locale's lang files already passes."
     },
     {
       "id": "I18N-010",

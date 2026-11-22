@@ -35,14 +35,15 @@ after you have seen it fail on a minimal violation (PROC-017).
 
 | Layer             | Today                                                                                                                                                                                                                                                                          |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Registry rules    | 6 are GUARDED (four core hook rules plus two companion-consent rules) and 379 are REVIEW. Targets: 99 FORCED, 228 GUARDED, 58 stay REVIEW.                                                                                                                                     |
+| Registry rules    | 1 is FORCED and 9 are GUARDED: the six hook rules (four core rules and two companion-consent rules) and four Laravel rules whose Pest tests ship in the kit. 375 are REVIEW. Targets: 99 FORCED, 228 GUARDED, 58 stay REVIEW.                                                  |
 | Claude Code hooks | Run: session detection, per-edit formatting and lint feedback, the Stop fast gate, gate-file protection and companion checks. The four core hook rules and two companion-consent rules are GUARDED.                                                                            |
 | Project tool      | `check-standard-config` and `check-allowlists` validate the manifest and the allowlists, and `check-next-floor` holds `next` at the security floor; their rules (PROC-001, PROC-014, SEC-045) have fixtures and stay REVIEW until a shipped track `check` chain runs the tool. |
 | Skills            | The core skill scopes the rules to your tracks, tier and modules and cites them by ID; `audit` reports the project against them.                                                                                                                                               |
-| Track gates       | Not shipped. They land track by track in 0.x releases ([roadmap](../ROADMAP.md)).                                                                                                                                                                                              |
+| Track gates       | The first four Laravel gates ship in the kit as Pest tests, proven by the fixture matrix; `adopt` does not install them yet. The others land track by track in 0.x releases ([roadmap](../ROADMAP.md)).                                                                        |
 
 So today most rules are guidance with a clear path to enforcement, and no gate checks application
-code yet: all six GUARDED rules govern how Claude works in the repository. What makes the guidance
+code in an adopted project yet: the six hook rules govern how Claude works in the repository, and
+the four Laravel gates wait for `adopt` to install the Laravel kit. What makes the guidance
 useful is that it is specific (one property per rule), scoped (only your tracks, tier and modules
 apply), cited by ID, and backed by a decision record for each rule.
 

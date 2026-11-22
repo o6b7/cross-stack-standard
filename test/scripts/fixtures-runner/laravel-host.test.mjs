@@ -1,17 +1,17 @@
 /**
  * The shipped `laravel` host runs `pest` gates in a Laravel 13 API. These tests drive the real
  * host, with its installed vendor/ hard-linked into each work directory, through two real
- * registry rules and probe fixtures. For one rule, a Pest test named after its gate id passes on
- * the clean layers and fails once the violation layer adds a file; for the other, the violation
- * layer makes the test throw. That proves the host's contract before its first gate ships: Pest
- * runs only the named test and prints no rule id when it passes, fixture classes load from the
- * work directory, the JUnit report names the test, an error inside the test is never a caught
- * violation, and nothing writes through a link into the host.
+ * registry rules with probe gate ids and probe fixtures. For one rule, a Pest test named after its
+ * gate id passes on the clean layers and fails once the violation layer adds a file; for the
+ * other, the violation layer makes the test throw. That proves the host's contract apart from
+ * the kit's own gates: Pest runs only the named test and prints no rule id when it passes,
+ * fixture classes load from the work directory, the JUnit report names the test, an error inside
+ * the test is never a caught violation, and nothing writes through a link into the host.
  *
  * The host is a project in the state adopting the Laravel kit leaves it in: every work directory
  * gets the kit's own configuration and tests from the plugin, its composer.json and phpunit.xml
  * carry the kit's merges, and it installs the kit's gate package. A work directory with no
- * fixture layers passes the kit's `check` and `check:fast` scripts.
+ * fixture layers passes the kit's `check` and `check:fast` scripts, the kit's gates included.
  *
  * The host needs PHP and its installed dependencies (`composer install` in test/harness/laravel,
  * or a run of scripts/run-fixtures.mjs that selects a Laravel rule), and the check scripts need
@@ -124,9 +124,10 @@ const PHP_CLASS = (name, strict) =>
   ].join("\n");
 
 /**
- * A temporary registry holding the two real rules, and probe fixtures for them. The shared clean
- * layer holds a marker class and a failing neighbour test that the filter must leave out; each
- * rule's clean overlay holds the test named after its gate id.
+ * A temporary registry holding the two real rules, and probe fixtures for them. Each rule's gate
+ * is renamed to a probe gate id, so that the filter leaves the kit's own test for the rule out of
+ * the run. The shared clean layer holds a marker class and a failing neighbour test that the
+ * filter must leave out; each rule's clean overlay holds the test named after its probe gate id.
  */
 function makeProbes(dir) {
   const registry = readJson(path.join(REPO_ROOT, "registry", "rules.json"));
@@ -134,7 +135,7 @@ function makeProbes(dir) {
     const rule = registry.rules.find((candidate) => candidate.id === id);
     assert.ok(rule, `${id} is in the registry`);
     assert.equal(rule.gate.kind, "pest", `${id} has a pest gate`);
-    return rule;
+    return { ...rule, gate: { ...rule.gate, id: `[${id}] the laravel host probe` } };
   });
   const [caught, crashed] = rules;
   const registryFile = path.join(dir, "registry", "rules.json");
@@ -198,11 +199,16 @@ describe("the laravel host", () => {
         "--log-junit",
         "junit.xml",
       ],
+      env: { COLUMNS: "200" },
       junit: "junit.xml",
       failExitCodes: [1],
     });
     assert.deepEqual(host.copy.hardlink, ["vendor"]);
-    assert.deepEqual(host.prepare, [], "the autoloader resolves inside each work directory");
+    assert.deepEqual(
+      host.prepare,
+      [["php", "-r", "touch('.env');"]],
+      "the autoloader resolves inside each work directory, so prepare only creates .env",
+    );
     const composer = readJson(path.join(HOST_DIR, "composer.json"));
     assert.equal(composer.config["optimize-autoloader"], false);
     assert.ok(fs.existsSync(path.join(HOST_DIR, "composer.lock")), "the lockfile is committed");

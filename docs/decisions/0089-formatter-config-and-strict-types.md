@@ -1,6 +1,6 @@
 ---
 status: accepted
-gates: planned
+gates: partial
 date: 2026-09-25
 decision-makers: Qusai Abdullah
 ---
@@ -74,9 +74,10 @@ test demands.
 
 ### Confirmation
 
-> **Gates: planned.** The rules this record governs stay REVIEW until their gates ship. A FORCED
-> or GUARDED label below is the level a rule reaches when its gate ships with its fixtures
-> ([0004](0004-fail-then-pass.md)).
+> **Gates: partial.** BE-001's gate has shipped; the other rules this record governs stay REVIEW
+> until theirs ship. A FORCED or GUARDED label below is the level a rule reaches when its gate
+> ships with its fixtures ([0004](0004-fail-then-pass.md)); the [rule catalog](../rules/README.md)
+> gives each rule's current label.
 
 - `pint --test` runs in `check` and `check:fast` against the committed `pint.json`. FORCED.
 - `prettier --check .` runs as the `format:check` member of each JavaScript track's `check` chain.

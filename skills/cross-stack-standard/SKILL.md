@@ -23,8 +23,9 @@ page.
 
 Never call a rule enforced because its target says FORCED or GUARDED. Check its current label and
 gate in the rule index. A Claude Code hook is available only when the Claude Code plugin is
-installed and enabled. Other Agent Skills hosts receive this skill and its references, not those
-Claude-specific hooks or slash commands.
+installed and enabled, and a track gate, such as a Pest test, only when the project carries it.
+Other Agent Skills hosts receive this skill and its references, not those Claude-specific hooks or
+slash commands.
 
 ## Before changing application code
 

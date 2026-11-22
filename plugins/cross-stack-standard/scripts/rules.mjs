@@ -79,7 +79,10 @@ export function formatRule(rule) {
   if (!rule.gate) gate = "none: checked in review by design";
   else {
     const name = `${rule.gate.kind} ${rule.gate.id}`;
-    gate = rule.enforcement === "REVIEW" ? `planned: ${name}` : `shipped: ${name}`;
+    // A hook runs wherever the plugin is enabled; any other gate only once the project has it.
+    if (rule.enforcement === "REVIEW") gate = `planned: ${name}`;
+    else if (rule.gate.kind === "hook") gate = `shipped: ${name}`;
+    else gate = `shipped in the kit: ${name}; it runs only in a project that has it`;
   }
   const lines = [
     `${rule.id} ${rule.title}`,
