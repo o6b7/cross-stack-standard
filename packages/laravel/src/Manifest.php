@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace CrossStackStandard\Laravel;
 
+use InvalidArgumentException;
 use stdClass;
 
 /**
@@ -68,6 +69,23 @@ final class Manifest
     public function root(): string
     {
         return $this->root;
+    }
+
+    /**
+     * The path of a file or directory inside the project, relative to the project root and with
+     * forward slashes, as allowlist entries name paths. Links among its parent directories are
+     * resolved; the entry itself is taken as named.
+     */
+    public function relativePath(string $path): string
+    {
+        $root = rtrim(str_replace('\\', '/', realpath($this->root) ?: $this->root), '/');
+        $parent = realpath(dirname($path));
+        $full = str_replace('\\', '/', $parent === false ? $path : $parent.'/'.basename($path));
+        if (! str_starts_with($full, $root.'/')) {
+            throw new InvalidArgumentException("{$path} is not inside the project in {$this->root}");
+        }
+
+        return substr($full, strlen($root) + 1);
     }
 
     /**

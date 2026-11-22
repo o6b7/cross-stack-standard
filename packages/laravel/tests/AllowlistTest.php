@@ -3,19 +3,10 @@
 declare(strict_types=1);
 
 use CrossStackStandard\Laravel\ConfigurationError;
+use CrossStackStandard\Laravel\Finding;
 use CrossStackStandard\Laravel\Manifest;
 
 afterEach(fn () => removeProjects());
-
-/**
- * An allowlist entry with the fields the schema requires.
- *
- * @return array<string, string>
- */
-function entry(string $match, string $expires): array
-{
-    return ['match' => $match, 'reason' => 'converted in a later change', 'expires' => $expires, 'owner' => '@team'];
-}
 
 /**
  * A project with the rule's allowlist file holding `$document`.
@@ -110,6 +101,47 @@ it('refuses an allowlist that is a symbolic link', function () {
     expect(fn () => Manifest::load($root)->allowlist('BE-001', '2026-11-22'))
         ->toThrow(ConfigurationError::class, 'is a symbolic link');
 })->skip(PHP_OS_FAMILY === 'Windows', 'creating a symbolic link needs extra rights on Windows');
+
+describe('problems', function () {
+    it('reports the findings no entry excuses, then the entries that excuse nothing', function () {
+        $root = projectWithAllowlist('BE-001', ['rule' => 'BE-001', 'entries' => [
+            entry('app/Excused.php', '2027-01-31'),
+            entry('app/Gone.php', '2027-01-31'),
+            entry('app/Expired.php', '2026-11-21'),
+            entry('app/Twice.php', '2027-01-31'),
+        ]]);
+        $allowlist = Manifest::load($root)->allowlist('BE-001', '2026-11-22');
+
+        expect($allowlist->problems([
+            new Finding('app/Excused.php', 'excused'),
+            new Finding('app/Open.php', 'open'),
+            new Finding('app/Expired.php', 'expired'),
+            new Finding('app/Twice.php', 'twice, first'),
+            new Finding('app/Twice.php', 'twice, second'),
+        ]))->toBe([
+            'open',
+            'expired',
+            '.cross-stack/allowlists/BE-001.json: the entry for app/Gone.php excuses nothing; remove it',
+        ]);
+    });
+
+    it('passes with no findings and no entries', function () {
+        $allowlist = Manifest::load(project(['.cross-stack/standard.json' => manifest()]))->allowlist('BE-001');
+
+        expect($allowlist->problems([]))->toBe([]);
+    });
+
+    it('names the allowlist the manifest configures', function () {
+        $root = projectWithAllowlist(
+            'SEC-001',
+            ['rule' => 'SEC-001', 'entries' => [entry('App\Legacy', '2027-01-31')]],
+            ['allowlistsDir' => 'config/allowlists/'],
+        );
+
+        expect(Manifest::load($root)->allowlist('SEC-001', '2026-11-22')->problems([]))
+            ->toBe(['config/allowlists/SEC-001.json: the entry for App\Legacy excuses nothing; remove it']);
+    });
+});
 
 it('refuses an argument that is not a rule ID or a date', function () {
     $manifest = Manifest::load(project(['.cross-stack/standard.json' => manifest()]));

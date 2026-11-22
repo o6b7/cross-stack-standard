@@ -145,3 +145,45 @@ describe('allowlistsDir', function () {
         'not a string' => [7],
     ]);
 });
+
+describe('relativePath', function () {
+    it('names a path inside the project relative to its root', function () {
+        $root = project(['.cross-stack/standard.json' => manifest(), 'api/app/Models/User.php' => '']);
+        $manifest = Manifest::load($root);
+
+        expect($manifest->relativePath($root.'/api/app/Models/User.php'))->toBe('api/app/Models/User.php')
+            ->and($manifest->relativePath($root.'/api/app'))->toBe('api/app')
+            ->and($manifest->relativePath($root.'/api/app/Missing.php'))->toBe('api/app/Missing.php');
+    });
+
+    it('resolves links among the parent directories but not the entry itself', function () {
+        $root = project([
+            '.cross-stack/standard.json' => manifest(),
+            'app/Real/A.php' => '',
+            'app/Target.php' => '',
+        ]);
+        symlink($root.'/app/Real', $root.'/app/Linked');
+        symlink($root.'/app/Target.php', $root.'/app/Alias.php');
+        $manifest = Manifest::load($root);
+
+        expect($manifest->relativePath($root.'/app/Linked/A.php'))->toBe('app/Real/A.php')
+            ->and($manifest->relativePath($root.'/app/Alias.php'))->toBe('app/Alias.php');
+    })->skip(PHP_OS_FAMILY === 'Windows', 'creating a symbolic link needs extra rights on Windows');
+
+    it('refuses a path outside the project', function () {
+        $root = project(['.cross-stack/standard.json' => manifest()]);
+        $outside = project(['app/A.php' => '']);
+        // A sibling whose name starts with the root's name is still outside it.
+        $sibling = $root.'-sibling';
+        mkdir($sibling);
+        TemporaryProjects::$dirs[] = $sibling;
+        $manifest = Manifest::load($root);
+
+        expect(fn () => $manifest->relativePath($outside.'/app/A.php'))
+            ->toThrow(InvalidArgumentException::class, 'is not inside the project')
+            ->and(fn () => $manifest->relativePath($root))
+            ->toThrow(InvalidArgumentException::class, 'is not inside the project')
+            ->and(fn () => $manifest->relativePath($sibling.'/A.php'))
+            ->toThrow(InvalidArgumentException::class, 'is not inside the project');
+    });
+});

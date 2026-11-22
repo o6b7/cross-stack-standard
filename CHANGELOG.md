@@ -74,9 +74,17 @@ Security. A release renames that section to the version and its date.
   `o6b7/cross-stack-standard-laravel`), which the plugin build vendors into the kit at
   `templates/laravel/vendor/laravel/`. Its `Manifest` and `Allowlist` classes read the project's
   manifest and a rule's dated allowlist for the Pest gates, and its PHPStan extension is where the
-  Laravel PHPStan rules will register. CI's fixtures job runs the package's Pest tests, PHPStan at
-  level max and Pint, and compares what the classes read with what the project tool reads from
-  the same files. `adopt` does not install the package yet, and no gate uses it yet.
+  Laravel PHPStan rules will register. `StrictTypes` reads every namespaced PHP file that Pint
+  formats by default with PHP's tokenizer and reports each one that does not declare
+  `strict_types=1` as PHP reads it, files of functions and misnamed classes included (BE-001).
+  `LocalePlumbing` reports, while the `i18n` module is off, strings for a second locale under
+  `lang/`, code in `app/`, `routes/` and `bootstrap/` that switches or negotiates the locale or
+  localizes models, and per-locale columns, locale columns and translation tables in a schema the
+  gate passes in (I18N-009). `Allowlist::problems()` turns a gate's findings into its verdict and
+  fails on an entry that excuses nothing, so an allowlist only shrinks. CI's fixtures job runs the
+  package's Pest tests, PHPStan at level max and Pint, and compares what the classes read with
+  what the project tool reads from the same files. `adopt` does not install the package yet, and
+  no gate uses it yet.
 - The Laravel kit's templates in `templates/laravel/`: `phpstan.neon.dist` (Larastan and the gate
   package's extension at level 8 over `app`, `database`, `routes` and `tests`), `pint.json` (the
   `laravel` preset plus `declare_strict_types`), `tests/Unit/ArchTest.php` for the architecture

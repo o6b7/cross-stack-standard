@@ -52,6 +52,24 @@ function manifest(array $fields = []): string
     return json(['version' => '0.0.0', 'tracks' => ['laravel'], ...$fields]);
 }
 
+/**
+ * An allowlist entry with the fields the schema requires.
+ *
+ * @return array<string, string>
+ */
+function entry(string $match, string $expires): array
+{
+    return ['match' => $match, 'reason' => 'converted in a later change', 'expires' => $expires, 'owner' => '@team'];
+}
+
+/**
+ * The rule's allowlist document holding one entry, valid through 2999, per match.
+ */
+function allowlistOf(string $ruleId, string ...$matches): string
+{
+    return json(['rule' => $ruleId, 'entries' => array_map(fn (string $match): array => entry($match, '2999-12-31'), $matches)]);
+}
+
 function removeProjects(): void
 {
     foreach (TemporaryProjects::$dirs as $dir) {

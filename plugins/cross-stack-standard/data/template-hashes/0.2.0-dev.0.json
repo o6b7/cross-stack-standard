@@ -17,13 +17,17 @@
     "laravel/pint.json": "b11659fcf6f4935fee387338b312e3bc22622957d3f65f63445eecbfed467e87",
     "laravel/tests/Unit/ArchTest.php": "7ec58600a3108313bfe0017d44f3793ef196b3790d61940e5e27f5393b0178b7",
     "laravel/vendor/laravel/LICENSE": "064417fd704d0165ac50fec8377672df3200e141b1dd125c4e5b5db34b2cc0f5",
-    "laravel/vendor/laravel/README.md": "377c07e6c98f39d37a67752cfa52e9bafd51918a56bf20873487cde33ec48733",
+    "laravel/vendor/laravel/README.md": "940e1c637429ef4cd6aef55242684577ae6708c597e24b4e0cb004aef997a13d",
     "laravel/vendor/laravel/composer.json": "565ec6baabe018243fc1f795c620c60397c7809a08d647acb16aa38669aef9c3",
     "laravel/vendor/laravel/extension.neon": "122db0edb64f7fc8f0f984b16bd50433b6ac74b994d1404d41c987815d7c67f5",
-    "laravel/vendor/laravel/src/Allowlist.php": "dda1c4e9e8bc54806c9bd2866f0beeffc11710a8b8bb123076ee9b21371ae434",
+    "laravel/vendor/laravel/src/Allowlist.php": "4fbc92f7b560a1cfabcdaa66fc22358adb6a66bcb70d22f0b057578b6cb05386",
     "laravel/vendor/laravel/src/ConfigurationError.php": "5773b721e5fa9f1ad1724ee3034c61230ecb9d165b19147e31da70fbcef891e1",
+    "laravel/vendor/laravel/src/Finding.php": "7335f2bde932c3b93a2b590bc20d1664e8b6be3112b407cdc14523996c8897d2",
     "laravel/vendor/laravel/src/JsonFile.php": "0fac7e6762b5383c1e1ee11667961508cabf89324a3e0f7665ee0eee52c1955d",
-    "laravel/vendor/laravel/src/Manifest.php": "cb6c2e6b6f400fd94a32f39ead4c375a59574a51b26680bd314b156a19a4a348",
+    "laravel/vendor/laravel/src/LocalePlumbing.php": "ed70b52d732f2f0785d8d81c5c398a21b1af54e2f919922fcb1e5cab54cb3395",
+    "laravel/vendor/laravel/src/Manifest.php": "200db0a218049073e40122a86d42c79dd96027467517ea6521492dd7b65ab302",
+    "laravel/vendor/laravel/src/PhpFiles.php": "93a5a2dd142c4750380210294713473852a2d16e7f8f364cd324c2819c5dbaa0",
+    "laravel/vendor/laravel/src/StrictTypes.php": "7be96c61e55d0bdcf640c30f48dda5e00d1d277b96e8e20f571950d71005153e",
     "shared/cross-stack/bin/cross-stack.mjs": "eead2f5715785f6a4ef73c204d8af4f8aca4afbf0f69d992f61b8235befc8ab3"
   }
 }

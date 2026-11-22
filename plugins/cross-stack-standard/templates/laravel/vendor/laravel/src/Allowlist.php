@@ -24,10 +24,12 @@ final class Allowlist
 
     /**
      * @param  list<string>  $matches
+     * @param  string  $file  The allowlist's project-relative path.
      */
     private function __construct(
         private readonly string $ruleId,
         private readonly array $matches,
+        private readonly string $file,
     ) {}
 
     /**
@@ -53,7 +55,7 @@ final class Allowlist
             throw new ConfigurationError("{$relative} is a symbolic link, not a regular file");
         }
         if (! file_exists($file)) {
-            return new self($ruleId, []);
+            return new self($ruleId, [], $relative);
         }
 
         $document = JsonFile::readObject($file, $relative);
@@ -83,7 +85,7 @@ final class Allowlist
             }
         }
 
-        return new self($ruleId, $matches);
+        return new self($ruleId, $matches, $relative);
     }
 
     public function ruleId(): string
@@ -105,6 +107,34 @@ final class Allowlist
     public function allows(string $match): bool
     {
         return in_array($match, $this->matches, true);
+    }
+
+    /**
+     * A gate's verdict: the message of each finding that no entry still valid excuses, then a line
+     * for each such entry that excuses no finding, so that the allowlist only shrinks. Empty when
+     * the gate passes.
+     *
+     * @param  list<Finding>  $findings
+     * @return list<string>
+     */
+    public function problems(array $findings): array
+    {
+        $problems = [];
+        $excused = [];
+        foreach ($findings as $finding) {
+            if ($this->allows($finding->match)) {
+                $excused[$finding->match] = true;
+            } else {
+                $problems[] = $finding->message;
+            }
+        }
+        foreach ($this->matches as $match) {
+            if (! isset($excused[$match])) {
+                $problems[] = "{$this->file}: the entry for {$match} excuses nothing; remove it";
+            }
+        }
+
+        return $problems;
     }
 
     private static function isDate(string $text): bool
