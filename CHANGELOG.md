@@ -68,6 +68,8 @@ Security. A release renames that section to the version and its date.
   app scaffolded with 0.1.0 should upgrade `next` and `eslint-config-next` to 16.4.5 or later.
   create-next-app 16.4 no longer writes a `CLAUDE.md`; adoption creates one that imports
   `AGENTS.md`.
+- The README and the upgrading guide name `v0.2.0` as the release to pin, and tell teams not to
+  pin `v0.1.0`, whose scaffold installs the affected Next.js release.
 
 ## [0.1.0] - 2026-10-13
 

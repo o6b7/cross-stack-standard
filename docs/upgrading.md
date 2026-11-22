@@ -63,12 +63,16 @@ Teams usually pin the marketplace to a tag, either with `ref` in the committed
 `.claude/settings.json` ([README](../README.md#team-rollout)) or for one person with:
 
 ```text
-/plugin marketplace add o6b7/cross-stack-standard#v0.1.0
+/plugin marketplace add o6b7/cross-stack-standard#v0.2.0
 ```
 
 A tag pin stays put: a tag ruleset in this repository restricts updating and deleting tags. To upgrade,
-change the `ref` (for example from `v0.1.0` to the next release) in a pull request. Claude Code
+change the `ref` (for example from `v0.2.0` to the next release) in a pull request. Claude Code
 refetches the marketplace and asks you to run `/reload-plugins`.
+
+Do not pin `v0.1.0`. Its `new-project` skill scaffolds Next.js 16.3.8, which is affected by critical
+remote code execution advisories; the [changelog](../CHANGELOG.md) lists them. If you already pinned
+it, move the `ref` to `v0.2.0` or later, and upgrade `next` in any app it scaffolded.
 
 Two platform behaviours to know:
 

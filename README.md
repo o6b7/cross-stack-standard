@@ -115,12 +115,14 @@ marketplaces added from claude.ai). For third-party marketplaces, this one inclu
   the same.
 
 - **Apply without restarting:** `/reload-plugins`.
-- **Pin a release:** add the marketplace at a tag, or set `"ref": "v0.1.0"` in the team settings
+- **Pin a release:** add the marketplace at a tag, or set `"ref": "v0.2.0"` in the team settings
   below. A tag ruleset in this repository restricts updating and deleting tags, so a pin keeps
-  resolving to the reviewed content. Move to a newer release by editing the `ref`.
+  resolving to the reviewed content. Move to a newer release by editing the `ref`. Do not pin
+  `v0.1.0`: its `new-project` skill scaffolds Next.js 16.3.8, which has critical security
+  advisories (see the [changelog](CHANGELOG.md)).
 
   ```text
-  /plugin marketplace add o6b7/cross-stack-standard#v0.1.0
+  /plugin marketplace add o6b7/cross-stack-standard#v0.2.0
   ```
 
 - **No early-access channel in 0.1.0.** There is no `#dev` pin to follow
@@ -140,7 +142,7 @@ Claude Code gets the same plugin at the same release:
 {
   "extraKnownMarketplaces": {
     "cross-stack-standard": {
-      "source": { "source": "github", "repo": "o6b7/cross-stack-standard", "ref": "v0.1.0" }
+      "source": { "source": "github", "repo": "o6b7/cross-stack-standard", "ref": "v0.2.0" }
     }
   },
   "enabledPlugins": { "cross-stack-standard@cross-stack-standard": true }
@@ -199,8 +201,8 @@ Playwright MCP for routine browser checks and Chrome DevTools MCP for advanced d
 
 ```json
 {
-  "$schema": "https://raw.githubusercontent.com/o6b7/cross-stack-standard/v0.1.0/plugins/cross-stack-standard/data/standard.schema.json",
-  "version": "0.1.0",
+  "$schema": "https://raw.githubusercontent.com/o6b7/cross-stack-standard/v0.2.0/plugins/cross-stack-standard/data/standard.schema.json",
+  "version": "0.2.0",
   "tracks": ["laravel", "web"],
   "profile": "next",
   "tier": 2,
