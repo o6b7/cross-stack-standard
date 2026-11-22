@@ -218,7 +218,7 @@ references. In a Tier-1 project, treat them as advice you may mention, never as 
 
 ## Status
 
-In 0.1.0 the rules in this file are REVIEW guidance: apply them, and do not describe them as
+Today the rules in this file are REVIEW guidance: apply them, and do not describe them as
 enforced by a gate. Their gates arrive in later 0.x releases; `enforcement` in
 `${CLAUDE_PLUGIN_ROOT}/data/rules.json` is authoritative for each ID. The invariant list itself and
 the ten-invariant cap are checked in review.

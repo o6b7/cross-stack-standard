@@ -86,8 +86,8 @@ Before adding any runtime dependency:
 3. Never keep two libraries for one concern (PROC-007), unless one is declared as being migrated
    away from.
 
-The manifest's `stack` section declares extra competing groups and concerns under migration. In
-0.1.0 the schema accepts exactly this shape; concern names include `state`, `server-state`, `forms`,
+The manifest's `stack` section declares extra competing groups and concerns under migration. The
+current schema accepts exactly this shape; concern names include `state`, `server-state`, `forms`,
 `validation`, `http`, `dates`, `styling`, `unit-tests` and `e2e-tests`:
 
 ```json
@@ -110,7 +110,7 @@ requires nor removes them.
 
 ## Status
 
-In 0.1.0 the rules in this file are REVIEW guidance: apply them while writing and reviewing code,
+Today the rules in this file are REVIEW guidance: apply them while writing and reviewing code,
 and do not describe them as enforced by a gate. Their planned gates (a stack-table check for
 PROC-005, a competing-dependency check for PROC-007, an import-boundary lint rule for PROC-008, a
 new-dependency ADR check for PROC-009) arrive in later 0.x releases. The `enforcement` field in

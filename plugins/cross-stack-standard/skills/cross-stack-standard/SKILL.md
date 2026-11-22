@@ -12,7 +12,7 @@ Cite rules by ID; do not restate them from memory. Titles and current labels are
 `${CLAUDE_PLUGIN_ROOT}/data/rules.json`; the full catalogue with rationale is the
 [rule index][rules], and every rule cites a decision record (ADR).
 
-## Honesty labels and the 0.1.0 status
+## Honesty labels and what is enforced
 
 - **FORCED**: a gate fails the build on every violation.
 - **GUARDED**: a gate fails the build on the direct form; the registry lists the known evasions.
@@ -20,18 +20,19 @@ Cite rules by ID; do not restate them from memory. Titles and current labels are
 
 A label is never ahead of its gate ([ADR 0002][0002]).
 
-In 0.1.0 the plugin ships its hooks, this skill, the user skills, the kit templates and the full
-registry, but most rules are REVIEW guidance: each records a planned gate and a target level, and
-the gates arrive in later 0.x releases. Therefore:
+The plugin ships its hooks, this skill, the user skills, the kit templates and the full registry.
+Most rules are still REVIEW guidance: each records a planned gate and a target level, and its gate
+arrives in a later 0.x release. No gate checks application code yet. Therefore:
 
 - Apply every rule in scope, whatever its label.
 - Say a gate enforces a rule only when `enforcement` for that ID in
-  `${CLAUDE_PLUGIN_ROOT}/data/rules.json` is FORCED or GUARDED. Otherwise write "guidance (REVIEW)
-  in 0.1.0; gate planned".
-- What runs in 0.1.0: the hooks (session-start detection, format and lint feedback after each edit,
+  `${CLAUDE_PLUGIN_ROOT}/data/rules.json` is FORCED or GUARDED. Otherwise write "guidance (REVIEW);
+  gate planned" when the rule has a `gate` entry, or "guidance (REVIEW, checked in review by
+  design)" when its `gate` is null.
+- What runs today: the hooks (session-start detection, format and lint feedback after each edit,
   the `check:fast` Stop gate when the project has a manifest and defines that script, and a
-  confirmation prompt before gate files are edited or a gate-weakening command runs) plus whatever
-  checks the project itself defines.
+  confirmation prompt before gate files are edited, a gate-weakening command runs or a companion
+  takes a risky browser or Figma action) plus whatever checks the project itself defines.
 
 ## Step 0: standing
 
@@ -66,7 +67,7 @@ Do this before writing or changing application code ([ADR 0018][0018], [ADR 0009
    - its module, if it has one, is on;
    - its profile, if it has one, matches (Next.js-only rules carry `profiles: ["next"]`);
    - it is on by default. A rule with `defaultEnabled: false` waits for its per-rule switch, which
-     the 0.1.0 manifest does not offer yet; treat it as advice unless the user asks for it.
+     the manifest does not offer yet; treat it as advice unless the user asks for it.
 7. **Companions.** Use a companion plugin (caveman, impeccable, Figma MCP, Playwright MCP, Chrome DevTools MCP)
    only when the session-start status line, or
    `node "${CLAUDE_PLUGIN_ROOT}/scripts/companions.mjs" status --root . --data-dir "${CLAUDE_PLUGIN_DATA}"`,
@@ -123,9 +124,9 @@ tracks in scope. The installed library owns its concern ([ADR 0006][0006], [ADR 
 - The Standard's gate tools are pre-exempted: Pest (it replaces the PHPUnit runner and runs existing
   PHPUnit classes, so it is not a second runner), Larastan, dependency-cruiser, knip, jscpd,
   lefthook, commitlint, gitleaks and the kit's vendored gate packages.
-- Record the table (PROC-005). In 0.1.0 the manifest's `stack` section accepts only
-  `competingGroups` and per-concern `deprecated` lists, so keep the full table in the pull request
-  description until the schema gains it.
+- Record the table (PROC-005). The manifest's `stack` section accepts only `competingGroups` and
+  per-concern `deprecated` lists so far, so keep the full table in the pull request description
+  until the schema gains it.
 
 Details: [stack-first.md](references/stack-first.md).
 

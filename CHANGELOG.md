@@ -34,8 +34,16 @@ Security. A release renames that section to the version and its date.
   that its FORCED and GUARDED labels are targets. The new `npm run check:decisions`
   (`scripts/check-decisions.mjs`, also in CI) derives the value from the registry and fails when a
   record, its note or the index disagrees, so promoting a rule updates its record.
+- `npm run check:skill-text` (`scripts/check-skill-text.mjs`, also in CI) fails when the skills,
+  their references, the agents, the Markdown templates or the user guides name a release of the
+  Standard in their prose. Pins in code spans, URLs, the version stamp and "since" statements stay
+  allowed.
 
 ### Changed
+
+- The skills and their references state status without a release number. About thirty "In 0.1.0
+  ..." statements, which the agent would have read as current after 0.2.0, now say "today" or
+  "until its gate ships", and the core skill names what runs today, the companion prompts included.
 
 - The README opens with what is enforced today: six rules, all gated by the plugin's own Claude
   Code hooks, and no gate yet for application code. The marketplace description, the plugin

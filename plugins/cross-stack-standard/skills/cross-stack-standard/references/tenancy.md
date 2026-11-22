@@ -131,7 +131,7 @@ unknown territory: stop and ask before hand-writing scoping, stamping or bypass 
 
 ## Status
 
-In 0.1.0 the rules in this file are REVIEW guidance: apply them, and do not describe them as
+Today the rules in this file are REVIEW guidance: apply them, and do not describe them as
 enforced by a gate. The schema-reading tenancy tests, reflection gates and isolation suites that
 will enforce them arrive in later 0.x releases. `enforcement` in
 `${CLAUDE_PLUGIN_ROOT}/data/rules.json` is authoritative for each ID.

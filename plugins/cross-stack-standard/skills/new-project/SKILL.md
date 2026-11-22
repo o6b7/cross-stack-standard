@@ -117,6 +117,6 @@ user's answers.
 List each track with its directory and generator version, the commands that ran with their real
 result, anything that needs the user's attention (the `HasApiTokens` note, the Expo plugin entry,
 the Boost instructions in the Laravel agent files), and then the adoption report. State plainly
-that in 0.1.0 the Standard's rules are REVIEW guidance with planned gates: the new project's only
+that the Standard's rules are still REVIEW guidance with planned gates: the new project's only
 automated checks are the ones its generators set up and the project tool's own checks, until the
 Standard's gates ship in later 0.x releases.

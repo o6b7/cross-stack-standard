@@ -19,8 +19,8 @@ it:
 | `/cross-stack-standard:doctor`      | Checks the environment, the manifest, the managed block, the rule files and the module pins    |
 
 What `adopt` and `upgrade` write depends on the kit version, and each skill's own instructions are
-authoritative for the installed version. In 0.1.0 the kit holds no track gate configurations
-(ESLint, PHPStan, Pest architecture tests, CI workflows); they arrive in later 0.x releases through
+authoritative for the installed version. The kit holds no track gate configurations yet (ESLint,
+PHPStan, Pest architecture tests, CI workflows); they arrive in later 0.x releases through
 `/cross-stack-standard:upgrade`.
 
 ## Rules
@@ -53,7 +53,7 @@ and CI-003 in [web.md](web.md), CI-004 and CI-005 in [mobile.md](mobile.md).
 ## The manifest
 
 `.cross-stack/standard.json` is authoritative for tracks, profile, tier and modules, and the schema
-rejects unknown keys. A full-stack example that the 0.1.0 schema accepts (`adopt` also writes
+rejects unknown keys. A full-stack example that the current schema accepts (`adopt` also writes
 `$schema` and `version`, the adopted Standard version):
 
 ```json
@@ -89,12 +89,12 @@ rejects unknown keys. A full-stack example that the 0.1.0 schema accepts (`adopt
 
 ## Brownfield adoption
 
-- `adopt` never weakens what the project already has. In 0.1.0 that covers the settings it merges
+- `adopt` never weakens what the project already has. Today that covers the settings it merges
   (a `deny` stays `deny`, a disabled plugin stays disabled, no `allow` is added). Once gate
   configurations ship, it also compares existing levels and thresholds (analysis level, coverage
   floors, size and complexity limits) with the kit's and keeps the stricter value.
 - Once a gate ships, existing violations go into the tool's shrink-only baseline or into dated
-  allowlist entries, never into a mass rewrite; in 0.1.0 there is nothing to baseline yet. Each
+  allowlist entries, never into a mass rewrite; until then there is nothing to baseline. Each
   rule's adoption line in the [rule index][rules] says how that rule will be adopted (an allowlist,
   a baseline, or nothing needed).
 - An existing `CLAUDE.md` from a framework generator is merged into, never overwritten, and
@@ -149,8 +149,8 @@ Claude Code applies a repository's marketplace settings only after the workspace
 
 ## Status
 
-In 0.1.0 the rules in this file are REVIEW guidance: apply them, and do not describe them as
-enforced by a gate. The project tool's `check-standard-config` command is part of the 0.1.0 kit;
+The rules in this file are REVIEW guidance until their gates ship: apply them, and do not describe
+them as enforced by a gate. The project tool's `check-standard-config` command ships in the kit;
 PROC-001 stays REVIEW until a shipped track `check` chain runs it, and the workflow, pin and
 probe checks arrive in later 0.x releases. `enforcement` in `${CLAUDE_PLUGIN_ROOT}/data/rules.json`
 is authoritative for each ID.

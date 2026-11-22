@@ -59,7 +59,7 @@ Claude-specific hooks or slash commands.
 - For changes that affect adoption, generated files or CI, explain the plan and ask before writing
   when the project or host requires approval. Keep unrelated user changes untouched.
 
-## 0.1.0 host limits
+## Host limits
 
 The portable skill provides on-demand guidance and bundled rule pages. The Claude Code plugin also
 provides session detection, edit feedback, gate-file protection, adoption, upgrade, audit, new-project

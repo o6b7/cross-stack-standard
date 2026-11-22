@@ -43,8 +43,8 @@ These hold with or without the module:
 **Success shape** ([ADR 0052][0052]). The default `resource` shape is what API Resources serialize:
 `{data}` for one resource, `{data, links, meta}` for a paginated collection, 204 with no body for a
 delete. No ad-hoc top-level keys and no `data.data`. An `envelope` shape (`{data, message}`, built
-with `$resource->additional([...])`) is a planned module option: the 0.1.0 manifest schema accepts
-only `enabled` for a module, so projects use the `resource` shape until the `shape` option ships.
+with `$resource->additional([...])`) is a planned module option: the manifest schema accepts only
+`enabled` for a module so far, so projects use the `resource` shape until the `shape` option ships.
 
 **Problem details** ([ADR 0053][0053]). Every API exception renders `application/problem+json` with
 `type`, `title` and `status`, plus `detail` and `instance` when they carry information, from one
@@ -111,7 +111,7 @@ both as unknown territory: stop and ask before working around either.
 
 ## Status
 
-In 0.1.0 the rules in this file are REVIEW guidance: apply them, and do not describe them as
+Today the rules in this file are REVIEW guidance: apply them, and do not describe them as
 enforced by a gate. The contract tests, PHPStan rules, lint rules and CI drift jobs that will
 enforce them arrive in later 0.x releases. `enforcement` in `${CLAUDE_PLUGIN_ROOT}/data/rules.json`
 is authoritative for each ID.

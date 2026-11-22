@@ -116,7 +116,7 @@ tenant domains and no non-browser clients, and the project records this in its o
 
 ## Status
 
-In 0.1.0 the rules in this file are REVIEW guidance: apply them, and do not describe them as
+Today the rules in this file are REVIEW guidance: apply them, and do not describe them as
 enforced by a gate. The `route-handler-session` and `same-origin-mutations` lint rules, the
 upstream-URL tests and the cookie-contract checks arrive in later 0.x releases. `enforcement` in
 `${CLAUDE_PLUGIN_ROOT}/data/rules.json` is authoritative for each ID.

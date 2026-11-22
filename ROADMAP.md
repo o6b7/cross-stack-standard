@@ -6,8 +6,7 @@ promoted.
 
 ## Where we are
 
-The foundation has shipped (0.1.0, with model routing, protection fixes and the Next.js security
-floor added in 0.2.0):
+The foundation has shipped; the [changelog](CHANGELOG.md) lists what each release added:
 
 - the Claude Code plugin and its marketplace, with six hook events across the core gates and
   companion integrations;

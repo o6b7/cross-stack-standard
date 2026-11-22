@@ -229,6 +229,9 @@ jobs:
       - name: Version drift
         run: node scripts/check-version-drift.mjs
 
+      - name: Skills and guides name no release
+        run: node scripts/check-skill-text.mjs
+
       - name: Identity and author metadata
         run: node scripts/check-identity.mjs
 

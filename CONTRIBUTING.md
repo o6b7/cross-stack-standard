@@ -63,6 +63,7 @@ npm run check:decisions                   # decision records state which gates h
 npm run check:rule-docs                   # docs/rules/ matches the registry
 npm run check:plugin-data                 # plugins/cross-stack-standard/data/ matches its sources
 npm run check:version                     # every version location matches VERSION
+npm run check:skill-text                  # skills and guides name no release in their prose
 npm run check:identity                    # author metadata
 npm run check:narrative                   # no internal working notation in the tree
 npm run check:integrity                   # tracked-file integrity
@@ -126,7 +127,11 @@ the same pull request that starts relying on a new value.
 
 - Write for a busy engineer: short sentences, concrete commands, no marketing.
 - Be honest about status. Never describe a rule as enforced unless the registry marks it FORCED or
-  GUARDED; say "REVIEW in this release, gate planned" instead.
+  GUARDED; say "REVIEW, gate planned" instead.
+- State status without a release number ("today", "yet", "until its gate ships"), so the text stays
+  true after the next release. `npm run check:skill-text` fails on a release of the Standard named
+  in the prose of the skills, references, agents, Markdown templates and user guides; pins in code
+  spans, URLs and "since 0.2.0" stay allowed.
 - Cite rules by ID and decisions by number rather than restating them.
 - Explain rationale neutrally ("a common defect is …"); `npm run check:narrative` flags internal
   working notation.

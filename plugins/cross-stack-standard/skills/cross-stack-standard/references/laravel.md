@@ -215,7 +215,7 @@ throttle headers kept so `Retry-After` reaches the client. The status vocabulary
 
 ## Status
 
-In 0.1.0 the rules in this file are REVIEW guidance: apply them when writing and reviewing code, and
+Today the rules in this file are REVIEW guidance: apply them when writing and reviewing code, and
 do not describe them as enforced by a gate. The Pest architecture tests, custom PHPStan rules,
 reflection meta-tests and CI steps that will enforce them arrive in later 0.x releases; until then
 the hooks and the project's own Pint, Larastan and Pest runs are the only mechanical checks.

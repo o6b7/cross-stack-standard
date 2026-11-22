@@ -60,7 +60,7 @@ Explain every `fail` and `warn` line, and any `skip` that matters here:
   and Pest 5 needs 8.4.
 
 The rule IDs in brackets are the rules each check relates to. Look up their `enforcement` in
-`${CLAUDE_PLUGIN_ROOT}/data/rules.json` before describing them: in 0.1.0 they are all REVIEW, and
+`${CLAUDE_PLUGIN_ROOT}/data/rules.json` before describing them: today they are all REVIEW, and
 doctor is a diagnostic that no check script runs yet, so a failing line is advice, not a failed
 gate. Never describe it as enforcement.
 
@@ -141,5 +141,5 @@ What each companion does on the network, stated plainly:
 Give the counts (failed, warnings, passed, skipped), the fixes in order of importance, and for
 each fix the exact command. Ask before running any command that installs something or changes a
 file (`lefthook install`, a plugin install or disable, an edit to settings, removing an old copy). End with the honest status: the
-Standard's rules are REVIEW guidance in 0.1.0 with gates planned for later 0.x releases, while the
+Standard's rules for application code are REVIEW guidance until their gates ship, while the
 plugin's hooks run whenever the project has not opted out.

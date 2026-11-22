@@ -35,7 +35,7 @@ read-only task. `${CLAUDE_PLUGIN_ROOT}` below is the installed plugin.
    `client` with a web or mobile track, or `shared`; its `tier` is at most the project's tier; its
    `module` is null or enabled (`true`, or an object whose `enabled` is not `false`); and its
    `profiles` is null or includes the project's web profile. A rule with `defaultEnabled: false`
-   is off (the 0.1.0 manifest has no per-rule switch yet); list those separately as not assessed.
+   is off (the manifest has no per-rule switch yet); list those separately as not assessed.
 
    ```sh
    node -e '
