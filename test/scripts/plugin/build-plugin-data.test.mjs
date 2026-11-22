@@ -23,6 +23,7 @@ import {
   BUILD_SCRIPT,
   REPO_ROOT,
   SCHEMA_SOURCES,
+  VENDORED_KIT_FILES,
   VERSION,
   optionalDevDependency,
   readJson,
@@ -797,14 +798,22 @@ describe("CLI", () => {
 
   test("writes, then --check exits 0; drift exits 1 with one finding per line", (t) => {
     const root = scratchRepo(t);
+    // 11 files from the scratch sources, and the copies of the vendored gate packages.
+    const generated = 11 + VENDORED_KIT_FILES;
     const first = runNode(BUILD_SCRIPT, ["--root", root]);
     assert.equal(first.status, 0, first.stderr);
     assert.match(first.stdout, /^wrote plugins\/cross-stack-standard\/data\/rules\.json$/m);
-    assert.match(first.stdout, /build-plugin-data: wrote 11, removed 0, unchanged 0\n$/);
+    assert.ok(
+      first.stdout.endsWith(`build-plugin-data: wrote ${generated}, removed 0, unchanged 0\n`),
+      first.stdout,
+    );
 
     const clean = runNode(BUILD_SCRIPT, ["--root", root, "--check"]);
     assert.equal(clean.status, 0);
-    assert.equal(clean.stdout, "build-plugin-data --check: up to date (11 generated files)\n");
+    assert.equal(
+      clean.stdout,
+      `build-plugin-data --check: up to date (${generated} generated files)\n`,
+    );
 
     write(at(root, `${DATA}/rules.json`), "{}\n");
     const drift = runNode(BUILD_SCRIPT, ["--root", root, "--check"]);

@@ -1,0 +1,115 @@
+<?php
+
+declare(strict_types=1);
+
+namespace CrossStackStandard\Laravel;
+
+use InvalidArgumentException;
+use stdClass;
+
+/**
+ * A rule's dated allowlist, `<allowlistsDir>/<RULE-ID>.json`. An entry allows its `match`
+ * through its `expires` date (UTC), as in the project tool's check-allowlists; an expired entry
+ * allows nothing. What a `match` means is the rule's gate's to define, such as a project-relative
+ * path or a route name.
+ *
+ * Only the fields a gate needs are read here. check-allowlists validates the whole file: the
+ * schema, the reason and owner of every entry, duplicates and the expiry horizon.
+ */
+final class Allowlist
+{
+    private const RULE_ID = '/^(?:BE|WEB|MOB|SEC|I18N|UI|PROC|CI)-[0-9]{3}$/D';
+
+    private const DATE = '/^([0-9]{4})-([0-9]{2})-([0-9]{2})$/D';
+
+    /**
+     * @param  list<string>  $matches
+     */
+    private function __construct(
+        private readonly string $ruleId,
+        private readonly array $matches,
+    ) {}
+
+    /**
+     * Reads the rule's allowlist of the project. A missing file is an empty allowlist.
+     *
+     * @param  string|null  $today  `YYYY-MM-DD` in UTC; defaults to the current date.
+     */
+    public static function read(Manifest $manifest, string $ruleId, ?string $today = null): self
+    {
+        if (preg_match(self::RULE_ID, $ruleId) !== 1) {
+            throw new InvalidArgumentException(
+                "{$ruleId} is not a rule ID (a track prefix and three digits)",
+            );
+        }
+        $today ??= gmdate('Y-m-d');
+        if (! self::isDate($today)) {
+            throw new InvalidArgumentException("{$today} is not a date (YYYY-MM-DD)");
+        }
+        $relative = $manifest->allowlistsDir().'/'.$ruleId.'.json';
+        $file = $manifest->root().'/'.$relative;
+        if (is_link($file)) {
+            // A link could point anywhere; check-allowlists refuses it too.
+            throw new ConfigurationError("{$relative} is a symbolic link, not a regular file");
+        }
+        if (! file_exists($file)) {
+            return new self($ruleId, []);
+        }
+
+        $document = JsonFile::readObject($file, $relative);
+        if (($document->rule ?? null) !== $ruleId) {
+            throw new ConfigurationError("{$relative}: rule must be \"{$ruleId}\"");
+        }
+        $entries = $document->entries ?? null;
+        if (! is_array($entries)) {
+            throw new ConfigurationError("{$relative}: entries must be a list");
+        }
+        $matches = [];
+        foreach (array_values($entries) as $index => $entry) {
+            $at = "{$relative}: entries[{$index}]";
+            if (! $entry instanceof stdClass) {
+                throw new ConfigurationError("{$at} must be an object");
+            }
+            $match = $entry->match ?? null;
+            if (! is_string($match) || $match === '') {
+                throw new ConfigurationError("{$at}.match must be a non-empty string");
+            }
+            $expires = $entry->expires ?? null;
+            if (! is_string($expires) || ! self::isDate($expires)) {
+                throw new ConfigurationError("{$at}.expires must be a date (YYYY-MM-DD)");
+            }
+            if ($expires >= $today && ! in_array($match, $matches, true)) {
+                $matches[] = $match;
+            }
+        }
+
+        return new self($ruleId, $matches);
+    }
+
+    public function ruleId(): string
+    {
+        return $this->ruleId;
+    }
+
+    /**
+     * The `match` of every entry still valid, in file order.
+     *
+     * @return list<string>
+     */
+    public function matches(): array
+    {
+        return $this->matches;
+    }
+
+    /** Whether an entry still valid has exactly this `match`. */
+    public function allows(string $match): bool
+    {
+        return in_array($match, $this->matches, true);
+    }
+
+    private static function isDate(string $text): bool
+    {
+        return preg_match(self::DATE, $text, $parts) === 1
+            && checkdate((int) $parts[2], (int) $parts[3], (int) $parts[1]);
+    }
+}

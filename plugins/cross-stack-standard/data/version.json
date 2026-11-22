@@ -3,7 +3,7 @@
   "name": "cross-stack-standard",
   "version": "0.2.0-dev.0",
   "ruleCount": 385,
-  "templateFileCount": 8,
+  "templateFileCount": 17,
   "templateHashes": "template-hashes/0.2.0-dev.0.json",
   "schemas": {
     "standard": "https://raw.githubusercontent.com/o6b7/cross-stack-standard/v0.2.0-dev.0/plugins/cross-stack-standard/data/standard.schema.json",

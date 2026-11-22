@@ -81,7 +81,7 @@ jobs:
           if touches '^(plugins/[^/]+/(hooks|scripts|data)/|schemas/protected-paths\.json$|test/hooks/|\.gitattributes$)'; then
             hooks=true
           fi
-          if touches '^(registry/|schemas/|packages/|plugins/|scripts/|test/(fixtures|harness|scripts/fixtures-runner)/)'; then
+          if touches '^(registry/|schemas/|packages/|plugins/|scripts/|test/(fixtures|harness|packages|scripts/fixtures-runner)/)'; then
             fixtures=true
           fi
           { echo "plugin=$plugin"; echo "hooks=$hooks"; echo "fixtures=$fixtures"; } >> "$GITHUB_OUTPUT"
@@ -516,6 +516,17 @@ jobs:
         env:
           CROSS_STACK_REQUIRE_LARAVEL_HOST: "1"
         run: node --test test/scripts/fixtures-runner/laravel-host.test.mjs
+
+      - name: Install the Laravel gate package's development dependencies
+        run: composer install --no-interaction --no-progress --working-dir packages/laravel
+
+      - name: The Laravel gate package's composer.json is valid
+        run: composer validate --strict --working-dir packages/laravel
+
+      - name: The Laravel gate package passes Pest, PHPStan and Pint, and reads as the project tool does
+        env:
+          CROSS_STACK_REQUIRE_LARAVEL_PACKAGE: "1"
+        run: node --test test/packages/laravel.test.mjs
 
       - name: Fail-then-pass fixture matrix
         run: node scripts/run-fixtures.mjs --report "$RUNNER_TEMP/fixture-report.json"

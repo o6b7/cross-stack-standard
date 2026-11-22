@@ -84,9 +84,11 @@ publishing.
 
 ### Confirmation
 
-No gate package has shipped yet; these checks apply from the first one.
+The first gate package, `packages/laravel`, is vendored into the kit's
+`templates/laravel/vendor/laravel/`; `adopt` does not install it yet.
 `node scripts/build-plugin-data.mjs --check` in CI fails when the vendored copies in the kit are out
-of date. Each package's own tests run in its track's CI job. The smoke workflow, still to be built,
+of date. Each package's own tests run in CI: the Laravel package's Pest tests, PHPStan, Pint and
+`composer validate` run in the fixtures job, which has PHP. The smoke workflow, still to be built,
 generates apps with each framework's official generator, adopts them and runs each
 track's `check` against the vendored packages; it proves the exit criterion above.
 

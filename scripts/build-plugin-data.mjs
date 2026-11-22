@@ -106,7 +106,15 @@ export const DECISION_URL_BASE = "https://github.com/o6b7/cross-stack-standard/b
  *
  * @type {ReadonlyArray<VendoredPackage>}
  */
-export const VENDORED_PACKAGES = Object.freeze([]);
+export const VENDORED_PACKAGES = Object.freeze([
+  {
+    source: "packages/laravel",
+    targets: ["laravel/vendor/laravel"],
+    // What a Composer path repository needs; the package's .gitattributes leaves the rest, its
+    // development tooling, out of its Composer dist archive too.
+    include: ["LICENSE", "README.md", "composer.json", "extension.neon", "src"],
+  },
+]);
 
 /** Data subdirectories that other generators own; this build leaves them alone. */
 export const DATA_RESERVED_DIRS = Object.freeze(["probes"]);

@@ -66,6 +66,13 @@ Security. A release renames that section to the version and its date.
   hard-linked `vendor/`. Pest runs only the test named after the gate id, in compact output, and
   writes a JUnit report; an exception inside the test is never a caught violation. CI's fixtures
   job installs the host and runs its test on probe fixtures. No rule uses the host yet.
+- The Laravel gate package, `packages/laravel/` (Composer package
+  `o6b7/cross-stack-standard-laravel`), which the plugin build vendors into the kit at
+  `templates/laravel/vendor/laravel/`. Its `Manifest` and `Allowlist` classes read the project's
+  manifest and a rule's dated allowlist for the Pest gates, and its PHPStan extension is where the
+  Laravel PHPStan rules will register. CI's fixtures job runs the package's Pest tests, PHPStan at
+  level max and Pint, and compares what the classes read with what the project tool reads from
+  the same files. `adopt` does not install the package yet, and no gate uses it yet.
 
 ### Changed
 

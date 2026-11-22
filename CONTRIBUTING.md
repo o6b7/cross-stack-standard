@@ -21,8 +21,11 @@ through the [security policy](SECURITY.md), never a public issue.
 
 ## Set up
 
-You need Node.js 22.13 or later and Git. Fixture runs of Laravel rules also need PHP 8.4 or later
-and Composer 2, for the `laravel` harness host ([test/harness/README.md](test/harness/README.md)).
+You need Node.js 22.13 or later and Git. The Laravel tests also need PHP 8.4 or later and
+Composer 2: fixture runs of Laravel rules use the `laravel` harness host
+([test/harness/README.md](test/harness/README.md)), and the Laravel gate package's tests run after
+`composer install` in `packages/laravel` ([its README](packages/laravel/README.md)). Without them,
+`npm test` skips those tests.
 
 ```sh
 npm ci                                                 # repository tooling; also installs the Git hooks

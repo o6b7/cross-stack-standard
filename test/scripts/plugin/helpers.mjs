@@ -9,6 +9,8 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { PATHS, VENDORED_PACKAGES, planVendoring } from "../../../scripts/build-plugin-data.mjs";
+
 /** Repository root. */
 export const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 
@@ -31,6 +33,17 @@ export const SCHEMA_SOURCES = Object.freeze([
   "protected-paths.json",
   "security-floors.json",
 ]);
+
+/** The files the build vendors from the gate packages of `VENDORED_PACKAGES`, repository-relative. */
+const VENDORED_SOURCES = VENDORED_PACKAGES.flatMap((pkg) => {
+  const kitDir = `${PATHS.templates}/${pkg.targets[0]}/`;
+  return [...planVendoring(REPO_ROOT, [pkg]).keys()]
+    .filter((kitFile) => kitFile.startsWith(kitDir))
+    .map((kitFile) => `${pkg.source}/${kitFile.slice(kitDir.length)}`);
+});
+
+/** How many kit files the build writes from them. */
+export const VENDORED_KIT_FILES = planVendoring(REPO_ROOT, VENDORED_PACKAGES).size;
 
 /**
  * Creates a temporary directory that is removed after the test.
@@ -166,6 +179,10 @@ export function scratchRepo(t, { rules = sampleRules(), version = VERSION } = {}
     version: 1,
     rules,
   });
+  // The gate packages, as a checkout holds them: the build's CLI always vendors them.
+  for (const file of VENDORED_SOURCES) {
+    write(path.join(root, file), fs.readFileSync(path.join(REPO_ROOT, file)));
+  }
   return root;
 }
 

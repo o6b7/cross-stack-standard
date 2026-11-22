@@ -10,6 +10,15 @@
     "claude/rules/web.md": "9fbf648610815fcf6e2fa1efa1684311a90ff7f4035f428c296464a67789a14c",
     "claude/settings.team.json": "72142c5bf315bc81c929e5fdcc2e51fa6ef324815bd154132f032e9b8d991aaf",
     "claude/standard.example.json": "703dc00b4c7d5ec0ea926596308640e1a6766d737739aec23abe58bfb731bc00",
+    "laravel/README.md": "c114a9256d12fed3d1c5857e68688108f3ed7439e759c0d46405582536a222ce",
+    "laravel/vendor/laravel/LICENSE": "064417fd704d0165ac50fec8377672df3200e141b1dd125c4e5b5db34b2cc0f5",
+    "laravel/vendor/laravel/README.md": "377c07e6c98f39d37a67752cfa52e9bafd51918a56bf20873487cde33ec48733",
+    "laravel/vendor/laravel/composer.json": "565ec6baabe018243fc1f795c620c60397c7809a08d647acb16aa38669aef9c3",
+    "laravel/vendor/laravel/extension.neon": "122db0edb64f7fc8f0f984b16bd50433b6ac74b994d1404d41c987815d7c67f5",
+    "laravel/vendor/laravel/src/Allowlist.php": "dda1c4e9e8bc54806c9bd2866f0beeffc11710a8b8bb123076ee9b21371ae434",
+    "laravel/vendor/laravel/src/ConfigurationError.php": "5773b721e5fa9f1ad1724ee3034c61230ecb9d165b19147e31da70fbcef891e1",
+    "laravel/vendor/laravel/src/JsonFile.php": "0fac7e6762b5383c1e1ee11667961508cabf89324a3e0f7665ee0eee52c1955d",
+    "laravel/vendor/laravel/src/Manifest.php": "cb6c2e6b6f400fd94a32f39ead4c375a59574a51b26680bd314b156a19a4a348",
     "shared/cross-stack/bin/cross-stack.mjs": "eead2f5715785f6a4ef73c204d8af4f8aca4afbf0f69d992f61b8235befc8ab3"
   }
 }
