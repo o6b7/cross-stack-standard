@@ -47,6 +47,12 @@ Security. A release renames that section to the version and its date.
 
 ### Changed
 
+- The portable skill's rule reference is split into pages an agent can read whole: the rule index
+  keeps the counts and the Tier-1 invariants, each track has an index with one row per rule, and
+  each rule has its own page at `references/rules/<track>/<ID>.md` with its summary, gate,
+  adoption note and known evasions. The skill tells agents to look rules up there one at a time.
+  Before, it pointed them at track pages of 49 to 161 KB; now no page is over 25,000 bytes, and
+  `build-agent-skill` fails the build on a page over that cap.
 - The hooks run a project's own tools only in an adopted project, one with
   `.cross-stack/standard.json`: PostToolUse no longer formats and lints in a repository that never
   adopted the Standard, as the Stop gate already did. A manifest that cannot be parsed still
