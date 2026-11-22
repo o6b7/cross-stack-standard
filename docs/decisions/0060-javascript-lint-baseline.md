@@ -1,5 +1,6 @@
 ---
 status: accepted
+gates: planned
 date: 2026-09-25
 decision-makers: Qusai Abdullah
 ---
@@ -73,6 +74,10 @@ lack, identically on both tracks.
   disable comment.
 
 ### Confirmation
+
+> **Gates: planned.** The rules this record governs stay REVIEW until their gates ship. A FORCED
+> or GUARDED label below is the level a rule reaches when its gate ships with its fixtures
+> ([0004](0004-fail-then-pass.md)).
 
 - A check computes the resolved config for a sample source file (ESLint's
   `calculateConfigForFile`) and asserts that marker rules from the framework preset, from the

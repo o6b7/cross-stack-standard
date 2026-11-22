@@ -1,5 +1,6 @@
 ---
 status: accepted
+gates: planned
 date: 2026-09-25
 decision-makers: Qusai Abdullah
 ---
@@ -58,6 +59,10 @@ inside the application where the gates can prove it, and uses the framework's ow
   it is configurable so that brownfield projects can add limits before switching it on.
 
 ### Confirmation
+
+> **Gates: planned.** The rules this record governs stay REVIEW until their gates ship. A FORCED
+> or GUARDED label below is the level a rule reaches when its gate ships with its fixtures
+> ([0004](0004-fail-then-pass.md)).
 
 - A Pest test resolves the full middleware stack of every API route (global middleware plus the
   route's gathered middleware with groups expanded) and requires a middleware derived from the

@@ -1,5 +1,6 @@
 ---
 status: accepted
+gates: shipped
 date: 2026-09-25
 decision-makers: Qusai Abdullah
 ---

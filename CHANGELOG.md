@@ -28,6 +28,12 @@ Security. A release renames that section to the version and its date.
   changed and the matches it skipped.
 - A "Route by cost" step in the core skill's working procedure, and a `model-routing.md`
   reference that sets out which model runs which work, when delegating pays, and when to escalate.
+- Every decision record states whether its gates have shipped: a `gates:` field in its front
+  matter (`shipped`, `partial`, `planned` or `none`), a Gates column in the decisions index, and,
+  for the 71 records whose gates are planned or partial, a note opening the Confirmation section
+  that its FORCED and GUARDED labels are targets. The new `npm run check:decisions`
+  (`scripts/check-decisions.mjs`, also in CI) derives the value from the registry and fails when a
+  record, its note or the index disagrees, so promoting a rule updates its record.
 
 ### Changed
 
@@ -40,6 +46,8 @@ Security. A release renames that section to the version and its date.
 
 ### Fixed
 
+- Six decision records whose rules have no gate of their own (0011, 0012, 0013, 0017, 0037 and 0072) no longer describe checks that have not shipped as running, and ADR 0001's Confirmation
+  matches `check-registry`: a missing decision record fails every rule, not only a gated one.
 - The README, FAQ and release guide state the measured always-on context cost again: about 1,480
   tokens in `claude plugin details` on Claude Code 2.1.296, with the `playwright` skill and the
   `mechanic` agent counted. The README's component table counts seven skills.

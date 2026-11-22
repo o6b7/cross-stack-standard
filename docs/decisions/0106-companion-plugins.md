@@ -1,5 +1,6 @@
 ---
 status: accepted
+gates: partial
 date: 2026-09-26
 decision-makers: Qusai Abdullah
 ---
@@ -126,6 +127,9 @@ leaving every tool the user's choice.
 - Bad, because an existing copy from another marketplace stays installed until the user disables it.
 
 ### Confirmation
+
+> **Gates: partial.** Some rules this record governs have shipped gates; the rest stay REVIEW
+> until theirs ship. The [rule catalog](../rules/README.md) gives each rule's current label.
 
 - `test/hooks/companions.test.mjs`: the consent flow (only approved companions installed, every
   one answered once, no second install, duplicates offered for disabling), each status and health

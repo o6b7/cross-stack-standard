@@ -1,5 +1,6 @@
 ---
 status: accepted
+gates: planned
 date: 2026-09-25
 decision-makers: Qusai Abdullah
 ---
@@ -77,6 +78,10 @@ adoption structurally impossible.
 - Bad, because module combinations multiply the fixture matrix ([0004](0004-fail-then-pass.md)).
 
 ### Confirmation
+
+> **Gates: planned.** The rules this record governs stay REVIEW until their gates ship. A FORCED
+> or GUARDED label below is the level a rule reaches when its gate ships with its fixtures
+> ([0004](0004-fail-then-pass.md)).
 
 The manifest schema validates module names, requires `locales` when `i18n` is on, and requires the
 `web` track with the `next` profile when `bff-auth` is on. `scripts/build-plugin-data.mjs --check`

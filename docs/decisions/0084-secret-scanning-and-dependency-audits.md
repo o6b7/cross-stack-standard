@@ -1,5 +1,6 @@
 ---
 status: accepted
+gates: planned
 date: 2026-09-25
 decision-makers: Qusai Abdullah
 ---
@@ -83,6 +84,10 @@ keeps every tool pinned and open source and gives each audit a threshold that me
 - Bad, because npm-audit thresholds hide moderate findings until the scheduled scan reports them.
 
 ### Confirmation
+
+> **Gates: planned.** The rules this record governs stay REVIEW until their gates ship. A FORCED
+> or GUARDED label below is the level a rule reaches when its gate ships with its fixtures
+> ([0004](0004-fail-then-pass.md)).
 
 - The secret-scan CI step runs the pinned gitleaks over the commit range, and pre-commit runs it on
   staged changes. GUARDED, because a scanner finds known formats and high-entropy strings; custom

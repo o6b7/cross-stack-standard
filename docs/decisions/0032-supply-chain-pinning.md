@@ -1,5 +1,6 @@
 ---
 status: accepted
+gates: planned
 date: 2026-09-25
 decision-makers: Qusai Abdullah
 ---
@@ -76,6 +77,10 @@ devDependency with a lockfile.
 - Bad, because every bump costs a verification step and a fixture run.
 
 ### Confirmation
+
+> **Gates: planned.** The rules this record governs stay REVIEW until their gates ship. A FORCED
+> or GUARDED label below is the level a rule reaches when its gate ships with its fixtures
+> ([0004](0004-fail-then-pass.md)).
 
 `test/scripts/ci/workflows.test.mjs` fails when a workflow uses an action that is not pinned to a
 full SHA with a version comment, or whose SHA and tag are not listed in `verified-versions.md`.

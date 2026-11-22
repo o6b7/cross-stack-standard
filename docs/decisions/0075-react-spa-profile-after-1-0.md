@@ -1,5 +1,6 @@
 ---
 status: accepted
+gates: planned
 date: 2026-09-26
 decision-makers: Qusai Abdullah
 ---
@@ -61,6 +62,10 @@ fixtures in the 1.0 window.
 - Bad, because SPA teams wait for 1.1, or adopt only the shared and Laravel rules until then.
 
 ### Confirmation
+
+> **Gates: planned.** The rules this record governs stay REVIEW until their gates ship. A FORCED
+> or GUARDED label below is the level a rule reaches when its gate ships with its fixtures
+> ([0004](0004-fail-then-pass.md)).
 
 Review. The registry schema validates the `profiles` field from 1.0; that every Next-only rule
 carries `profiles: ["next"]` is checked when rules are reviewed. Whether this record is accepted is

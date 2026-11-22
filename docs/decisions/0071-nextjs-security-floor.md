@@ -1,5 +1,6 @@
 ---
 status: accepted
+gates: planned
 date: 2026-09-25
 decision-makers: Qusai Abdullah
 ---
@@ -73,6 +74,10 @@ Route Handler and Server Action checks the session again
   last watch.
 
 ### Confirmation
+
+> **Gates: planned.** The rules this record governs stay REVIEW until their gates ship. A FORCED
+> or GUARDED label below is the level a rule reaches when its gate ships with its fixtures
+> ([0004](0004-fail-then-pass.md)).
 
 - The kit's floor check, run by `doctor --ci` in the web track's `check` chain, compares the `next`
   version resolved in the lockfile with the floor and fails below it. FORCED, because it reads the

@@ -1,5 +1,6 @@
 ---
 status: accepted
+gates: planned
 date: 2026-09-25
 decision-makers: Qusai Abdullah
 ---
@@ -80,6 +81,10 @@ because it adopts the standard media type and a machine-readable `type` while ke
 - Bad, because clients must accept `application/problem+json` and parse bodies by content type.
 
 ### Confirmation
+
+> **Gates: planned.** The rules this record governs stay REVIEW until their gates ship. A FORCED
+> or GUARDED label below is the level a rule reaches when its gate ships with its fixtures
+> ([0004](0004-fail-then-pass.md)).
 
 - A renderer test raises each mapped exception through an API route and asserts the content type,
   `type`, `title` and `status`, the `errors` member on 422 and the status code. GUARDED, because an

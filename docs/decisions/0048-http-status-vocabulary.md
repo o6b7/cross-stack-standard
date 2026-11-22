@@ -1,5 +1,6 @@
 ---
 status: accepted
+gates: planned
 date: 2026-09-25
 decision-makers: Qusai Abdullah
 ---
@@ -74,6 +75,10 @@ typed client error kinds", because it follows RFC 9110 and lets clients act on t
 - Bad, because every client carries a message key per kind in every locale.
 
 ### Confirmation
+
+> **Gates: planned.** The rules this record governs stay REVIEW until their gates ship. A FORCED
+> or GUARDED label below is the level a rule reaches when its gate ships with its fixtures
+> ([0004](0004-fail-then-pass.md)).
 
 - The status a server chooses for a condition is Review: a machine cannot tell a conflict from a
   validation failure.

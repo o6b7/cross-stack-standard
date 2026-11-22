@@ -1,5 +1,6 @@
 ---
 status: accepted
+gates: none
 date: 2026-09-26
 decision-makers: Qusai Abdullah
 ---
@@ -52,8 +53,9 @@ for that short window.
 
 ### Confirmation
 
-The floor check ([0071](0071-nextjs-security-floor.md)) fails every 15.x release, because each
-one is below `16.3.6`. The web fixture host and the smoke app run on 16.x only. Whether this record
+Once it ships, the floor check ([0071](0071-nextjs-security-floor.md)) fails every 15.x release,
+because each one is below `16.3.6`. The web fixture host and the smoke app, both still to be built,
+run on 16.x only. Whether this record
 is accepted is a maintainer decision, recorded by changing its status.
 
 ## Pros and Cons of the Options

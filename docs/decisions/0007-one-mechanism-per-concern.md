@@ -1,5 +1,6 @@
 ---
 status: accepted
+gates: planned
 date: 2026-09-25
 decision-makers: Qusai Abdullah
 ---
@@ -62,6 +63,10 @@ winner", because it stops the overlap from growing on day one without forcing a 
   evades them, so the gated form is GUARDED.
 
 ### Confirmation
+
+> **Gates: planned.** The rules this record governs stay REVIEW until their gates ship. A FORCED
+> or GUARDED label below is the level a rule reaches when its gate ships with its fixtures
+> ([0004](0004-fail-then-pass.md)).
 
 Module-boundary ESLint rules (and dependency-cruiser rules for layer boundaries) fail when new code
 imports a declared loser outside its allowlisted files; the rules and their fixtures are tracked in

@@ -1,5 +1,6 @@
 ---
 status: accepted
+gates: none
 date: 2026-09-25
 decision-makers: Qusai Abdullah
 ---
@@ -69,9 +70,10 @@ drift.
 
 ### Confirmation
 
-GUARDED for copy-paste clones: jscpd runs in the track `check` with `--baseline` and
-`--fail-on-new-clones`, so a new clone above the configured line and token thresholds fails the
-build ([0092](0092-dead-code-and-duplication-gates.md)). Known evasions are rewording the copy so
+Copy-paste clones are GUARDED by the duplication gate of
+[0092](0092-dead-code-and-duplication-gates.md) once it ships; it has not yet. jscpd runs in the
+track `check` with `--baseline` and `--fail-on-new-clones`, so a new clone above the configured
+line and token thresholds fails the build. Known evasions are rewording the copy so
 it no longer matches and staying under the thresholds. Extract-at-two, the one-caller rule and the
 single-source rule for cross-client rendering are Review.
 

@@ -1,5 +1,6 @@
 ---
 status: accepted
+gates: planned
 date: 2026-09-25
 decision-makers: Qusai Abdullah
 ---
@@ -74,6 +75,10 @@ rather than adding a second one, and its presets cover much of the rule set with
   the Standard sees no evidence that final-everywhere pays for its ceremony.
 
 ### Confirmation
+
+> **Gates: planned.** The rules this record governs stay REVIEW until their gates ship. A FORCED
+> or GUARDED label below is the level a rule reaches when its gate ships with its fixtures
+> ([0004](0004-fail-then-pass.md)).
 
 Each rule backed by an architecture test is FORCED or GUARDED in the registry. `check-registry`
 proves each Pest gate exists and is discovered (`pest --filter '<RULE-ID>'` must run at least one

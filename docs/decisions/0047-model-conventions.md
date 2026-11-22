@@ -1,5 +1,6 @@
 ---
 status: accepted
+gates: planned
 date: 2026-09-25
 decision-makers: Qusai Abdullah
 ---
@@ -72,6 +73,10 @@ safe.
 - Bad, because scope-to-policy mirroring relies on review; a scope and a policy can still diverge.
 
 ### Confirmation
+
+> **Gates: planned.** The rules this record governs stay REVIEW until their gates ship. A FORCED
+> or GUARDED label below is the level a rule reaches when its gate ships with its fixtures
+> ([0004](0004-fail-then-pass.md)).
 
 - With the tenancy module, a test asserts that when the base model guards only its key, the
   stripping middleware is in the resolved API middleware group, the creating hook is registered and

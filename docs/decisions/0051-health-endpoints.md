@@ -1,5 +1,6 @@
 ---
 status: accepted
+gates: planned
 date: 2026-09-25
 decision-makers: Qusai Abdullah
 ---
@@ -68,6 +69,10 @@ nothing, while reusing the framework route.
   instance look down, so abuse protection for it belongs at the edge.
 
 ### Confirmation
+
+> **Gates: planned.** The rules this record governs stay REVIEW until their gates ship. A FORCED
+> or GUARDED label below is the level a rule reaches when its gate ships with its fixtures
+> ([0004](0004-fail-then-pass.md)).
 
 - A Pest feature test requests the configured health route without credentials and asserts a 200
   whose body contains none of the configured version and infrastructure patterns: GUARDED, because

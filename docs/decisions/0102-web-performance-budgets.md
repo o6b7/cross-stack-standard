@@ -1,5 +1,6 @@
 ---
 status: proposed
+gates: none
 date: 2026-09-25
 decision-makers: Qusai Abdullah
 ---

@@ -59,6 +59,7 @@ npm run check                             # every offline check below, in one co
 npm run lint && npm run format:check      # ESLint and Prettier
 npm run lint:md                           # markdownlint
 npm run check:registry                    # registry schema, gates, fixtures, citations
+npm run check:decisions                   # decision records state which gates have shipped
 npm run check:rule-docs                   # docs/rules/ matches the registry
 npm run check:plugin-data                 # plugins/cross-stack-standard/data/ matches its sources
 npm run check:version                     # every version location matches VERSION
@@ -100,13 +101,15 @@ together:
 - a clean fixture that passes the gate, and a minimal violation fixture under
   `test/fixtures/<track>/violations/<RULE-ID>/` that fails it with the rule ID in the output;
 - for GUARDED, a non-empty `evasions` list naming the known ways around the gate;
-- the label change in the registry, and a CHANGELOG entry that names the rule.
+- the label change in the registry, the `gates:` value of the decision record it cites and its
+  index row (`npm run check:decisions` names the value), and a CHANGELOG entry that names the rule.
 
 Run the matrix for the rule and check the result before opening the pull request:
 
 ```sh
 node scripts/run-fixtures.mjs --rule <RULE-ID>
 npm run check:registry
+npm run check:decisions
 ```
 
 In the CI fixtures job, `check-registry` also reads the fixture report and fails a FORCED or GUARDED

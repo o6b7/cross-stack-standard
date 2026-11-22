@@ -1,5 +1,6 @@
 ---
 status: accepted
+gates: planned
 date: 2026-09-25
 decision-makers: Qusai Abdullah
 ---
@@ -74,6 +75,10 @@ satisfied by an empty suite.
   it must keep the suites passing.
 
 ### Confirmation
+
+> **Gates: planned.** The rules this record governs stay REVIEW until their gates ship. A FORCED
+> or GUARDED label below is the level a rule reaches when its gate ships with its fixtures
+> ([0004](0004-fail-then-pass.md)).
 
 The route-coverage and policy-ability meta-tests are GUARDED Pest gates; the fail-on settings and
 the token gate are checked by `doctor` and a script sub-check in the track's `check` chain. A

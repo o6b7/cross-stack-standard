@@ -1,5 +1,6 @@
 ---
 status: accepted
+gates: planned
 date: 2026-09-25
 decision-makers: Qusai Abdullah
 ---
@@ -76,6 +77,10 @@ at, and the cost of each is measurable.
 - Bad, because the rule files depend on `adopt`; a project that skips it gets only the skill.
 
 ### Confirmation
+
+> **Gates: planned.** The rules this record governs stay REVIEW until their gates ship. A FORCED
+> or GUARDED label below is the level a rule reaches when its gate ships with its fixtures
+> ([0004](0004-fail-then-pass.md)).
 
 The plugin-validation CI job lints `SKILL.md` length and description size. `doctor --ci` fails
 when the managed block, with its imports, reaches 200 lines. `check-registry` fails when a skill,

@@ -1,5 +1,6 @@
 ---
 status: accepted
+gates: planned
 date: 2026-09-25
 decision-makers: Qusai Abdullah
 ---
@@ -69,6 +70,10 @@ single, machine-readable answer to "who may call this".
   be resolved and needs an allowlist entry.
 
 ### Confirmation
+
+> **Gates: planned.** The rules this record governs stay REVIEW until their gates ship. A FORCED
+> or GUARDED label below is the level a rule reaches when its gate ships with its fixtures
+> ([0004](0004-fail-then-pass.md)).
 
 - A custom PHPStan rule in the kit's Laravel package fails a FormRequest `authorize()` whose return
   type PHPStan infers as the constant `true` (so `return true`, `return !false` and

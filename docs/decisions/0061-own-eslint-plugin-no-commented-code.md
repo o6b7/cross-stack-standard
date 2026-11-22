@@ -1,5 +1,6 @@
 ---
 status: accepted
+gates: planned
 date: 2026-09-25
 decision-makers: Qusai Abdullah
 ---
@@ -80,6 +81,10 @@ giving every custom rule a stable, checkable ID.
 - Bad, because every custom rule is code to keep working across ESLint and TypeScript releases.
 
 ### Confirmation
+
+> **Gates: planned.** The rules this record governs stay REVIEW until their gates ship. A FORCED
+> or GUARDED label below is the level a rule reaches when its gate ships with its fixtures
+> ([0004](0004-fail-then-pass.md)).
 
 - `node scripts/check-registry.mjs` fails when a rule names a `cross-stack/<rule>` gate that the
   plugin does not export, or that the shipped config does not enable, or that has no violation

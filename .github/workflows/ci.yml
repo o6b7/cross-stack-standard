@@ -213,6 +213,9 @@ jobs:
       - name: Registry integrity
         run: node scripts/check-registry.mjs
 
+      - name: Decision records match the registry
+        run: node scripts/check-decisions.mjs
+
       - name: Release registry policy
         if: github.event_name == 'pull_request' && github.base_ref == 'main'
         run: node scripts/check-registry.mjs --release

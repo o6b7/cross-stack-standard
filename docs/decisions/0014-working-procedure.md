@@ -1,5 +1,6 @@
 ---
 status: accepted
+gates: planned
 date: 2026-09-25
 decision-makers: Qusai Abdullah
 ---
@@ -67,6 +68,10 @@ The pull-request template carries a section for pasting real gate output
 - Bad, because most of the procedure cannot be checked mechanically.
 
 ### Confirmation
+
+> **Gates: planned.** The rules this record governs stay REVIEW until their gates ship. A FORCED
+> or GUARDED label below is the level a rule reaches when its gate ships with its fixtures
+> ([0004](0004-fail-then-pass.md)).
 
 Mostly Review. The mechanical backstops are the Stop gate, which runs `check:fast` whatever the
 author claims ([0020](0020-feedback-hooks.md)), and CI, which runs the full `check` on every pull

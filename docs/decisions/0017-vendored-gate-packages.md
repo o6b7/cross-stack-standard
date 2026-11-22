@@ -1,5 +1,6 @@
 ---
 status: accepted
+gates: none
 date: 2026-09-25
 decision-makers: Qusai Abdullah
 ---
@@ -83,9 +84,10 @@ publishing.
 
 ### Confirmation
 
+No gate package has shipped yet; these checks apply from the first one.
 `node scripts/build-plugin-data.mjs --check` in CI fails when the vendored copies in the kit are out
-of date. Each package's own tests run in its track's CI job. The smoke workflow, added with the
-`adopt` skill, generates apps with each framework's official generator, adopts them and runs each
+of date. Each package's own tests run in its track's CI job. The smoke workflow, still to be built,
+generates apps with each framework's official generator, adopts them and runs each
 track's `check` against the vendored packages; it proves the exit criterion above.
 
 ## Pros and Cons of the Options

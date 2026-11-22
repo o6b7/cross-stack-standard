@@ -1,5 +1,6 @@
 ---
 status: accepted
+gates: planned
 date: 2026-09-25
 decision-makers: Qusai Abdullah
 ---
@@ -72,6 +73,10 @@ test demands.
 - Bad, because each new Pint rule needs a written justification.
 
 ### Confirmation
+
+> **Gates: planned.** The rules this record governs stay REVIEW until their gates ship. A FORCED
+> or GUARDED label below is the level a rule reaches when its gate ships with its fixtures
+> ([0004](0004-fail-then-pass.md)).
 
 - `pint --test` runs in `check` and `check:fast` against the committed `pint.json`. FORCED.
 - `prettier --check .` runs as the `format:check` member of each JavaScript track's `check` chain.

@@ -1,5 +1,6 @@
 ---
 status: accepted
+gates: planned
 date: 2026-09-25
 decision-makers: Qusai Abdullah
 ---
@@ -88,6 +89,10 @@ Laravel plus Next.js projects ([0011](0011-default-module-set.md)), that means s
 - Bad, because the BFF is security-critical code the kit must test and keep current.
 
 ### Confirmation
+
+> **Gates: planned.** The rules this record governs stay REVIEW until their gates ship. A FORCED
+> or GUARDED label below is the level a rule reaches when its gate ships with its fixtures
+> ([0004](0004-fail-then-pass.md)).
 
 - Vitest cases call the shipped URL builder and proxy with `..`, `.`, a decoded `a/../..`, `..\x`,
   a double-encoded `%2e%2e`, an empty segment and query or fragment injection

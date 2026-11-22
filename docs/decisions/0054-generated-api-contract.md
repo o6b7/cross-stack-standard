@@ -1,5 +1,6 @@
 ---
 status: accepted
+gates: planned
 date: 2026-09-25
 decision-makers: Qusai Abdullah
 ---
@@ -80,6 +81,10 @@ client library the project already has.
   ([0053](0053-rfc-9457-problem-details.md)).
 
 ### Confirmation
+
+> **Gates: planned.** The rules this record governs stay REVIEW until their gates ship. A FORCED
+> or GUARDED label below is the level a rule reaches when its gate ships with its fixtures
+> ([0004](0004-fail-then-pass.md)).
 
 - In a repository holding backend and client, a CI job exports the document, regenerates the types
   and runs `git diff --exit-code`. FORCED.
