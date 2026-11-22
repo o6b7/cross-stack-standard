@@ -20,7 +20,8 @@ read-only task. `${CLAUDE_PLUGIN_ROOT}` below is the installed plugin.
 - **Honest labels.** A rule counts as gate-enforced only when `${CLAUDE_PLUGIN_ROOT}/data/rules.json`
   labels it FORCED or GUARDED. A REVIEW rule that the code follows is "followed", never "passed".
   Today only the plugin's hook gates are GUARDED (PROC-013, PROC-022, PROC-026, PROC-030, SEC-074,
-  SEC-075); every other rule is REVIEW: guidance with a planned gate.
+  SEC-075); every other rule is REVIEW: guidance with a planned gate when it has a `gate` entry,
+  and checked in review by design when its `gate` is null.
 - **Cite IDs, not paraphrases.** Use the rule ID and its registry title.
 
 ## Step 1: Establish the scope
@@ -50,7 +51,7 @@ read-only task. `${CLAUDE_PLUGIN_ROOT}` below is the installed plugin.
    const scope = (t) => t === "shared" || tracks.has(t) || (t === "client" && (tracks.has("web") || tracks.has("mobile")));
    const applies = rules.filter((r) => scope(r.track) && r.tier <= tier && (r.module === null || on(r.module)) && (!r.profiles || r.profiles.includes(profile)));
    for (const r of applies.filter((r) => r.defaultEnabled !== false)) {
-     const gate = r.gate ? (r.enforcement === "REVIEW" ? "planned " : "") + r.gate.kind + ":" + r.gate.id : "-";
+     const gate = r.gate ? (r.enforcement === "REVIEW" ? "planned " : "") + r.gate.kind + ":" + r.gate.id : "review by design";
      console.log([r.id, r.track, "tier " + r.tier, r.module || "-", r.enforcement, gate, r.title].join("\t"));
    }
    const off = applies.filter((r) => r.defaultEnabled === false).map((r) => r.id);
@@ -120,7 +121,8 @@ Summary: <a> gates passed, <b> gates failed, <c> followed, <d> violated, <e> not
   rules. If the rule data carries an `invariant` number, group every Tier-1 rule by it.
 - **Then one section per scope** in this order: Laravel, Web, Client (web and mobile), Mobile,
   Shared, and within each, module rules under a sub-heading per module.
-- **Level** is the registry label; write "REVIEW (gate planned)" for REVIEW rules.
+- **Level** is the registry label; write "REVIEW (gate planned)" for a REVIEW rule with a `gate`
+  entry and "REVIEW (by design)" for one whose `gate` is null.
 - **End with** the violations worth fixing first (security and Tier-1 before the rest), each with
   its rule ID and location, and the rules that could not be assessed.
 

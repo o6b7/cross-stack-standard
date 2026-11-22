@@ -5,7 +5,9 @@ layering, models, lists, jobs, files and logging. Rules marked Tier 1 apply to e
 the Laravel track; the others apply once the project declares Tier 2. Module rules live in their own
 references: [api-contract.md](api-contract.md) (response path, problem details, the OpenAPI export),
 [tenancy.md](tenancy.md), [i18n-rtl.md](i18n-rtl.md) and, for the observability module planned after
-1.0, [security.md](security.md).
+1.0, [security.md](security.md). A rule marked _off by default_ applies only once the project
+switches it on. The manifest has no per-rule switch yet, so treat such a rule, and the parts of the
+patterns below that name it, as advice unless the user asks for it.
 
 ## Rules
 
@@ -168,9 +170,11 @@ final class SubmitOrder // App\Actions, in a file that declares strict_types=1
 }
 ```
 
-**Routing** ([ADR 0042][0042]): `apiPrefix: 'api/v1'` in `withRouting()`; `Route::apiResource()` for
-kebab-case plural resources; a state transition is `POST /api/v1/orders/{order}/submit` served by an
-invokable controller that calls the transition's Action. GET and HEAD never change state.
+**Routing** ([ADR 0042][0042]): every route goes to a controller action, and GET and HEAD never
+change state. With the off-by-default URI rules on: `apiPrefix: 'api/v1'` in `withRouting()`
+(BE-015); `Route::apiResource()` for kebab-case plural resources, and a state transition as
+`POST /api/v1/orders/{order}/submit` served by an invokable controller that calls the transition's
+Action (BE-016).
 
 **Resources** ([ADR 0045][0045]): `OrderItemResource::collection($this->whenLoaded('items'))` for
 collections; `$this->whenLoaded('customer', fn () => new CustomerResource($this->customer))` for a
@@ -180,20 +184,21 @@ Resource instead of an inline array for a nested model.
 **Models and enums** ([ADR 0046][0046], [ADR 0047][0047]): explicit `$fillable`, or
 `$guarded = ['id']` only together with the server-owned-field middleware, a `creating` hook and
 validated-only writes (SEC-014); casts
-in `casts()`; status-like columns cast to string-backed enums in `App\Enums` and compared by case;
+in `casts()` (BE-041, off by default); status-like columns cast to string-backed enums in `App\Enums` and compared by case;
 no labels or colors on the wire; eager-load lists as model constants; generated codes from a
 sequence or an insert that retries on `UniqueConstraintViolationException`, never `max() + 1`.
 
 **Lists** ([ADR 0049][0049]): every index paginates; `per_page` is validated and clamped, falling
-back to the default; declared filters and sorts only, unknown keys answered with 400. If
+back to the default; declared filters and sorts only, with unknown keys answered with 400 once
+BE-056 (off by default) is on. If
 `spatie/laravel-query-builder` is installed it is the idiom; otherwise a `when()` chain over
 validated parameters.
 
 **Jobs** ([ADR 0055][0055]): mail and notifications implement `ShouldQueue`; jobs receive
 identifiers (a model counts), never the request, the guard's user or a closure; each job declares
 `tries` or `retryUntil()`, a backoff and a timeout below the connection's `retry_after`; jobs are
-idempotent and re-check state; `queue:prune-failed` is scheduled; `failed()` tells the user a result
-is not coming.
+idempotent and re-check state; `queue:prune-failed` is scheduled; with BE-089 (off by default),
+`failed()` tells the user a result is not coming.
 
 **Logging** ([ADR 0088][0088]): `Log::info('Order submitted', ['order_id' => $order->id])`: a
 constant message, identifiers in the context, never models or row dumps; a redaction processor on
@@ -208,8 +213,8 @@ each name starting with its rule ID in brackets; Larastan at level 8 for greenfi
 `force="true"`; route-coverage and policy-ability meta-tests; scenario tests named after the
 invariant they protect.
 
-**Rate limits and status codes** ([ADR 0050][0050]): a named limiter on every unauthenticated route
-and every mutating authenticated route, strict attempt caps on login and password routes, and the
+**Rate limits and status codes** ([ADR 0050][0050]): a named limiter on every unauthenticated route,
+and on every mutating authenticated route once SEC-007 (off by default) is on; strict attempt caps on login and password routes, and the
 throttle headers kept so `Retry-After` reaches the client. The status vocabulary is in
 [api-contract.md](api-contract.md); failed logins get one generic answer whatever the cause.
 

@@ -54,6 +54,15 @@ Security. A release renames that section to the version and its date.
 
 ### Fixed
 
+- The skills no longer contradict themselves or the data. The Laravel reference marks the parts
+  of its patterns that rest on rules off by default (BE-015, BE-016, BE-041, BE-056, BE-089,
+  SEC-007), and the working procedure no longer makes the off-by-default PROC-020 a step of every
+  change. The CLAUDE.md block and the skill agree on when to run the full `check` besides
+  `check:fast`. The tiers and security references name the GUARDED rules they list instead of
+  calling every rule REVIEW, `audit` labels the 58 rules without a planned gate "REVIEW (by
+  design)", `doctor` and `new-project` state the GUARDED hook rules as `adopt` does, and the
+  adoption reference no longer says `adopt` denies edits to allowlists: the team settings deny only
+  baselines, and the PreToolUse hook and CODEOWNERS protect allowlists.
 - Six decision records whose rules have no gate of their own (0011, 0012, 0013, 0017, 0037 and 0072) no longer describe checks that have not shipped as running, and ADR 0001's Confirmation
   matches `check-registry`: a missing decision record fails every rule, not only a gated one.
 - The README, FAQ and release guide state the measured always-on context cost again: about 1,480

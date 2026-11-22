@@ -170,16 +170,17 @@ tier-2 rules in each track reference.
 
 Follow these steps on every change ([ADR 0014][0014]).
 
-1. **Name the rule.** State the pattern or rule ID you are following, in your plan and in the pull
-   request (PROC-020).
+1. **Name the rule.** State the pattern or rule ID you are following in your plan. Cite the same
+   IDs in the pull request when the project's template asks for them (PROC-028); requiring them in
+   every pull request is PROC-020, which is off by default.
 2. **Unknown territory.** When no rule covers the change, or a reference says to stop and ask: read
    the installed library's documentation, name two options with their trade-offs, stop and ask the
    user, then record the outcome as an ADR.
 3. **Self-check before claiming done** (PROC-021):
    - re-read the whole diff;
-   - run the project's check scripts: `check:fast`, and the full `check` when the change warrants it
-     (Composer and/or npm, per track); if the project defines neither, run the checks it has and say
-     which;
+   - run the project's check scripts (Composer and/or npm, per track): `check:fast`, and the full
+     `check` when the change touches more than one layer, a gate file, a migration or security
+     plumbing; if the project defines neither, run the checks it has and say which;
    - paste their real output verbatim;
    - never claim a check passed without running it; if one could not run, name it and say why.
 4. **Feedback loop.** Lint errors reported after an edit and a failing Stop gate come back to you

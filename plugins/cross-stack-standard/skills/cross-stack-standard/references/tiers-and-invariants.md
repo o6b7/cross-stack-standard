@@ -218,8 +218,10 @@ references. In a Tier-1 project, treat them as advice you may mention, never as 
 
 ## Status
 
-Today the rules in this file are REVIEW guidance: apply them, and do not describe them as
-enforced by a gate. Their gates arrive in later 0.x releases; `enforcement` in
+Three rules in this file are GUARDED by the plugin's hooks: PROC-013 and PROC-026 (asking before
+gate files change or a gate-weakening command runs) and PROC-022 (the Stop gate). The others are
+REVIEW guidance: apply them, and do not describe them as enforced by a gate. Their gates arrive in
+later 0.x releases; `enforcement` in
 `${CLAUDE_PLUGIN_ROOT}/data/rules.json` is authoritative for each ID. The invariant list itself and
 the ten-invariant cap are checked in review.
 

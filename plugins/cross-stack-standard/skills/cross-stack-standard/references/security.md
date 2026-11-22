@@ -127,8 +127,9 @@ stack-first.
 
 ## Status
 
-Today the rules in this file are REVIEW guidance: apply them, and do not describe them as
-enforced by a gate. The pinned-scanner CI step, the audit and pin checks, the storage boundaries and
+SEC-074, the prompt before a browser companion leaves the development hosts or runs an unsafe action, is
+GUARDED by the plugin's companion hook ([companions.md](companions.md)). The other rules in this
+file are REVIEW guidance today: apply them, and do not describe them as enforced by a gate. The pinned-scanner CI step, the audit and pin checks, the storage boundaries and
 the sink lint rules arrive in later 0.x releases. `enforcement` in
 `${CLAUDE_PLUGIN_ROOT}/data/rules.json` is authoritative for each ID.
 

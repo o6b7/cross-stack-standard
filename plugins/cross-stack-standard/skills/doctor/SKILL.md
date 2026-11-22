@@ -140,6 +140,7 @@ What each companion does on the network, stated plainly:
 
 Give the counts (failed, warnings, passed, skipped), the fixes in order of importance, and for
 each fix the exact command. Ask before running any command that installs something or changes a
-file (`lefthook install`, a plugin install or disable, an edit to settings, removing an old copy). End with the honest status: the
-Standard's rules for application code are REVIEW guidance until their gates ship, while the
-plugin's hooks run whenever the project has not opted out.
+file (`lefthook install`, a plugin install or disable, an edit to settings, removing an old copy). End with the honest status: only
+the rules the plugin's hooks enforce are GUARDED (PROC-013, PROC-022, PROC-026, PROC-030, SEC-074,
+SEC-075), and those hooks run whenever the project has not opted out; every other rule, all of
+those for application code included, is REVIEW guidance.

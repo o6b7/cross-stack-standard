@@ -324,7 +324,7 @@ the user, with the fix.
    plugin's hooks enforce are GUARDED (PROC-013, PROC-022, PROC-026, PROC-030, SEC-074, SEC-075):
    the confirmation prompt before gate files are edited, the fast gate at the end of a turn once
    the project defines a `check:fast` script, and the companion gates. Every other rule is REVIEW:
-   guidance that Claude and code review apply, with a planned gate. Never say a rule is enforced
+   guidance that Claude and code review apply, with a planned gate where the rule has a `gate` entry. Never say a rule is enforced
    by a gate unless `${CLAUDE_PLUGIN_ROOT}/data/rules.json` labels it FORCED or GUARDED.
    Track gate configurations (ESLint, PHPStan, Pest architecture tests, CI workflows) are not part
    of this version, so existing violations have nothing to be baselined against yet; they arrive

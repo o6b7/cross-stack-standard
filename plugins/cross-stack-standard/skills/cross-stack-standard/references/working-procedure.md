@@ -58,8 +58,9 @@ prove the result with real output, keep duplication honest and keep exceptions e
 ## The procedure
 
 1. **Name the rule.** Before writing, say which pattern or rule ID the change follows ("thin
-   controller per BE-030, authorized once per BE-021"). The pull request names the same IDs or ADRs,
-   and its template asks for them (PROC-020, PROC-028).
+   controller per BE-030, authorized once per BE-021"). The pull request names the same IDs or ADRs
+   when its template asks for them (PROC-028, Tier 2); requiring them in every pull request is
+   PROC-020, which is off by default.
 2. **Unknown territory.** No rule covers the change, the change needs a new dependency, or a
    reference names a stop-and-ask trigger (for example forms with more than about fifteen fields, or
    multi-step forms, [ADR 0067][0067]):

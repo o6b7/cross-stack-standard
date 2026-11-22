@@ -136,7 +136,8 @@ release tag (PROC-004):
 
 Claude Code applies a repository's marketplace settings only after the workspace-trust dialog.
 `adopt` also merges permission rules there (`permissions.ask` for gate configurations,
-`permissions.deny` for baselines and allowlists), because a plugin cannot ship permission rules.
+`permissions.deny` for baselines), because a plugin cannot ship permission rules. Allowlists and CI
+workflows are protected by the PreToolUse hook and CODEOWNERS instead.
 
 ## Opting out
 
