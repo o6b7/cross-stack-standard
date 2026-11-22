@@ -4479,9 +4479,13 @@
     {
       "id": "SEC-002",
       "targetEnforcement": "GUARDED",
-      "summary": "A route-table test maps every GET and HEAD route to an index, show or allowlisted read-only action, because RFC 9110 defines both methods as safe and browsers, caches and crawlers send them without the user's intent, so a state-changing GET invites request forgery.",
-      "adoption": "Allowlist: a read-only GET action that is not index or show gets a dated entry in .cross-stack/allowlists/SEC-002.json naming its route; the kit ships entries for the signed email-verification route and any GET logout route.",
-      "evasions": ["a write performed inside an index or show action"],
+      "summary": "A route-table test over the routes the app registers when the tests boot it maps every GET and HEAD route whose action the app defines, except the fallback route, to index or show, or on a web route to the create or edit form of Route::resource(), as RFC 9110 makes both methods safe and browsers, caches and crawlers send them unprompted, so a state-changing GET invites forgery.",
+      "adoption": "Allowlist: a GET route that changes state by design, such as a signed email-verification link, or a read-only action under another name gets a dated entry in .cross-stack/allowlists/SEC-002.json that names it by its method and its URI as route:list shows it.",
+      "evasions": [
+        "a write performed inside an action the gate accepts: index or show, create or edit on a web route, or the fallback route's action",
+        "a route registered only outside the testing environment or behind a setting the tests leave off",
+        "a route whose action lives in a Composer package"
+      ],
       "configurable": [],
       "decision": {
         "number": "0042",
@@ -4521,7 +4525,7 @@
       "configurable": [
         {
           "key": "rules.SEC-005.publicRoutes",
-          "declared": false
+          "declared": true
         }
       ],
       "decision": {
@@ -4533,18 +4537,22 @@
     },
     {
       "id": "SEC-005",
-      "targetEnforcement": "FORCED",
-      "summary": "A route-table test over the resolved middleware stack (global plus gathered route middleware, groups expanded, a non-empty route set asserted) requires the configured authentication middleware on every API route outside the public allowlist, and an unauthenticated request gets 401.",
-      "adoption": "Allowlist: the shipped default list holds the framework's public routes (health, sanctum/csrf-cookie, broadcasting/auth) so a fresh install passes; brownfield public routes get dated entries.",
-      "evasions": [],
+      "targetEnforcement": "GUARDED",
+      "summary": "A route-table test requires an authentication middleware in the resolved stack (global plus route middleware, groups expanded) of every API route that is not public by design, sends a JSON request without credentials through that stack, which must get 401 before the action, and fails when the app registers no API route.",
+      "adoption": "Allowlist: the framework's own public routes pass as installed, the app lists its public-by-design routes such as login in rules.SEC-005.publicRoutes, and a route that should require authentication but does not yet gets a dated entry in .cross-stack/allowlists/SEC-005.json.",
+      "evasions": [
+        "a route registered only outside the testing environment or behind a setting the tests leave off",
+        "an API route outside the api middleware group whose URI does not start with api/",
+        "an authentication middleware that lets some requests without credentials through, though not the bare JSON request the test sends"
+      ],
       "configurable": [
         {
           "key": "rules.SEC-005.authMiddleware",
-          "declared": false
+          "declared": true
         },
         {
           "key": "rules.SEC-005.publicRoutes",
-          "declared": false
+          "declared": true
         }
       ],
       "decision": {
@@ -4557,16 +4565,21 @@
     {
       "id": "SEC-006",
       "targetEnforcement": "GUARDED",
-      "summary": "A route-table test over the resolved middleware stack requires a middleware derived from the framework's ThrottleRequests on every API route without authentication, resolves each named limiter through the RateLimiter and fails on Limit::none() or no limit, with exceptions only through dated allowlist entries.",
-      "adoption": "Allowlist: reads the same shipped public-route list as SEC-005, so the framework's own public routes do not fail a fresh install.",
+      "summary": "A route-table test requires a middleware derived from ThrottleRequests on every API route without authentication, public-by-design routes included, resolves its limit for a request without credentials as the framework does, named limiters through the RateLimiter, and fails on Limit::none(), on a decay under one second, which never throttles, on no limit and on a limiter that is not defined.",
+      "adoption": "Allowlist: the framework's own public routes are left out, so a fresh install passes, and a route that has no rate limit yet, such as a webhook that checks a signature instead, gets a dated entry in .cross-stack/allowlists/SEC-006.json.",
       "evasions": [
         "a finite limit set so high that it never throttles",
-        "a limiter key callback that gives every request its own bucket"
+        "a limiter key callback that gives every request its own bucket",
+        "a limiter that sets a limit for the request the test sends but none for others",
+        "a limit whose after callback counts no response",
+        "a subclass of the framework's ThrottleRequests that changes how it counts or limits requests",
+        "a route registered only outside the testing environment or behind a setting the tests leave off",
+        "an API route outside the api middleware group whose URI does not start with api/"
       ],
       "configurable": [
         {
-          "key": "rules.SEC-005.publicRoutes",
-          "declared": false
+          "key": "rules.SEC-005.authMiddleware",
+          "declared": true
         }
       ],
       "decision": {

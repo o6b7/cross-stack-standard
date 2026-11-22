@@ -1,0 +1,5 @@
+{
+  "$schema": "../../../../../schemas/fixture.schema.json",
+  "description": "Brownfield and the gate's scope. routes/api.php serves the orders resource behind auth:sanctum, which answers a request without credentials with 401; login, which rules.SEC-005.publicRoutes in the manifest lists as public by design; and GET api/v1/reports, which a legacy client still calls without a token and which a dated entry in .cross-stack/allowlists/SEC-005.json excuses. The framework's health route and Sanctum's CSRF-cookie route are neither in the api group nor under api/, so the rule leaves them out. The entry is dated far ahead so that the fixture never expires; check-allowlists would refuse that date in a project.",
+  "hosts": ["laravel"]
+}

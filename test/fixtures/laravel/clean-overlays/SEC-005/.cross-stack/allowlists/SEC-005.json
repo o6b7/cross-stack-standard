@@ -1,0 +1,11 @@
+{
+  "rule": "SEC-005",
+  "entries": [
+    {
+      "match": "GET api/v1/reports",
+      "reason": "The legacy reporting client sends no token yet; the route moves behind auth:sanctum when the client does.",
+      "expires": "2999-12-31",
+      "owner": "maintainers"
+    }
+  ]
+}

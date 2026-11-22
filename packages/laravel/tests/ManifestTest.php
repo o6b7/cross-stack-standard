@@ -146,6 +146,48 @@ describe('allowlistsDir', function () {
     ]);
 });
 
+describe('ruleStrings', function () {
+    $pattern = '/^[A-Z]+ \S+$/D';
+
+    it('reads a rule option that lists strings', function () use ($pattern) {
+        $root = project(['.cross-stack/standard.json' => manifest([
+            'rules' => ['SEC-005' => ['publicRoutes' => ['POST api/login', 'GET api/status']]],
+        ])]);
+
+        expect(Manifest::load($root)->ruleStrings('SEC-005', 'publicRoutes', $pattern))
+            ->toBe(['POST api/login', 'GET api/status']);
+    });
+
+    it('is empty when the manifest does not set the option', function (mixed $rules) use ($pattern) {
+        $root = project(['.cross-stack/standard.json' => manifest($rules === 'none' ? [] : ['rules' => $rules])]);
+
+        expect(Manifest::load($root)->ruleStrings('SEC-005', 'publicRoutes', $pattern))->toBe([]);
+    })->with([
+        'no rules' => ['none'],
+        'no rule options' => [new stdClass],
+        'no entry for the rule' => [['SEC-006' => ['publicRoutes' => ['POST api/login']]]],
+        'no such option' => [['SEC-005' => ['authMiddleware' => ['App\Auth']]]],
+        'an empty list' => [['SEC-005' => ['publicRoutes' => []]]],
+    ]);
+
+    it('fails on a setting the schema refuses', function (mixed $rules, string $message) use ($pattern) {
+        $root = project(['.cross-stack/standard.json' => manifest(['rules' => $rules])]);
+
+        expect(fn () => Manifest::load($root)->ruleStrings('SEC-005', 'publicRoutes', $pattern))
+            ->toThrow(ConfigurationError::class, $message);
+    })->with([
+        'rules that are not an object' => [['SEC-005'], 'rules must be an object'],
+        'rules that are null' => [null, 'rules must be an object'],
+        "a rule's entry that is not an object" => [['SEC-005' => ['POST api/login']], 'rules.SEC-005 must be an object'],
+        'an option that is not a list' => [['SEC-005' => ['publicRoutes' => 'POST api/login']], 'rules.SEC-005.publicRoutes must be a list'],
+        'an option that is an object' => [['SEC-005' => ['publicRoutes' => ['a' => 'POST api/login']]], 'rules.SEC-005.publicRoutes must be a list'],
+        'an item that is not a string' => [['SEC-005' => ['publicRoutes' => ['POST api/login', 7]]], 'rules.SEC-005.publicRoutes[1] must be a string'],
+        'an item the pattern refuses' => [['SEC-005' => ['publicRoutes' => ['post api/login']]], 'rules.SEC-005.publicRoutes[0] must be a string that matches'],
+        'an item with a trailing newline' => [['SEC-005' => ['publicRoutes' => ["POST api/login\n"]]], 'rules.SEC-005.publicRoutes[0] must be a string that matches'],
+        'an item named twice' => [['SEC-005' => ['publicRoutes' => ['POST api/login', 'POST api/login']]], 'names POST api/login twice'],
+    ]);
+});
+
 describe('relativePath', function () {
     it('names a path inside the project relative to its root', function () {
         $root = project(['.cross-stack/standard.json' => manifest(), 'api/app/Models/User.php' => '']);

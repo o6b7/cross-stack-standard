@@ -109,6 +109,34 @@ Security. A release renames that section to the version and its date.
 - Decision record 0111 (proposed): BE-001 reads strict types with PHP's tokenizer instead of
   Pest's `toUseStrictTypes()`, which misses files of functions and misnamed classes, accepts a
   declaration inside a string and lets a comment switch it off.
+- The Laravel kit's route gates, Pest tests that `adopt` does not install yet:
+  `tests/Feature/CrossStackStandard/SafeMethodsTest.php` (SEC-002), `AuthenticationTest.php`
+  (SEC-005) and `RateLimitsTest.php` (SEC-006). Each reads the routes the app registers when the
+  tests boot it, with each route's middleware resolved as the framework resolves it, groups and
+  aliases expanded, and names each route by its method and its URI as `route:list` shows them, with
+  the domain of a route that has one. SEC-002 fails a GET or HEAD route whose action the app defines
+  and is not `index` or `show`, or on a web route `create` or `edit`, the forms of
+  `Route::resource()`; it leaves out the fallback route. SEC-005 requires an authentication
+  middleware on every API route that is not public by design, sends each such route a JSON request
+  without credentials, which must get 401 before the action, and fails when the app registers no API
+  route. SEC-006 requires a throttle whose limit is bounded for a request without credentials on
+  every unauthenticated API route, resolves named limiters as the framework does, and fails on
+  `Limit::none()`, on a decay under one second, which the framework never counts, and on a limiter
+  that is not defined. The gate package gains `RouteEntry`, `SafeMethods`, `Authentication` and
+  `RateLimits`, and `Manifest::ruleStrings()` for a rule's options. `laravel-gates.test.mjs` runs
+  the three tests on 52 more variants. The Laravel fixture host serves `GET api/user` from a
+  controller behind `auth:sanctum`, as an app that ran `install:api` and adopted the kit would, so a
+  work directory with no fixture layers passes every kit gate.
+- A `rules` block in the manifest for options of individual rules, each added with the gate that
+  reads it. The first two are SEC-005's: `rules.SEC-005.publicRoutes`, the API routes that are
+  public by design, such as login, each as its method and URI, and `rules.SEC-005.authMiddleware`,
+  the project's own authentication middleware, which SEC-006 reads too. `check-standard-config`
+  validates both, and the gate package refuses exactly the values it reports.
+- Decision record 0112 (proposed): the route gates read Laravel's route table, a web route's GET may
+  map to the create and edit forms of a resource, routes that are public by design are listed in the
+  manifest instead of a dated allowlist, the framework's own public routes, redirects included, are
+  recognised by their actions, and SEC-002, SEC-005 and SEC-006 are GUARDED. It amends 0042, 0043
+  and 0050.
 - A `kit` field in a fixture host's `host.json`: kit files that the fixture runner copies into
   every work directory after the host's own, so fixture runs use the files the kit ships. The
   fingerprint of each result covers the whole kit directory the host copies from.
@@ -129,6 +157,21 @@ Security. A release renames that section to the version and its date.
   fragment kept on purpose a dated entry. A kit gate enforces its rule only in a project that has
   its test, and `adopt` does not install the Laravel kit yet, so the docs, the skills and the
   offline rule lookup now say so: the lookup prints such a gate as "shipped in the kit".
+- Promoted: `SEC-002`, `SEC-005` and `SEC-006` (GUARDED). An existing project adopts them as
+  follows. SEC-002: a GET route that changes state by design, such as a signed email-verification
+  link, or a read-only action under another name gets a dated entry naming its method and URI; a web
+  resource's create and edit forms pass. SEC-005: the framework's own public routes pass as
+  installed, the project lists its public-by-design routes in `rules.SEC-005.publicRoutes`, and a
+  route that should require authentication but does not yet gets a dated entry. SEC-006: the
+  framework's own public routes are left out, and a route without a limit for now, such as a webhook
+  that checks a signature, gets a dated entry.
+- SEC-005 (authentication on API routes) now targets GUARDED instead of FORCED: no route-table test
+  sees a route registered only outside the tests or an API route outside both the api group and
+  `api/`, and its 401 check sends one request. Its summary and adoption note describe the gate that
+  shipped and no longer promise a shipped list of public routes. SEC-006 reads
+  `rules.SEC-005.authMiddleware` instead of the public-route list, so public-by-design routes must
+  be throttled, and lists five more evasions. SEC-002 lists two more and accepts the create and edit
+  forms of a web resource, which its title now names.
 - Tier 1 asks less of a small project (ADR 0110). PROC-005 (the stack table in the manifest) and
   PROC-009 (a decision record for each new runtime dependency) move to Tier 2, which already adds
   the decision log they write to. PROC-002 (a recorded reason for staying at Tier 1 while two tier

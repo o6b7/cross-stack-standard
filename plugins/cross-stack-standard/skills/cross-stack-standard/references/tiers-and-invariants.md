@@ -68,7 +68,7 @@ Validated input only, side-effect-free safe methods, rate limits, no raw HTML si
 checks on cookie-authenticated mutations, no internals in error bodies.
 
 - **SEC-001** Call no insecure PHP functions such as `eval`, `exec`, `md5`, `sha1`, `unserialize` or `rand`
-- **SEC-002** Map GET and HEAD routes only to index, show or allowlisted read actions
+- **SEC-002** Map GET and HEAD routes only to index, show, web create or edit, or allowlisted read actions
 - **SEC-006** Rate-limit every unauthenticated API route with a bounded limiter
 - **SEC-012** Expose no exception message, class or trace in error responses when debug is off
 - **SEC-013** Persist only validated input in write actions, never raw request input
@@ -220,12 +220,12 @@ references. In a Tier-1 project, treat them as advice you may mention, never as 
 ## Status
 
 Three rules in this file are GUARDED by the plugin's hooks: PROC-013 and PROC-026 (asking before
-gate files change or a gate-weakening command runs) and PROC-022 (the Stop gate). Four have Pest
+gate files change or a gate-weakening command runs) and PROC-022 (the Stop gate). Seven have Pest
 tests in the Laravel kit ([laravel.md](laravel.md)), which enforce them only in a project that has
-the tests: BE-001 (FORCED), SEC-001, SEC-012 and I18N-009 (GUARDED). The others are REVIEW
-guidance: apply them, and do not describe them as enforced by a gate. Their gates arrive in
-later 0.x releases; `enforcement` in
-`${CLAUDE_PLUGIN_ROOT}/data/rules.json` is authoritative for each ID. The invariant list itself and
+the tests: BE-001 (FORCED), SEC-001, SEC-002, SEC-005, SEC-006, SEC-012 and I18N-009 (GUARDED).
+The others are REVIEW guidance: apply them, and do not describe them as enforced by a gate. Their
+gates arrive in later 0.x releases; `enforcement` in `${CLAUDE_PLUGIN_ROOT}/data/rules.json` is
+authoritative for each ID. The invariant list itself and
 the ten-invariant cap are checked in review.
 
 ## Decision records

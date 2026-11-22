@@ -42,6 +42,11 @@
   },
   "allowlistsDir": ".cross-stack/allowlists",
   "allowlistMaxDays": 365,
+  "rules": {
+    "SEC-005": {
+      "publicRoutes": ["POST api/v1/login", "POST api/v1/password/forgot"]
+    }
+  },
   "stack": {
     "competingGroups": [
       {

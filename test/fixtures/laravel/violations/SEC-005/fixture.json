@@ -1,0 +1,5 @@
+{
+  "$schema": "../../../../../schemas/fixture.schema.json",
+  "description": "routes/api.php adds GET api/v1/customers outside the auth:sanctum group, so anyone can list the customers: the gate finds an API route without an authentication middleware.",
+  "hosts": ["laravel"]
+}

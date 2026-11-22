@@ -40,7 +40,7 @@ patterns below that name it, as advice unless the user asks for it.
 - **BE-015** Serve every API route under a version prefix _(off by default)_
 - **BE-016** Shape API URIs as kebab-case plural resources, with state transitions as POST sub-resource verbs _(off by default)_
 - **BE-017** Route every request to a controller action; no route closures
-- **SEC-002** Map GET and HEAD routes only to index, show or allowlisted read actions _(Tier 1)_
+- **SEC-002** Map GET and HEAD routes only to index, show, web create or edit, or allowlisted read actions _(Tier 1)_
 
 ### Requests and validation
 
@@ -176,6 +176,40 @@ change state. With the off-by-default URI rules on: `apiPrefix: 'api/v1'` in `wi
 `POST /api/v1/orders/{order}/submit` served by an invokable controller that calls the transition's
 Action (BE-016).
 
+Gate: `tests/Feature/CrossStackStandard/SafeMethodsTest.php` (SEC-002, GUARDED) reads the routes
+the app registers when the tests boot it and fails every GET or HEAD route whose action is not
+named `index` or `show`, so a closure or an invokable controller fails too. A web route may also
+map to `create` or `edit`, the forms `Route::resource()` registers; an API route may not. Routes
+whose action a Composer package defines are left out, and so is the fallback route. It cannot see
+a write inside an action it accepts, or a route registered only outside the tests; review those
+by hand. A GET that changes state by design, such as a signed email-verification link, gets a
+dated entry naming its method and URI as `route:list` shows them
+(`GET api/v1/email/verify/{id}/{hash}`) in `.cross-stack/allowlists/SEC-002.json`; a route with a
+domain is named with it (`GET {account}.example.com/settings`).
+
+**Authentication** ([ADR 0043][0043], [ADR 0112][0112]): every API route sits behind an
+authentication middleware, usually `auth:sanctum` on a route group, and answers 401 to a request
+without credentials. A route that is public by design, such as login, registration, a password
+reset or a JSON fallback (`GET api/{fallbackPlaceholder}`), is listed by its method and URI in
+`rules.SEC-005.publicRoutes` of `.cross-stack/standard.json`, and a project's own authentication
+middleware, such as an API key check that answers 401, is named in
+`rules.SEC-005.authMiddleware`:
+
+```json
+{ "rules": { "SEC-005": { "publicRoutes": ["POST api/v1/login", "POST api/v1/password/forgot"] } } }
+```
+
+Gate: `tests/Feature/CrossStackStandard/AuthenticationTest.php` (SEC-005, GUARDED) requires an
+authentication middleware in the resolved stack of every API route that is not public, sends each
+such route a JSON request without credentials, which must get 401 before the action, and fails when
+the app registers no API route. An API route is one in the `api` group or under `api/`; the
+framework's own public routes, such as the health route and the redirects of `Route::redirect()`,
+are left out. It cannot see a route registered only outside the tests or an API route outside both,
+and it sends one request, so review a middleware that lets some requests through. A listed public
+route that is not an unauthenticated API route fails it. A route that should require authentication
+but does not yet gets a dated entry naming its method and URI in
+`.cross-stack/allowlists/SEC-005.json`.
+
 **Resources** ([ADR 0045][0045]): `OrderItemResource::collection($this->whenLoaded('items'))` for
 collections; `$this->whenLoaded('customer', fn () => new CustomerResource($this->customer))` for a
 singular relation; `OrderResource::collection($paginator)` so `links` and `meta` survive; a summary
@@ -236,10 +270,30 @@ that Pint formats with PHP's tokenizer, files of functions included. A brownfiel
 loose has a dated entry naming its path in `.cross-stack/allowlists/BE-001.json` until it is
 converted; an entry that excuses no file fails the test.
 
-**Rate limits and status codes** ([ADR 0050][0050]): a named limiter on every unauthenticated route,
-and on every mutating authenticated route once SEC-007 (off by default) is on; strict attempt caps on login and password routes, and the
-throttle headers kept so `Retry-After` reaches the client. The status vocabulary is in
-[api-contract.md](api-contract.md); failed logins get one generic answer whatever the cause.
+**Rate limits and status codes** ([ADR 0050][0050], [ADR 0112][0112]): a named limiter on every
+unauthenticated route, public-by-design routes included, and on every mutating authenticated route
+once SEC-007 (off by default) is on; strict attempt caps on login and password routes, and the
+throttle headers kept so `Retry-After` reaches the client. `$middleware->throttleApi()` adds
+`throttle:api` to the api group, and Laravel defines no `api` limiter, so the app defines it:
+
+```php
+RateLimiter::for('api', fn (Request $request): Limit => Limit::perMinute(60)
+    ->by($request->user()?->id ?: $request->ip()));
+RateLimiter::for('login', fn (Request $request): Limit => Limit::perMinute(5)
+    ->by($request->string('email')->lower().'|'.$request->ip()));
+```
+
+The status vocabulary is in [api-contract.md](api-contract.md); failed logins get one generic
+answer whatever the cause.
+
+Gate: `tests/Feature/CrossStackStandard/RateLimitsTest.php` (SEC-006, GUARDED) resolves each
+throttle of every unauthenticated API route for a request without credentials, as the framework
+does, and fails a route with no throttle, one whose limits set no limit, such as `Limit::none()`
+or a decay under one second, which the framework never counts, and one whose limiter is not
+defined. It cannot judge a limit too high to matter, a key that gives every request its own bucket
+or an `after()` callback that counts no response; review those by hand. A route without a limit
+for now, such as a webhook that checks a signature instead, gets a dated entry naming its method
+and URI in `.cross-stack/allowlists/SEC-006.json`.
 
 **Unsafe functions** ([ADR 0036][0036]): no `eval`, shell execution, `unserialize` or `extract`
 in application code. Random values come from `random_int()` or `Str::random()`, and a digest that
@@ -272,8 +326,8 @@ and any-format answers. It raises no HTTP exception, so it misses the two leaks 
 
 ## Status
 
-Four rules in this file have gates, Pest tests that the Laravel kit ships: BE-001 is FORCED, and
-SEC-001, SEC-012 and I18N-009 are GUARDED, with the known evasions that
+Seven rules in this file have gates, Pest tests that the Laravel kit ships: BE-001 is FORCED, and
+SEC-001, SEC-002, SEC-005, SEC-006, SEC-012 and I18N-009 are GUARDED, with the known evasions that
 `node "${CLAUDE_PLUGIN_ROOT}/scripts/rules.mjs" show <ID>` lists. A gate enforces its rule only in
 a project that has its test, and `adopt` does not install the Laravel kit yet: check for the test
 before calling a rule enforced, and review the evasions by hand. The other rules here are REVIEW
@@ -306,6 +360,7 @@ each ID.
 - [ADR 0089][0089]: Formatter configuration is explicit and pinned; PHP declares strict types
 - [ADR 0090][0090]: CI contract: a reusable per-track workflow that runs exactly the check members
 - [ADR 0111][0111]: BE-001 reads strict types with PHP's tokenizer, not Pest's toUseStrictTypes() (proposed)
+- [ADR 0112][0112]: The route gates read Laravel's route table, and public API routes are listed in the manifest (proposed)
 
 [0004]: https://github.com/o6b7/cross-stack-standard/blob/main/docs/decisions/0004-fail-then-pass.md
 [0021]: https://github.com/o6b7/cross-stack-standard/blob/main/docs/decisions/0021-gate-file-protection.md
@@ -328,3 +383,4 @@ each ID.
 [0089]: https://github.com/o6b7/cross-stack-standard/blob/main/docs/decisions/0089-formatter-config-and-strict-types.md
 [0090]: https://github.com/o6b7/cross-stack-standard/blob/main/docs/decisions/0090-ci-contract.md
 [0111]: https://github.com/o6b7/cross-stack-standard/blob/main/docs/decisions/0111-strict-types-token-scan.md
+[0112]: https://github.com/o6b7/cross-stack-standard/blob/main/docs/decisions/0112-route-gates.md

@@ -3526,12 +3526,12 @@
     },
     {
       "id": "SEC-002",
-      "title": "Map GET and HEAD routes only to index, show or allowlisted read actions",
+      "title": "Map GET and HEAD routes only to index, show, web create or edit, or allowlisted read actions",
       "track": "laravel",
       "tier": 1,
       "invariant": 4,
       "module": null,
-      "enforcement": "REVIEW",
+      "enforcement": "GUARDED",
       "gate": {
         "kind": "pest",
         "id": "[SEC-002] GET and HEAD routes map only to read actions"
@@ -3576,7 +3576,7 @@
       "tier": 1,
       "invariant": 2,
       "module": null,
-      "enforcement": "REVIEW",
+      "enforcement": "GUARDED",
       "gate": {
         "kind": "pest",
         "id": "[SEC-005] every non-public API route requires authentication"
@@ -3591,7 +3591,7 @@
       "tier": 1,
       "invariant": 4,
       "module": null,
-      "enforcement": "REVIEW",
+      "enforcement": "GUARDED",
       "gate": {
         "kind": "pest",
         "id": "[SEC-006] every unauthenticated API route is rate-limited"

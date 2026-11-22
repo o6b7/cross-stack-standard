@@ -18,11 +18,11 @@ and proven by a passing and a failing fixture: PROC-013 and PROC-026 (asking bef
 gate-weakening commands), PROC-022 (the Stop gate), PROC-030 (lint feedback after an edit), and
 SEC-074 and SEC-075 (asking before either browser companion, Playwright MCP or Chrome DevTools
 MCP, leaves development hosts, or the Figma companion changes a file).
-Four Laravel rules have gates that `adopt` does not install yet: Pest tests in the Laravel kit
-check BE-001 (FORCED), SEC-001, SEC-012 and I18N-009 (GUARDED), and the fixture matrix proves each
-one fails on a minimal violation. The other 375 rules are REVIEW: Claude follows them through the
-skill, and `/cross-stack-standard:audit` and code review check them. The gates arrive track by
-track in 0.x releases; see the [roadmap](../ROADMAP.md).
+Seven Laravel rules have gates that `adopt` does not install yet: Pest tests in the Laravel kit
+check BE-001 (FORCED), SEC-001, SEC-002, SEC-005, SEC-006, SEC-012 and I18N-009 (GUARDED), and the
+fixture matrix proves each one fails on a minimal violation. The other 372 rules are REVIEW: Claude
+follows them through the skill, and `/cross-stack-standard:audit` and code review check them. The
+gates arrive track by track in 0.x releases; see the [roadmap](../ROADMAP.md).
 
 ### Why ship before the gates exist?
 

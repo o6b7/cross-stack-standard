@@ -1,0 +1,5 @@
+{
+  "$schema": "../../../../../schemas/fixture.schema.json",
+  "description": "routes/api.php adds GET api/v1/orders/{order}/archive, which archives the order, so a prefetcher or a link in a third-party page changes it: the gate finds a GET route mapped to an action other than index or show.",
+  "hosts": ["laravel"]
+}

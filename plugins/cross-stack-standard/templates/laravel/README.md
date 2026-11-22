@@ -34,16 +34,22 @@ passed to the preset's `ignoring()`.
 The Standard's other Pest gates, one `test()` to a file: a failing `test()` prints its own file
 around the failing line, where a neighbouring test's name would print another rule ID. A test
 under `tests/Unit/` runs without booting the app; one under `tests/Feature/` runs in the app,
-booted with `phpunit.xml`'s testing environment. The BE-001 and I18N-009 tests read the manifest
-and the rule's allowlist through the gate package and fail on an entry that excuses nothing, so
-the allowlist only shrinks; the SEC-012 test takes no entries. The PreToolUse hook protects both
+booted with `phpunit.xml`'s testing environment. Every test but SEC-012's reads the manifest and
+the rule's allowlist through the gate package and fails on an entry that excuses nothing, so the
+allowlist only shrinks; the SEC-012 test takes no entries. The route tests (SEC-002, SEC-005 and
+SEC-006) read the routes the app registers when the tests boot it, with each route's middleware
+resolved as the framework resolves it, and hand them to the gate package as `RouteEntry` values
+([ADR 0112](../../../../docs/decisions/0112-route-gates.md)). The PreToolUse hook protects both
 directories (`gate-tests`).
 
-| File                                                      | Rule     | What it checks                                                                  |
-| --------------------------------------------------------- | -------- | ------------------------------------------------------------------------------- |
-| `tests/Unit/CrossStackStandard/StrictTypesTest.php`       | BE-001   | every namespaced PHP file that Pint formats declares `strict_types=1`           |
-| `tests/Feature/CrossStackStandard/ErrorResponsesTest.php` | SEC-012  | with debug off, a server error names no exception message, class, file or trace |
-| `tests/Feature/CrossStackStandard/LocalePlumbingTest.php` | I18N-009 | with the `i18n` module off, no strings, code or schema for a second locale      |
+| File                                                      | Rule     | What it checks                                                                                                           |
+| --------------------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `tests/Unit/CrossStackStandard/StrictTypesTest.php`       | BE-001   | every namespaced PHP file that Pint formats declares `strict_types=1`                                                    |
+| `tests/Feature/CrossStackStandard/SafeMethodsTest.php`    | SEC-002  | every GET and HEAD route whose action the app defines maps to `index` or `show`, or on a web route to `create` or `edit` |
+| `tests/Feature/CrossStackStandard/AuthenticationTest.php` | SEC-005  | every API route that is not public by design authenticates, and a request without credentials gets 401                   |
+| `tests/Feature/CrossStackStandard/RateLimitsTest.php`     | SEC-006  | every unauthenticated API route has a throttle whose limit is bounded                                                    |
+| `tests/Feature/CrossStackStandard/ErrorResponsesTest.php` | SEC-012  | with debug off, a server error names no exception message, class, file or trace                                          |
+| `tests/Feature/CrossStackStandard/LocalePlumbingTest.php` | I18N-009 | with the `i18n` module off, no strings, code or schema for a second locale                                               |
 
 ## `phpstan.neon.dist`
 
@@ -96,7 +102,7 @@ with their gates, as rule CI-001 requires; `check:fast` never runs coverage
 ## `vendor/laravel/`
 
 The Laravel gate package, `o6b7/cross-stack-standard-laravel`: the classes the Laravel Pest gates
-use to read the project's manifest and allowlists, and the PHPStan extension that the Laravel
-PHPStan rules register in. The plugin build copies it from `packages/laravel/` in the Standard's
+use to read the project's manifest, its allowlists and the routes the tests hand them, and the
+PHPStan extension that the Laravel PHPStan rules register in. The plugin build copies it from `packages/laravel/` in the Standard's
 repository, so it is never edited here
 ([ADR 0017](../../../../docs/decisions/0017-vendored-gate-packages.md)).

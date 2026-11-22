@@ -4,8 +4,8 @@
  * tests, PHPStan and Pint, and a comparison with the project tool. The package's classes read the
  * manifest and the allowlists for the Pest gates while the project tool checks the same files, so
  * the two must agree on which modules are on, which directory holds the allowlists, which entries
- * are still valid and which directories are laravel track roots. laravel-probe.php answers for
- * the package.
+ * are still valid, which directories are laravel track roots and which rule settings are valid.
+ * laravel-probe.php answers for the package.
  *
  * Without PHP or `composer install` in packages/laravel, the PHP tests skip;
  * CROSS_STACK_REQUIRE_LARAVEL_PACKAGE=1, set in CI's fixtures job, turns the skip into a failure.
@@ -305,6 +305,79 @@ describe(
         if (covered) assert.deepEqual(answers[index], { root: roots[index] }, what);
         else assert.match(answers[index].error ?? "", /trackRoots\.laravel/, what);
       });
+    });
+
+    /** The package's answers for projects whose manifests set `rules` to each candidate. */
+    function routeSettings(candidates) {
+      const roots = candidates.map((rules) =>
+        project({ ".cross-stack/standard.json": manifest(rules === undefined ? {} : { rules }) }),
+      );
+      const answers = probe(roots.map((root) => ({ root, authentication: true, today: TODAY })));
+      return roots.map((root, index) => ({
+        what: JSON.stringify(candidates[index]) ?? "no rules",
+        refused: "error" in answers[index],
+        reported: checkStandardConfig({ root })
+          .findings.map((f) => f.message)
+          .filter((message) => message.startsWith("/rules")),
+      }));
+    }
+
+    test("refuses exactly the rules.SEC-005 settings check-standard-config reports", () => {
+      const candidates = [
+        undefined,
+        {},
+        { "SEC-005": {} },
+        { "SEC-005": { publicRoutes: [], authMiddleware: [] } },
+        {
+          "SEC-005": {
+            publicRoutes: [
+              "POST api/v1/login",
+              "GET api/status",
+              "OPTIONS api/{any}",
+              "QUERY api/search",
+            ],
+          },
+        },
+        { "SEC-005": { authMiddleware: ["App\\Http\\Middleware\\ApiKey", "\\App\\Auth", "_A1"] } },
+        [],
+        null,
+        "SEC-005",
+        { "SEC-005": null },
+        { "SEC-005": [] },
+        { "SEC-005": { publicRoutes: "POST api/login" } },
+        { "SEC-005": { publicRoutes: { login: "POST api/login" } } },
+        { "SEC-005": { publicRoutes: [7] } },
+        { "SEC-005": { publicRoutes: ["post api/login"] } },
+        { "SEC-005": { publicRoutes: ["CONNECT api/login"] } },
+        { "SEC-005": { publicRoutes: ["TRACE api/login"] } },
+        { "SEC-005": { publicRoutes: ["POST"] } },
+        { "SEC-005": { publicRoutes: ["POST  api/login"] } },
+        { "SEC-005": { publicRoutes: ["POST api/login\n"] } },
+        { "SEC-005": { publicRoutes: ["POST api/login", "POST api/login"] } },
+        { "SEC-005": { authMiddleware: ["auth:sanctum"] } },
+        { "SEC-005": { authMiddleware: [""] } },
+        { "SEC-005": { authMiddleware: ["1App"] } },
+        { "SEC-005": { authMiddleware: ["App\\\\Http"] } },
+        { "SEC-005": { authMiddleware: ["App\\Http\\"] } },
+        { "SEC-005": { authMiddleware: ["App\\Auth\n"] } },
+      ];
+      const results = routeSettings(candidates);
+      for (const { what, refused, reported } of results) {
+        assert.equal(refused, reported.length > 0, `${what}: ${reported.join("; ")}`);
+      }
+      const refusals = results.filter(({ refused }) => refused).length;
+      assert.ok(refusals > 0 && refusals < candidates.length, "the candidates hold both kinds");
+    });
+
+    test("leaves the settings it does not read to check-standard-config", () => {
+      const candidates = [
+        { "SEC-006": {} },
+        { "SEC-005": { publicRoutes: ["POST api/v1/login"], allowed: [] } },
+      ];
+      for (const { what, refused, reported } of routeSettings(candidates)) {
+        assert.equal(refused, false, what);
+        assert.match(reported.join("\n"), /unknown property/, what);
+      }
     });
   },
 );

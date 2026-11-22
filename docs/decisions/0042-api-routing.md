@@ -1,6 +1,6 @@
 ---
 status: accepted
-gates: planned
+gates: partial
 date: 2026-09-25
 decision-makers: Qusai Abdullah
 ---
@@ -72,9 +72,10 @@ two conventions make the route table a reliable input for gates.
 
 ### Confirmation
 
-> **Gates: planned.** The rules this record governs stay REVIEW until their gates ship. A FORCED
-> or GUARDED label below is the level a rule reaches when its gate ships with its fixtures
-> ([0004](0004-fail-then-pass.md)).
+> **Gates: partial.** SEC-002's gate has shipped; the other rules this record governs stay REVIEW
+> until theirs ship. A FORCED or GUARDED label below is the level a rule reaches when its gate
+> ships with its fixtures ([0004](0004-fail-then-pass.md)); the [rule catalog](../rules/README.md)
+> gives each rule's current label.
 
 Route-table tests in the kit's Pest suite, written against the registered routes:
 

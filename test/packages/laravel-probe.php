@@ -10,21 +10,30 @@ declare(strict_types=1);
 //   {"root": "<project root>", "modules": ["<module>", ...], "rule": "<RULE-ID>",
 //    "today": "<YYYY-MM-DD>"}                    => {"modules": {"<module>": bool, ...},
 //                                                   "allowlistsDir": "...", "matches": [...]}
+//   {"root": "<project root>", "authentication": true, "today": "<YYYY-MM-DD>"}
+//                                                => {"problems": [...]}, the API authentication
+//                                                   gate's problems for an app with no routes
 //
 // A request the package refuses answers {"error": "<the ConfigurationError message>"}.
 
+use CrossStackStandard\Laravel\Authentication;
 use CrossStackStandard\Laravel\ConfigurationError;
 use CrossStackStandard\Laravel\Manifest;
 
 require dirname(__DIR__, 2).'/packages/laravel/vendor/autoload.php';
 
-/** @var list<array{find: string}|array{root: string, modules?: list<string>, rule: string, today: string}> $requests */
+/** @var list<array{find: string}|array{root: string, authentication: true, today: string}|array{root: string, modules?: list<string>, rule: string, today: string}> $requests */
 $requests = json_decode((string) stream_get_contents(STDIN), true, 512, JSON_THROW_ON_ERROR);
 $answers = [];
 foreach ($requests as $request) {
     try {
         if (isset($request['find'])) {
             $answers[] = ['root' => Manifest::find($request['find'])->root()];
+
+            continue;
+        }
+        if (isset($request['authentication'])) {
+            $answers[] = ['problems' => Authentication::problems($request['root'], [], fn (): int => 401, $request['today'])];
 
             continue;
         }

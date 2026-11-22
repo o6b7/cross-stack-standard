@@ -1,0 +1,5 @@
+{
+  "$schema": "../../../../../schemas/fixture.schema.json",
+  "description": "Brownfield and the gate's scope. routes/api.php serves the orders resource, whose GET routes map to index and show, and cancels an order through a POST to an invokable controller; the signed email-verification link of the welcome email is a GET that changes state by design and has a dated entry in .cross-stack/allowlists/SEC-002.json. The framework's health route and Sanctum's CSRF-cookie route live in packages and are left out. The entry is dated far ahead so that the fixture never expires; check-allowlists would refuse that date in a project.",
+  "hosts": ["laravel"]
+}

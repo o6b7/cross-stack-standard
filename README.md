@@ -5,8 +5,8 @@ React Native apps, available as a Claude Code plugin and a portable Agent Skill.
 
 > **Status: early release (0.x).** The plugin, its hooks and skills, and the full catalog of 385
 > rules are in place, but no gate checks your application code yet. Six rules are enforced today,
-> all of them by the plugin's own Claude Code hooks. Four Laravel rules have Pest tests in the
-> Laravel kit, proven against fixtures, which `adopt` does not install yet. The other 375 are
+> all of them by the plugin's own Claude Code hooks. Seven Laravel rules have Pest tests in the
+> Laravel kit, proven against fixtures, which `adopt` does not install yet. The other 372 are
 > guidance that Claude follows and reviewers check until their track's gates ship. See
 > [what is enforced today](#what-is-enforced-today) and the [roadmap](ROADMAP.md).
 
@@ -16,7 +16,7 @@ React Native apps, available as a Claude Code plugin and a portable Agent Skill.
 | --------------------------------------------------------------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | How Claude works in your repository: the plugin's hooks         | Yes         | 6 GUARDED: asking before gate files or gate-weakening commands change (PROC-013, PROC-026), the Stop gate that runs your `check:fast` script (PROC-022), lint feedback after each edit (PROC-030), and asking before risky browser or Figma companion actions (SEC-074, SEC-075) |
 | The project tool: manifest and allowlist validation             | Runs        | 2 REVIEW: the checks ship and pass their fixtures, and their rules (PROC-001, PROC-014) are promoted once a track's `check` chain runs them                                                                                                                                      |
-| Your application code: Laravel, Next.js and Expo                | Not yet     | 4 with Pest tests in the Laravel kit that `adopt` does not install yet: BE-001 (FORCED), SEC-001, SEC-012 and I18N-009 (GUARDED). 331 REVIEW (Laravel 147, web 88, mobile 52, web and mobile 44); gates land track by track                                                      |
+| Your application code: Laravel, Next.js and Expo                | Not yet     | 7 with Pest tests in the Laravel kit that `adopt` does not install yet: BE-001 (FORCED), SEC-001, SEC-002, SEC-005, SEC-006, SEC-012 and I18N-009 (GUARDED). 328 REVIEW (Laravel 144, web 88, mobile 52, web and mobile 44); gates land track by track                           |
 | Everything else every project shares: secrets, supply chain, CI | Not yet     | 42 REVIEW                                                                                                                                                                                                                                                                        |
 
 The Stop gate runs your project's own `check:fast` script. Until the kit ships its gate
@@ -40,7 +40,7 @@ for a guarantee.
 A rule is labelled FORCED or GUARDED only when its gate ships and its violation fixture has been
 seen failing in CI ([ADR 0002](docs/decisions/0002-gates-over-guidelines.md),
 [ADR 0004](docs/decisions/0004-fail-then-pass.md)). Every rule also records a **target**: the
-label it reaches once its gate lands. Today one rule is FORCED, nine are GUARDED and every other
+label it reaches once its gate lands. Today one rule is FORCED, twelve are GUARDED and every other
 rule is REVIEW; see [Rule catalog](#rule-catalog) and [How enforcement works](docs/enforcement.md).
 
 Laravel Boost, the Next.js agent docs and Expo's agent skills teach a coding agent its framework.
@@ -176,14 +176,14 @@ plugin's hooks still run.
 
 ## What you get per track
 
-| Track                             | Scope                                                                  | Gates and tools (planned)                                                                                                                                                      | Status today                                                                                                                              |
-| --------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| [Laravel](docs/tracks/laravel.md) | JSON API: layering, validation, authorization, API contract, tenancy   | Pest architecture presets and tests, custom PHPStan rules on Larastan with a shrink-only baseline, framework-reflection tests, Pint, jscpd, `composer audit`                   | 151 rules: BE-001 FORCED and SEC-001, SEC-012 and I18N-009 GUARDED by Pest tests in the kit that `adopt` does not install yet; 147 REVIEW |
-| [Web](docs/tracks/web.md)         | Next.js 16 App Router: layers, server state, env, BFF auth, a11y, i18n | ESLint with strict type-checked typescript-eslint and the Standard's own ESLint plugin, dependency-cruiser, Vitest architecture tests, knip, jscpd, Prettier, Playwright + axe | 88 web rules plus 44 shared web and mobile rules, all REVIEW; gates planned                                                               |
-| [Mobile](docs/tracks/mobile.md)   | Expo: folder contract, storage, API client, RTL contract               | ESLint with eslint-config-expo and the Standard's own plugin, dependency-cruiser, Jest tests, i18n parity checker                                                              | 52 mobile rules plus 44 shared web and mobile rules, all REVIEW; gates planned                                                            |
-| All tracks                        | Secrets, supply chain, exceptions, CI, working procedure               | gitleaks, dependency audits, lefthook, commitlint, reusable CI workflows, the project tool `.cross-stack/bin/cross-stack.mjs`                                                  | Shared: 50 rules, 6 GUARDED and 44 REVIEW; the project tool's manifest and allowlist checks ship                                          |
-| Agent Skills layer                | Provider-neutral instructions and rule references                      | `skills/cross-stack-standard/`                                                                                                                                                 | Available to Gemini CLI, Codex and other Agent Skills hosts; no Claude-specific hooks or commands                                         |
-| Claude Code layer                 | Detection, per-edit feedback, fast gate, gate-file protection          | The plugin's six hook events, seven skills and one agent                                                                                                                       | Hooks and skills ship; four core rules and SEC-074 / SEC-075 for companion consent are GUARDED by CI fixtures                             |
+| Track                             | Scope                                                                  | Gates and tools (planned)                                                                                                                                                      | Status today                                                                                                                                                         |
+| --------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Laravel](docs/tracks/laravel.md) | JSON API: layering, validation, authorization, API contract, tenancy   | Pest architecture presets and tests, custom PHPStan rules on Larastan with a shrink-only baseline, framework-reflection tests, Pint, jscpd, `composer audit`                   | 151 rules: BE-001 FORCED and SEC-001, SEC-002, SEC-005, SEC-006, SEC-012 and I18N-009 GUARDED by Pest tests in the kit that `adopt` does not install yet; 144 REVIEW |
+| [Web](docs/tracks/web.md)         | Next.js 16 App Router: layers, server state, env, BFF auth, a11y, i18n | ESLint with strict type-checked typescript-eslint and the Standard's own ESLint plugin, dependency-cruiser, Vitest architecture tests, knip, jscpd, Prettier, Playwright + axe | 88 web rules plus 44 shared web and mobile rules, all REVIEW; gates planned                                                                                          |
+| [Mobile](docs/tracks/mobile.md)   | Expo: folder contract, storage, API client, RTL contract               | ESLint with eslint-config-expo and the Standard's own plugin, dependency-cruiser, Jest tests, i18n parity checker                                                              | 52 mobile rules plus 44 shared web and mobile rules, all REVIEW; gates planned                                                                                       |
+| All tracks                        | Secrets, supply chain, exceptions, CI, working procedure               | gitleaks, dependency audits, lefthook, commitlint, reusable CI workflows, the project tool `.cross-stack/bin/cross-stack.mjs`                                                  | Shared: 50 rules, 6 GUARDED and 44 REVIEW; the project tool's manifest and allowlist checks ship                                                                     |
+| Agent Skills layer                | Provider-neutral instructions and rule references                      | `skills/cross-stack-standard/`                                                                                                                                                 | Available to Gemini CLI, Codex and other Agent Skills hosts; no Claude-specific hooks or commands                                                                    |
+| Claude Code layer                 | Detection, per-edit feedback, fast gate, gate-file protection          | The plugin's six hook events, seven skills and one agent                                                                                                                       | Hooks and skills ship; four core rules and SEC-074 / SEC-075 for companion consent are GUARDED by CI fixtures                                                        |
 
 The Claude Code hooks already do their work: SessionStart names the project's tracks and tier, and
 PreToolUse asks before an edit or shell command touches a gate file. In an adopted project,
@@ -299,7 +299,7 @@ adopt; the [FAQ](docs/faq.md#does-this-send-my-code-anywhere) lists every endpoi
 and the switches that turn each one off.
 
 **Is anything enforced today?** Not in your application code yet. The hooks run, and the project
-tool validates the manifest and allowlists. Six rules are GUARDED by those hooks. The first four
+tool validates the manifest and allowlists. Six rules are GUARDED by those hooks. The first seven
 Laravel gates are Pest tests in the Laravel kit, which `adopt` does not install yet; the gates for
 your Laravel, Next.js and Expo code arrive track by track in 0.x releases ([ROADMAP](ROADMAP.md)).
 

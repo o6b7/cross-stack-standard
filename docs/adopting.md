@@ -9,8 +9,8 @@ upgrade), [ADR 0010](decisions/0010-opt-in-modules.md) (modules) and
 
 > **What adopting installs today.** It records how the project adopted the Standard and sets up the
 > Claude Code side: the manifest, the project tool, the managed `CLAUDE.md` block, path-scoped rule
-> files and permission rules. Six rules are GUARDED by shipped hooks. Four Laravel rules have Pest
-> tests in the Laravel kit, which adopting does not copy yet, and the remaining 375 are REVIEW, so
+> files and permission rules. Six rules are GUARDED by shipped hooks. Seven Laravel rules have Pest
+> tests in the Laravel kit, which adopting does not copy yet, and the remaining 372 are REVIEW, so
 > the active agent follows them through the skill and review checks them. No gate configuration
 > for your code is copied yet: the track gate configurations (ESLint, dependency-cruiser, Pest
 > architecture tests, PHPStan rules, CI workflows) arrive with their gates in 0.x releases, and

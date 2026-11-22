@@ -4,9 +4,9 @@ This guide takes a project from nothing to a first session under the Cross-Stack
 takes a few minutes. For the full adoption options (brownfield baselines, tiers, modules), read
 [Adopting](adopting.md) next.
 
-> **This is an early release.** Six rules are GUARDED by shipped hooks, four Laravel rules have Pest
-> tests in the Laravel kit that `adopt` does not install yet, and 375 are REVIEW guidance; no gate
-> checks your application code yet, and the track gates land in later 0.x releases. The
+> **This is an early release.** Six rules are GUARDED by shipped hooks, seven Laravel rules have
+> Pest tests in the Laravel kit that `adopt` does not install yet, and 372 are REVIEW guidance; no
+> gate checks your application code yet, and the track gates land in later 0.x releases. The
 > portable Agent Skill also works in Gemini CLI, Codex
 > and other compatible hosts. This guide covers the Claude Code plugin; see the [README](../README.md#use-with-gemini-cli-codex-and-other-coding-agents)
 > for the portable skill. See the [roadmap](../ROADMAP.md).
@@ -109,7 +109,7 @@ ran.
   It changes nothing without asking.
 - `audit` is a read-only report of the project against the rules that apply to it, citing rule IDs.
   Until the track gates ship, it is the most direct way to review existing code against the
-  catalog's 375 REVIEW rules and the four Laravel rules whose kit tests `adopt` does not install
+  catalog's 372 REVIEW rules and the seven Laravel rules whose kit tests `adopt` does not install
   yet; six rules have a shipped GUARDED hook.
 
 Use the plugin's skills by their full names: `/doctor` and `/upgrade` without the prefix are

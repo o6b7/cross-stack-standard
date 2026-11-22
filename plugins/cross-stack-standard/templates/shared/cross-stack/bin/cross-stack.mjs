@@ -3264,6 +3264,40 @@ const GENERATED = {
         "maximum": 3650,
         "default": 365
       },
+      "rules": {
+        "description": "Options of individual rules, keyed by rule ID. Each rule's options are added with the gate that reads them.",
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "SEC-005": {
+            "description": "Options of the API authentication rule, which the rate-limit and policy rules also read.",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "publicRoutes": {
+                "description": "The API routes that are public by design, such as login, each as an HTTP method and the route's URI as `php artisan route:list` shows it (\"POST api/v1/login\"; a route's GET also covers its HEAD, and a route with a domain is named with it, as in \"GET {account}.example.com/api/status\"). They need no authentication, and the rate-limit rule still requires them to be throttled. A route that should require authentication but does not yet belongs in the rule's dated allowlist instead.",
+                "type": "array",
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^(?:GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS|QUERY) \\S+$"
+                },
+                "default": []
+              },
+              "authMiddleware": {
+                "description": "Middleware classes that authenticate a request, besides the framework's own (every class that implements Illuminate\\Contracts\\Auth\\Middleware\\AuthenticatesRequests, such as the one behind auth:sanctum). A route behind one of them, or a subclass, counts as authenticated.",
+                "type": "array",
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^\\\\?[A-Za-z_][A-Za-z0-9_]*(?:\\\\[A-Za-z_][A-Za-z0-9_]*)*$"
+                },
+                "default": []
+              }
+            }
+          }
+        }
+      },
       "stack": {
         "description": "Settings of the one-library-per-concern check. Each key other than competingGroups names a concern (state, server-state, forms, validation, http, dates, styling, unit-tests, e2e-tests) that is being migrated from one library to another.",
         "type": "object",

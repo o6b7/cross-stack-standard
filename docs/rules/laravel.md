@@ -4,7 +4,7 @@
 
 Rules for the Laravel track: a JSON API with its architecture, validation, authorization, persistence and tests.
 
-151 rules: 1 FORCED, 3 GUARDED, 147 REVIEW; 128 awaiting promotion to a gated level. Target levels: 47 FORCED, 85 GUARDED, 19 REVIEW. Back to the [rule index](README.md).
+151 rules: 1 FORCED, 6 GUARDED, 144 REVIEW; 125 awaiting promotion to a gated level. Target levels: 46 FORCED, 86 GUARDED, 19 REVIEW. Back to the [rule index](README.md).
 
 | ID | Title | Tier | Enforcement | Target |
 | --- | --- | --- | --- | --- |
@@ -116,11 +116,11 @@ Rules for the Laravel track: a JSON API with its architecture, validation, autho
 | [BE-106](#be-106) | Reference tenants with restrict-on-delete foreign keys and non-nullable business tenant columns | 2 | REVIEW | FORCED |
 | [BE-107](#be-107) | Fail the test run on incomplete and risky tests | 1 | REVIEW | GUARDED |
 | [SEC-001](#sec-001) | Call no insecure PHP functions such as eval, exec, md5, sha1, unserialize or rand | 1 | GUARDED | GUARDED |
-| [SEC-002](#sec-002) | Map GET and HEAD routes only to index, show or allowlisted read actions | 1 | REVIEW | GUARDED |
+| [SEC-002](#sec-002) | Map GET and HEAD routes only to index, show, web create or edit, or allowlisted read actions | 1 | GUARDED | GUARDED |
 | [SEC-003](#sec-003) | Declare authorize() in every FormRequest and never return a constant true from it | 1 | REVIEW | GUARDED |
 | [SEC-004](#sec-004) | Resolve every non-public route to an existing policy ability, and allowlist public routes | 1 | REVIEW | GUARDED |
-| [SEC-005](#sec-005) | Require authentication on every non-public API route | 1 | REVIEW | FORCED |
-| [SEC-006](#sec-006) | Rate-limit every unauthenticated API route with a bounded limiter | 1 | REVIEW | GUARDED |
+| [SEC-005](#sec-005) | Require authentication on every non-public API route | 1 | GUARDED | GUARDED |
+| [SEC-006](#sec-006) | Rate-limit every unauthenticated API route with a bounded limiter | 1 | GUARDED | GUARDED |
 | [SEC-007](#sec-007) | Rate-limit every mutating authenticated API route with a bounded limiter | 2 | REVIEW | GUARDED |
 | [SEC-008](#sec-008) | Cap attempts per minute on the login, password change and password reset routes | 2 | REVIEW | GUARDED |
 | [SEC-009](#sec-009) | Return the access token at the documented response path from the token login route | 2 | REVIEW | FORCED |
@@ -2688,15 +2688,15 @@ Known evasions:
 
 ## SEC-002
 
-**Map GET and HEAD routes only to index, show or allowlisted read actions.**
+**Map GET and HEAD routes only to index, show, web create or edit, or allowlisted read actions.**
 
-A route-table test maps every GET and HEAD route to an index, show or allowlisted read-only action, because RFC 9110 defines both methods as safe and browsers, caches and crawlers send them without the user's intent, so a state-changing GET invites request forgery.
+A route-table test over the routes the app registers when the tests boot it maps every GET and HEAD route whose action the app defines, except the fallback route, to index or show, or on a web route to the create or edit form of Route::resource(), as RFC 9110 makes both methods safe and browsers, caches and crawlers send them unprompted, so a state-changing GET invites forgery.
 
 | Property | Value |
 | --- | --- |
-| Enforcement | REVIEW |
+| Enforcement | GUARDED |
 | Target enforcement | GUARDED |
-| Gate | planned — pest: `[SEC-002] GET and HEAD routes map only to read actions` |
+| Gate | pest: `[SEC-002] GET and HEAD routes map only to read actions` |
 | Tier | 1 — invariant 4: Untrusted input is hardened at the boundary |
 | Module | core |
 | Profiles | n/a |
@@ -2704,12 +2704,14 @@ A route-table test maps every GET and HEAD route to an index, show or allowliste
 | Configurable | — |
 | Decision | [ADR 0042](../decisions/0042-api-routing.md) |
 | Since | 0.1.0 |
-| Violation fixture | planned — `test/fixtures/laravel/violations/SEC-002/` |
-| Adoption | Allowlist: a read-only GET action that is not index or show gets a dated entry in .cross-stack/allowlists/SEC-002.json naming its route; the kit ships entries for the signed email-verification route and any GET logout route. |
+| Violation fixture | `test/fixtures/laravel/violations/SEC-002/` |
+| Adoption | Allowlist: a GET route that changes state by design, such as a signed email-verification link, or a read-only action under another name gets a dated entry in .cross-stack/allowlists/SEC-002.json that names it by its method and its URI as route:list shows it. |
 
 Known evasions:
 
-- a write performed inside an index or show action
+- a write performed inside an action the gate accepts: index or show, create or edit on a web route, or the fallback route's action
+- a route registered only outside the testing environment or behind a setting the tests leave off
+- a route whose action lives in a Composer package
 
 ## SEC-003
 
@@ -2752,7 +2754,7 @@ A policy-ability meta-test extracts the ability and model of every non-public ro
 | Module | core |
 | Profiles | n/a |
 | Enabled by default | yes |
-| Configurable | `rules.SEC-005.publicRoutes` (planned) |
+| Configurable | `rules.SEC-005.publicRoutes` |
 | Decision | [ADR 0043](../decisions/0043-single-authorization-site.md) |
 | Since | 0.1.0 |
 | Violation fixture | planned — `test/fixtures/laravel/violations/SEC-004/` |
@@ -2769,48 +2771,59 @@ Known evasions:
 
 **Require authentication on every non-public API route.**
 
-A route-table test over the resolved middleware stack (global plus gathered route middleware, groups expanded, a non-empty route set asserted) requires the configured authentication middleware on every API route outside the public allowlist, and an unauthenticated request gets 401.
+A route-table test requires an authentication middleware in the resolved stack (global plus route middleware, groups expanded) of every API route that is not public by design, sends a JSON request without credentials through that stack, which must get 401 before the action, and fails when the app registers no API route.
 
 | Property | Value |
 | --- | --- |
-| Enforcement | REVIEW |
-| Target enforcement | FORCED |
-| Gate | planned — pest: `[SEC-005] every non-public API route requires authentication` |
+| Enforcement | GUARDED |
+| Target enforcement | GUARDED |
+| Gate | pest: `[SEC-005] every non-public API route requires authentication` |
 | Tier | 1 — invariant 2: Server authority |
 | Module | core |
 | Profiles | n/a |
 | Enabled by default | yes |
-| Configurable | `rules.SEC-005.authMiddleware` (planned), `rules.SEC-005.publicRoutes` (planned) |
+| Configurable | `rules.SEC-005.authMiddleware`, `rules.SEC-005.publicRoutes` |
 | Decision | [ADR 0043](../decisions/0043-single-authorization-site.md) |
 | Since | 0.1.0 |
-| Violation fixture | planned — `test/fixtures/laravel/violations/SEC-005/` |
-| Adoption | Allowlist: the shipped default list holds the framework's public routes (health, sanctum/csrf-cookie, broadcasting/auth) so a fresh install passes; brownfield public routes get dated entries. |
+| Violation fixture | `test/fixtures/laravel/violations/SEC-005/` |
+| Adoption | Allowlist: the framework's own public routes pass as installed, the app lists its public-by-design routes such as login in rules.SEC-005.publicRoutes, and a route that should require authentication but does not yet gets a dated entry in .cross-stack/allowlists/SEC-005.json. |
+
+Known evasions:
+
+- a route registered only outside the testing environment or behind a setting the tests leave off
+- an API route outside the api middleware group whose URI does not start with api/
+- an authentication middleware that lets some requests without credentials through, though not the bare JSON request the test sends
 
 ## SEC-006
 
 **Rate-limit every unauthenticated API route with a bounded limiter.**
 
-A route-table test over the resolved middleware stack requires a middleware derived from the framework's ThrottleRequests on every API route without authentication, resolves each named limiter through the RateLimiter and fails on Limit::none() or no limit, with exceptions only through dated allowlist entries.
+A route-table test requires a middleware derived from ThrottleRequests on every API route without authentication, public-by-design routes included, resolves its limit for a request without credentials as the framework does, named limiters through the RateLimiter, and fails on Limit::none(), on a decay under one second, which never throttles, on no limit and on a limiter that is not defined.
 
 | Property | Value |
 | --- | --- |
-| Enforcement | REVIEW |
+| Enforcement | GUARDED |
 | Target enforcement | GUARDED |
-| Gate | planned — pest: `[SEC-006] every unauthenticated API route is rate-limited` |
+| Gate | pest: `[SEC-006] every unauthenticated API route is rate-limited` |
 | Tier | 1 — invariant 4: Untrusted input is hardened at the boundary |
 | Module | core |
 | Profiles | n/a |
 | Enabled by default | yes |
-| Configurable | `rules.SEC-005.publicRoutes` (planned) |
+| Configurable | `rules.SEC-005.authMiddleware` |
 | Decision | [ADR 0050](../decisions/0050-rate-limiting.md) |
 | Since | 0.1.0 |
-| Violation fixture | planned — `test/fixtures/laravel/violations/SEC-006/` |
-| Adoption | Allowlist: reads the same shipped public-route list as SEC-005, so the framework's own public routes do not fail a fresh install. |
+| Violation fixture | `test/fixtures/laravel/violations/SEC-006/` |
+| Adoption | Allowlist: the framework's own public routes are left out, so a fresh install passes, and a route that has no rate limit yet, such as a webhook that checks a signature instead, gets a dated entry in .cross-stack/allowlists/SEC-006.json. |
 
 Known evasions:
 
 - a finite limit set so high that it never throttles
 - a limiter key callback that gives every request its own bucket
+- a limiter that sets a limit for the request the test sends but none for others
+- a limit whose after callback counts no response
+- a subclass of the framework's ThrottleRequests that changes how it counts or limits requests
+- a route registered only outside the testing environment or behind a setting the tests leave off
+- an API route outside the api middleware group whose URI does not start with api/
 
 ## SEC-007
 

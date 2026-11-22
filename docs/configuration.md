@@ -13,8 +13,8 @@ opt-out switches, team rollout and organisation-wide managed settings.
 | `.claude/settings.json`                  | Plugin enablement for the team and permission rules for gate files                |
 
 **Status.** The Standard ships the plugin, its hooks, the skills, the templates, the portable Agent
-Skill and the full rule registry. One rule is FORCED, nine are GUARDED and 375 are REVIEW; four of
-the gated rules are Laravel Pest tests in the kit that `adopt` does not install yet. Most rules
+Skill and the full rule registry. One rule is FORCED, twelve are GUARDED and 372 are REVIEW; seven
+of the gated rules are Laravel Pest tests in the kit that `adopt` does not install yet. Most rules
 have a target level of FORCED or GUARDED, and their gates arrive in later 0.x releases; the
 rest stay review rules by design. Where this page names a rule, read it as guidance, not as a
 build-failing gate, unless the [rule catalogue](rules/README.md) labels it FORCED or GUARDED. How a
@@ -70,6 +70,7 @@ itself. It prints one finding per line and exits `1` on a problem (PROC-001, sti
 | `hooks`            | hook settings, see [Hooks](#hooks)                                | see [Hooks](#hooks)       |
 | `allowlistsDir`    | project-relative directory of the allowlist files                 | `.cross-stack/allowlists` |
 | `allowlistMaxDays` | furthest an allowlist expiry may lie ahead, 1 to 3650 days        | `365`                     |
+| `rules`            | options of individual rules, keyed by rule ID, see below          | none                      |
 | `stack`            | the one-library-per-concern settings, see below                   | none                      |
 | `trackRoots`       | project-relative directory (or list) of each track, see below     | the project root          |
 
@@ -87,6 +88,21 @@ itself. It prints one finding per line and exits `1` on a problem (PROC-001, sti
   locale through one hard-coded list of right-to-left languages (I18N-044), so `ar` gets RTL
   without a separate switch. Required when the `i18n` module is on.
 - **`allowlistsDir`**: no leading `/`, no `..` segment and no glob characters.
+- **`rules`**: options of individual rules, each added to the schema with the gate that reads it.
+  Today only SEC-005, authentication on API routes, has options, and SEC-006, rate limits on
+  unauthenticated API routes, reads them too ([ADR 0112](decisions/0112-route-gates.md)):
+  - `rules.SEC-005.publicRoutes`: the API routes that are public by design, such as login, each as
+    an HTTP method and the route's URI as `php artisan route:list` shows it (`"POST api/v1/login"`;
+    a GET also covers its HEAD, and a route with a domain is named with it, as in
+    `"GET {account}.example.com/api/status"`). A JSON fallback route in `routes/api.php` is
+    `"GET api/{fallbackPlaceholder}"`. They need no authentication, but SEC-006 still requires them
+    to be throttled, and an entry that names no unauthenticated API route of the app fails the gate.
+    A route that should require authentication but does not yet belongs in SEC-005's dated
+    allowlist instead.
+  - `rules.SEC-005.authMiddleware`: the project's own authentication middleware, such as an API
+    key check, by fully qualified class name; their subclasses count too. A middleware that
+    implements the framework's `AuthenticatesRequests` contract, such as `auth:sanctum`, counts
+    without being listed. Each must answer 401 to a request without credentials.
 - **`stack`**: settings of the check that allows one library per concern (PROC-007).
   - `stack.competingGroups`: extra groups of competing packages, each
     `{ "concern": "charts", "packages": ["recharts", "chart.js"] }`, added to the curated
@@ -107,9 +123,9 @@ itself. It prints one finding per line and exits `1` on a problem (PROC-001, sti
 
 A field is added to the schema in the release that ships the gate reading it, and not before
 ([ADR 0023](decisions/0023-adopter-manifest-and-upgrade.md)). The rule catalogue lists some keys
-as planned, for example `rules.<RULE-ID>.<option>` (per-rule options), `decisions.<name>` (references
-to the project's own decision records), `stack.<concern>.use` and module options such as
-`modules.api-contract.openapiPath`. The current schema rejects them, so leave them out until a
+as planned, for example options of other rules under `rules.<RULE-ID>`, `decisions.<name>`
+(references to the project's own decision records), `stack.<concern>.use` and module options such
+as `modules.api-contract.openapiPath`. The current schema rejects them, so leave them out until a
 release adds them.
 
 ## Modules
@@ -371,8 +387,9 @@ validated by [`schemas/allowlist.schema.json`](../schemas/allowlist.schema.json)
 - `rule` is the rule ID and must equal the file name without `.json`; the file name must be
   exactly `<RULE-ID>.json`.
 - Every entry needs `match` (in the form the rule's gate documents, such as a project-relative
-  path or glob), a non-blank `reason`, an `owner` (a GitHub handle, team or email address) and
-  `expires` (`YYYY-MM-DD`, UTC).
+  path or glob, a class name, or a route's method and URI as `route:list` shows it, like
+  `GET api/v1/reports`), a non-blank
+  `reason`, an `owner` (a GitHub handle, team or email address) and `expires` (`YYYY-MM-DD`, UTC).
 - An entry is valid through its `expires` date and fails the day after. An expiry further ahead
   than `allowlistMaxDays` (default 365) is a finding, so an exception cannot be made permanent.
   Duplicate `match` values are findings too.

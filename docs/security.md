@@ -138,18 +138,19 @@ plugins, so turn the companion off in CI settings with
 
 The Standard's `SEC-` rules cover security properties in Laravel APIs, Next.js apps, Expo apps and
 the companion tools. Most application security rules are REVIEW guidance carried by the portable
-skill; Claude Code's `audit` reports them. `SEC-001` (insecure PHP functions) and `SEC-012`
-(exception internals in error responses) are GUARDED by Pest tests in the Laravel kit, which
-`adopt` does not install yet. `SEC-074` and `SEC-075` are GUARDED by the Claude Code PreToolUse
-hook, which asks before risky browser or Figma companion actions. Track gates land over time
-([roadmap](../ROADMAP.md)).
+skill; Claude Code's `audit` reports them. `SEC-001` (insecure PHP functions), `SEC-002` (state
+changes on GET), `SEC-005` (authentication on API routes), `SEC-006` (rate limits on
+unauthenticated API routes) and `SEC-012` (exception internals in error responses) are GUARDED by
+Pest tests in the Laravel kit, which `adopt` does not install yet. `SEC-074` and `SEC-075` are
+GUARDED by the Claude Code PreToolUse hook, which asks before risky browser or Figma companion
+actions. Track gates land over time ([roadmap](../ROADMAP.md)).
 
 | Area                             | Examples                                                                                                     | Decision records                                                                                                                                                                                     |
 | -------------------------------- | ------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Authentication and authorization | SEC-003, SEC-004, SEC-005 (Laravel); SEC-034 (session checked again in each Route Handler and Server Action) | [0043](decisions/0043-single-authorization-site.md), [0070](decisions/0070-proxy-ux-only-session-reverification.md)                                                                                  |
 | Abuse limits                     | SEC-006, SEC-007, SEC-008 (rate limits)                                                                      | [0050](decisions/0050-rate-limiting.md)                                                                                                                                                              |
 | Tokens and sessions              | SEC-010, SEC-011 (revocation, expiry); SEC-036, SEC-038, SEC-039 (BFF cookies)                               | [0083](decisions/0083-credential-and-client-storage.md), [0073](decisions/0073-bff-auth-module.md)                                                                                                   |
-| Cross-site request forgery       | SEC-035, SEC-067, SEC-068, SEC-070                                                                           | [0074](decisions/0074-bff-csrf-defense.md)                                                                                                                                                           |
+| Cross-site request forgery       | SEC-002 (Laravel safe methods); SEC-035, SEC-067, SEC-068, SEC-070                                           | [0074](decisions/0074-bff-csrf-defense.md)                                                                                                                                                           |
 | Client storage                   | SEC-046 (web); SEC-049, SEC-050, SEC-052 (mobile secure store and key-value stores)                          | [0083](decisions/0083-credential-and-client-storage.md)                                                                                                                                              |
 | Injection and data exposure      | SEC-001, SEC-012, SEC-013, SEC-047 (no raw HTML sinks)                                                       | [0036](decisions/0036-pest-replaces-phpunit-runner.md), [0047](decisions/0047-model-conventions.md), [0053](decisions/0053-rfc-9457-problem-details.md), [0086](decisions/0086-no-raw-html-sinks.md) |
 | Uploads                          | SEC-022, SEC-023, SEC-024, SEC-025                                                                           | [0087](decisions/0087-file-uploads.md)                                                                                                                                                               |

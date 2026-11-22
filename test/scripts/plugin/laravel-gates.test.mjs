@@ -97,13 +97,98 @@ function migration(table, columns) {
 
 const MIGRATION = "database/migrations/2026_11_22_100000_create_products_table.php";
 
+/** bootstrap/app.php of the host with each `[from, to]` replacement made. */
+function bootstrapApp(...replacements) {
+  let file = fs.readFileSync(path.join(HOST_DIR, "bootstrap", "app.php"), "utf8");
+  for (const [from, to] of replacements) {
+    assert.ok(file.includes(from), `the host's bootstrap/app.php has ${from.trim()}`);
+    file = file.replace(from, () => to);
+  }
+  return file;
+}
+
 /** bootstrap/app.php of the host with `line` added to its exception configuration. */
 function withExceptions(line) {
-  const file = fs.readFileSync(path.join(HOST_DIR, "bootstrap", "app.php"), "utf8");
   const anchor = "    ->withExceptions(function (Exceptions $exceptions): void {\n";
-  assert.ok(file.includes(anchor), "the host's bootstrap/app.php configures exceptions");
-  return file.replace(anchor, `${anchor}        ${line}\n`);
+  return bootstrapApp([anchor, `${anchor}        ${line}\n`]);
 }
+
+/** bootstrap/app.php of the host with `line` added to its middleware configuration. */
+function withMiddleware(line) {
+  const anchor = "    ->withMiddleware(function (Middleware $middleware): void {\n";
+  return bootstrapApp([anchor, `${anchor}        ${line}\n`]);
+}
+
+/** A route file of `lines` that imports the Route facade and `uses`. */
+function routes(uses, lines) {
+  const imports = [...uses, "Illuminate\\Support\\Facades\\Route"].sort();
+  return php([...imports.map((name) => `use ${name};`), "", ...lines]);
+}
+
+/** The app's service provider, whose boot() runs `lines` and which imports `uses`. */
+function provider(uses, lines) {
+  const imports = [...uses, "Illuminate\\Support\\ServiceProvider"].sort();
+  return php([
+    "namespace App\\Providers;",
+    "",
+    ...imports.map((name) => `use ${name};`),
+    "",
+    "class AppServiceProvider extends ServiceProvider",
+    "{",
+    "    public function boot(): void",
+    "    {",
+    ...lines.map((line) => `        ${line}`),
+    "    }",
+    "}",
+  ]);
+}
+
+/** A controller of the app whose `actions` answer with an empty list. */
+function controller(name, ...actions) {
+  return php([
+    "namespace App\\Http\\Controllers;",
+    "",
+    "use Illuminate\\Http\\JsonResponse;",
+    "",
+    `final class ${name} extends Controller`,
+    "{",
+    ...actions.flatMap((action, index) => [
+      ...(index === 0 ? [] : [""]),
+      `    public function ${action}(): JsonResponse`,
+      "    {",
+      "        return response()->json(['data' => []]);",
+      "    }",
+    ]),
+    "}",
+  ]);
+}
+
+/** A middleware of the app whose handle() runs `lines`. */
+function middleware(name, lines) {
+  return php([
+    "namespace App\\Http\\Middleware;",
+    "",
+    "use Closure;",
+    "use Illuminate\\Http\\Request;",
+    "use Symfony\\Component\\HttpFoundation\\Response;",
+    "",
+    `final class ${name}`,
+    "{",
+    "    public function handle(Request $request, Closure $next): Response",
+    "    {",
+    ...lines.map((line) => `        ${line}`),
+    "    }",
+    "}",
+  ]);
+}
+
+/** The host's manifest with `settings` as the options of rule SEC-005. */
+function withRouteSettings(settings) {
+  const manifest = { version: "0.0.0", tracks: ["laravel"], rules: { "SEC-005": settings } };
+  return `${JSON.stringify(manifest, null, 2)}\n`;
+}
+
+const API_KEY = "App\\Http\\Middleware\\RequireApiKey";
 
 /**
  * The cases of each rule: the files they write, the exit code Pest must end with (0 passes, 1 is
@@ -295,6 +380,873 @@ const CASES = {
           "",
           "Route::get('/token', fn (): string => md5('token'));",
         ]),
+      },
+      exit: 0,
+    },
+  ],
+  "SEC-002": [
+    {
+      name: "GET routes to a closure and to an invokable controller",
+      files: {
+        "app/Http/Controllers/DailyReportController.php": controller(
+          "DailyReportController",
+          "__invoke",
+        ),
+        "routes/api.php": routes(
+          ["App\\Http\\Controllers\\DailyReportController"],
+          [
+            "Route::get('ping', fn (): string => 'pong');",
+            "Route::get('reports/daily', DailyReportController::class);",
+          ],
+        ),
+      },
+      exit: 1,
+      output: [
+        "GET api/ping maps to a closure, not to index or show",
+        "GET api/reports/daily maps to App\\Http\\Controllers\\DailyReportController@__invoke, not to index or show",
+      ],
+    },
+    {
+      name: "a route for every method, whose GET maps to store",
+      files: {
+        "app/Http/Controllers/SyncController.php": controller("SyncController", "store"),
+        "routes/api.php": routes(
+          ["App\\Http\\Controllers\\SyncController"],
+          ["Route::any('sync', [SyncController::class, 'store']);"],
+        ),
+      },
+      exit: 1,
+      output: [
+        "GET api/sync maps to App\\Http\\Controllers\\SyncController@store, not to index or show",
+      ],
+    },
+    {
+      name: "a GET route of the web routes",
+      files: {
+        "bootstrap/app.php": bootstrapApp([
+          "        api: __DIR__.'/../routes/api.php',\n",
+          "        web: __DIR__.'/../routes/web.php',\n        api: __DIR__.'/../routes/api.php',\n",
+        ]),
+        "app/Http/Controllers/DashboardController.php": controller(
+          "DashboardController",
+          "__invoke",
+        ),
+        "routes/web.php": routes(
+          ["App\\Http\\Controllers\\DashboardController"],
+          ["Route::get('dashboard', DashboardController::class);"],
+        ),
+      },
+      exit: 1,
+      output: [
+        "GET dashboard maps to App\\Http\\Controllers\\DashboardController@__invoke, not to index, create, show or edit",
+      ],
+    },
+    {
+      name: "a web resource's create and edit forms, and a fallback route to a closure",
+      files: {
+        "bootstrap/app.php": bootstrapApp([
+          "        api: __DIR__.'/../routes/api.php',\n",
+          "        web: __DIR__.'/../routes/web.php',\n        api: __DIR__.'/../routes/api.php',\n",
+        ]),
+        "app/Http/Controllers/OrderController.php": controller("OrderController", "create", "edit"),
+        "routes/web.php": routes(
+          ["App\\Http\\Controllers\\OrderController"],
+          [
+            "Route::resource('orders', OrderController::class)->only(['create', 'edit']);",
+            "Route::fallback(fn () => abort(404));",
+          ],
+        ),
+      },
+      exit: 0,
+    },
+    {
+      name: "an API route to create or edit, which Route::apiResource() does not register",
+      files: {
+        "app/Http/Controllers/OrderController.php": controller("OrderController", "create", "edit"),
+        "routes/api.php": routes(
+          ["App\\Http\\Controllers\\OrderController"],
+          ["Route::resource('orders', OrderController::class)->only(['create', 'edit']);"],
+        ),
+      },
+      exit: 1,
+      output: [
+        "GET api/orders/create maps to App\\Http\\Controllers\\OrderController@create, not to index or show",
+        "GET api/orders/{order}/edit maps to App\\Http\\Controllers\\OrderController@edit, not to index or show",
+      ],
+    },
+    {
+      name: "a GET route on a domain, named with it, beside an allowlisted one on every domain",
+      files: {
+        ".cross-stack/allowlists/SEC-002.json": allowlist("SEC-002", "GET api/reports/export"),
+        "app/Http/Controllers/ReportController.php": controller("ReportController", "export"),
+        "routes/api.php": routes(
+          ["App\\Http\\Controllers\\ReportController"],
+          [
+            "Route::domain('{account}.example.test')->group(function (): void {",
+            "    Route::get('reports/export', [ReportController::class, 'export']);",
+            "});",
+            "Route::get('reports/export', [ReportController::class, 'export']);",
+          ],
+        ),
+      },
+      exit: 1,
+      output: [
+        "GET {account}.example.test/api/reports/export maps to App\\Http\\Controllers\\ReportController@export, not to index or show",
+      ],
+    },
+    {
+      name: "a resource's write routes and an invokable POST, which may map to any action",
+      files: {
+        "app/Http/Controllers/OrderController.php": controller(
+          "OrderController",
+          "index",
+          "store",
+          "show",
+          "update",
+          "destroy",
+        ),
+        "app/Http/Controllers/SubmitOrderController.php": controller(
+          "SubmitOrderController",
+          "__invoke",
+        ),
+        "routes/api.php": routes(
+          [
+            "App\\Http\\Controllers\\OrderController",
+            "App\\Http\\Controllers\\SubmitOrderController",
+          ],
+          [
+            "Route::apiResource('orders', OrderController::class);",
+            "Route::post('orders/{order}/submit', SubmitOrderController::class);",
+          ],
+        ),
+      },
+      exit: 0,
+    },
+    {
+      name: "the framework's own GET routes, whose actions its packages define",
+      files: {},
+      exit: 0,
+    },
+    {
+      name: "an allowlist entry that excuses nothing",
+      files: { ".cross-stack/allowlists/SEC-002.json": allowlist("SEC-002", "GET api/logout") },
+      exit: 1,
+      output: [
+        ".cross-stack/allowlists/SEC-002.json: the entry for GET api/logout excuses nothing",
+      ],
+    },
+    {
+      name: "evasion: writes inside an index action, a web form action and the fallback route",
+      evades:
+        "a write performed inside an action the gate accepts: index or show, create or edit on a web route, or the fallback route's action",
+      files: {
+        "bootstrap/app.php": bootstrapApp([
+          "        api: __DIR__.'/../routes/api.php',\n",
+          "        web: __DIR__.'/../routes/web.php',\n        api: __DIR__.'/../routes/api.php',\n",
+        ]),
+        "app/Http/Controllers/OrderController.php": php([
+          "namespace App\\Http\\Controllers;",
+          "",
+          "use Illuminate\\Http\\JsonResponse;",
+          "use Illuminate\\Support\\Facades\\Cache;",
+          "",
+          "final class OrderController extends Controller",
+          "{",
+          "    public function index(): JsonResponse",
+          "    {",
+          "        Cache::increment('orders.list-views');",
+          "",
+          "        return response()->json(['data' => []]);",
+          "    }",
+          "",
+          "    public function create(): JsonResponse",
+          "    {",
+          "        Cache::increment('orders.drafts');",
+          "",
+          "        return response()->json(['data' => []]);",
+          "    }",
+          "}",
+        ]),
+        "routes/api.php": routes(
+          ["App\\Http\\Controllers\\OrderController"],
+          ["Route::apiResource('orders', OrderController::class)->only(['index']);"],
+        ),
+        "routes/web.php": routes(
+          ["App\\Http\\Controllers\\OrderController", "Illuminate\\Support\\Facades\\Cache"],
+          [
+            "Route::resource('orders', OrderController::class)->only(['create']);",
+            "Route::fallback(function (): never {",
+            "    Cache::increment('pages.missing');",
+            "",
+            "    abort(404);",
+            "});",
+          ],
+        ),
+      },
+      exit: 0,
+    },
+    {
+      name: "evasion: a GET route behind a setting the tests leave off",
+      evades:
+        "a route registered only outside the testing environment or behind a setting the tests leave off",
+      files: {
+        "app/Http/Controllers/OrderController.php": controller(
+          "OrderController",
+          "index",
+          "archive",
+        ),
+        "routes/api.php": routes(
+          ["App\\Http\\Controllers\\OrderController"],
+          [
+            "Route::get('orders', [OrderController::class, 'index']);",
+            "",
+            "if (config('features.archive')) {",
+            "    Route::get('orders/{order}/archive', [OrderController::class, 'archive']);",
+            "}",
+          ],
+        ),
+      },
+      exit: 0,
+    },
+    {
+      name: "evasion: a GET route to an action of a package's controller",
+      evades: "a route whose action lives in a Composer package",
+      files: {
+        "routes/api.php": routes(
+          ["Illuminate\\Broadcasting\\BroadcastController"],
+          ["Route::get('broadcasting/user', [BroadcastController::class, 'authenticateUser']);"],
+        ),
+      },
+      exit: 0,
+    },
+  ],
+  "SEC-005": [
+    {
+      name: "an app that registers no API route",
+      files: { "routes/api.php": php(["// No routes."]) },
+      exit: 1,
+      output: ["the app registers no API route, in the api middleware group or under api/"],
+    },
+    {
+      name: "authentication in the global middleware, by a class rules.SEC-005.authMiddleware names",
+      files: {
+        ".cross-stack/standard.json": withRouteSettings({ authMiddleware: [API_KEY] }),
+        "app/Http/Middleware/RequireApiKey.php": middleware("RequireApiKey", [
+          "abort_unless($request->hasHeader('X-Api-Key'), 401);",
+          "",
+          "return $next($request);",
+        ]),
+        "bootstrap/app.php": withMiddleware(`$middleware->append(\\${API_KEY}::class);`),
+        "routes/api.php": routes([], ["Route::get('catalog', fn (): array => []);"]),
+      },
+      exit: 0,
+    },
+    {
+      name: "auth:sanctum in an app that renders JSON only for a request that asks for it",
+      files: {
+        "bootstrap/app.php": bootstrapApp([
+          "        $exceptions->shouldRenderJsonWhen(\n            fn (Request $request) => $request->is('api/*') || $request->expectsJson(),\n        );\n",
+          "",
+        ]),
+        "routes/api.php": routes(
+          [],
+          ["Route::get('orders', fn (): array => [])->middleware('auth:sanctum');"],
+        ),
+      },
+      exit: 0,
+    },
+    {
+      name: "authentication added to the api middleware group",
+      files: {
+        "bootstrap/app.php": withMiddleware("$middleware->api(append: ['auth:sanctum']);"),
+        "routes/api.php": routes([], ["Route::get('orders', fn (): array => []);"]),
+      },
+      exit: 0,
+    },
+    {
+      name: "a route of the api middleware group under another prefix, without authentication",
+      files: {
+        "app/Providers/AppServiceProvider.php": provider(
+          ["Illuminate\\Support\\Facades\\Route"],
+          ["Route::middleware('api')->get('partners/orders', fn (): array => []);"],
+        ),
+      },
+      exit: 1,
+      output: ["GET partners/orders has no authentication middleware"],
+    },
+    {
+      name: "a guard that authenticates every request",
+      files: {
+        "app/Providers/AppServiceProvider.php": provider(
+          ["Illuminate\\Auth\\GenericUser", "Illuminate\\Support\\Facades\\Auth"],
+          [
+            "config(['auth.guards.everyone' => ['driver' => 'everyone']]);",
+            "Auth::viaRequest('everyone', fn (): GenericUser => new GenericUser(['id' => 1]));",
+          ],
+        ),
+        "routes/api.php": routes(
+          [],
+          ["Route::get('me', fn (): array => [])->middleware('auth:everyone');"],
+        ),
+      },
+      exit: 1,
+      output: ["GET api/me reaches its action without credentials"],
+    },
+    {
+      name: "an API-key middleware that rules.SEC-005.authMiddleware names and that answers 403",
+      files: {
+        ".cross-stack/standard.json": withRouteSettings({ authMiddleware: [API_KEY] }),
+        "app/Http/Middleware/RequireApiKey.php": middleware("RequireApiKey", [
+          "abort_unless($request->hasHeader('X-Api-Key'), 403);",
+          "",
+          "return $next($request);",
+        ]),
+        "routes/api.php": routes(
+          [API_KEY],
+          ["Route::get('reports', fn (): array => [])->middleware(RequireApiKey::class);"],
+        ),
+      },
+      exit: 1,
+      output: ["GET api/reports answers 403 to a request without credentials, not 401"],
+    },
+    {
+      name: "an API-key middleware that rules.SEC-005.authMiddleware names and that answers 401",
+      files: {
+        ".cross-stack/standard.json": withRouteSettings({ authMiddleware: [API_KEY] }),
+        "app/Http/Middleware/RequireApiKey.php": middleware("RequireApiKey", [
+          "abort_unless($request->hasHeader('X-Api-Key'), 401);",
+          "",
+          "return $next($request);",
+        ]),
+        "routes/api.php": routes(
+          [API_KEY],
+          ["Route::get('reports', fn (): array => [])->middleware(RequireApiKey::class);"],
+        ),
+      },
+      exit: 0,
+    },
+    {
+      name: "rules.SEC-005.authMiddleware naming a class that does not exist",
+      files: {
+        ".cross-stack/standard.json": withRouteSettings({
+          authMiddleware: ["App\\Http\\Middleware\\Missing"],
+        }),
+        "routes/api.php": routes(
+          [],
+          ["Route::get('orders', fn (): array => [])->middleware('auth:sanctum');"],
+        ),
+      },
+      exit: 1,
+      output: [
+        "rules.SEC-005.authMiddleware names App\\Http\\Middleware\\Missing, which is not a class",
+      ],
+    },
+    {
+      name: "rules.SEC-005.publicRoutes listing routes that are not public API routes of the app",
+      files: {
+        ".cross-stack/standard.json": withRouteSettings({
+          publicRoutes: ["POST api/logout", "GET api/orders"],
+        }),
+        "routes/api.php": routes(
+          [],
+          ["Route::get('orders', fn (): array => [])->middleware('auth:sanctum');"],
+        ),
+      },
+      exit: 1,
+      output: [
+        "rules.SEC-005.publicRoutes lists POST api/logout, which is not an API route of the app; remove it",
+        "rules.SEC-005.publicRoutes lists GET api/orders, which requires authentication; remove it",
+      ],
+    },
+    {
+      name: "a setting the manifest's schema refuses is an error, not a verdict",
+      files: {
+        ".cross-stack/standard.json": withRouteSettings({ publicRoutes: ["post api/login"] }),
+      },
+      exit: 2,
+      output: ["rules.SEC-005.publicRoutes[0] must be a string that matches"],
+    },
+    {
+      name: "an allowlist entry that excuses nothing",
+      files: {
+        ".cross-stack/allowlists/SEC-005.json": allowlist("SEC-005", "GET api/gone"),
+        "routes/api.php": routes(
+          [],
+          ["Route::get('orders', fn (): array => [])->middleware('auth:sanctum');"],
+        ),
+      },
+      exit: 1,
+      output: [".cross-stack/allowlists/SEC-005.json: the entry for GET api/gone excuses nothing"],
+    },
+    {
+      name: "a redirect under api/, whose route answers every method, QUERY included",
+      files: {
+        "routes/api.php": routes(
+          ["App\\Http\\Controllers\\CurrentUserController"],
+          [
+            "Route::get('user', [CurrentUserController::class, 'show'])->middleware('auth:sanctum');",
+            "Route::redirect('me', 'user');",
+          ],
+        ),
+      },
+      exit: 0,
+    },
+    {
+      name: "rules.SEC-005.publicRoutes listing a QUERY route, which Laravel 13 registers",
+      files: {
+        ".cross-stack/standard.json": withRouteSettings({ publicRoutes: ["QUERY api/search"] }),
+        "app/Http/Controllers/SearchController.php": controller("SearchController", "index"),
+        "routes/api.php": routes(
+          ["App\\Http\\Controllers\\SearchController"],
+          ["Route::query('search', [SearchController::class, 'index']);"],
+        ),
+      },
+      exit: 0,
+    },
+    {
+      name: "routes on a domain: a public login listed with its domain, and one behind auth:sanctum",
+      files: {
+        ".cross-stack/standard.json": withRouteSettings({
+          publicRoutes: ["POST {account}.example.test/api/login"],
+        }),
+        "app/Http/Controllers/LoginController.php": controller("LoginController", "store"),
+        "routes/api.php": routes(
+          ["App\\Http\\Controllers\\LoginController"],
+          [
+            "Route::domain('{account}.example.test')->group(function (): void {",
+            "    Route::post('login', [LoginController::class, 'store']);",
+            "    Route::get('orders', fn (): array => [])->middleware('auth:sanctum');",
+            "});",
+          ],
+        ),
+      },
+      exit: 0,
+    },
+    {
+      name: "the framework's own public routes, mounted under api/",
+      files: {
+        "bootstrap/app.php": bootstrapApp(
+          ["health: '/up',", "health: '/api/health',"],
+          [
+            "    ->withMiddleware(",
+            "    ->withBroadcasting(__DIR__.'/../routes/channels.php', ['prefix' => 'api', 'middleware' => ['api']])\n    ->withMiddleware(",
+          ],
+        ),
+        "config/sanctum.php": php(["return ['prefix' => 'api/sanctum'];"]),
+        "routes/channels.php": php([]),
+      },
+      exit: 0,
+    },
+    {
+      name: "evasion: an API route registered only outside the tests",
+      evades:
+        "a route registered only outside the testing environment or behind a setting the tests leave off",
+      files: {
+        "routes/api.php": routes(
+          [],
+          [
+            "Route::get('orders', fn (): array => [])->middleware('auth:sanctum');",
+            "",
+            "if (! app()->runningUnitTests()) {",
+            "    Route::get('customers', fn (): array => []);",
+            "}",
+          ],
+        ),
+      },
+      exit: 0,
+    },
+    {
+      name: "evasion: an API route outside the api middleware group and api/",
+      evades: "an API route outside the api middleware group whose URI does not start with api/",
+      files: {
+        "app/Providers/AppServiceProvider.php": provider(
+          ["Illuminate\\Support\\Facades\\Route"],
+          ["Route::get('partners/orders', fn (): array => []);"],
+        ),
+        "routes/api.php": routes(
+          [],
+          ["Route::get('orders', fn (): array => [])->middleware('auth:sanctum');"],
+        ),
+      },
+      exit: 0,
+    },
+    {
+      name: "evasion: an API-key middleware that lets a preview request through",
+      evades:
+        "an authentication middleware that lets some requests without credentials through, though not the bare JSON request the test sends",
+      files: {
+        ".cross-stack/standard.json": withRouteSettings({ authMiddleware: [API_KEY] }),
+        "app/Http/Middleware/RequireApiKey.php": middleware("RequireApiKey", [
+          "if ($request->boolean('preview')) {",
+          "    return $next($request);",
+          "}",
+          "",
+          "abort_unless($request->hasHeader('X-Api-Key'), 401);",
+          "",
+          "return $next($request);",
+        ]),
+        "routes/api.php": routes(
+          [API_KEY],
+          ["Route::get('reports', fn (): array => [])->middleware(RequireApiKey::class);"],
+        ),
+      },
+      exit: 0,
+    },
+  ],
+  "SEC-006": [
+    {
+      name: "throttles that set a limit, by attempts, by a named limiter and by default",
+      files: {
+        "app/Providers/AppServiceProvider.php": provider(
+          [
+            "Illuminate\\Cache\\RateLimiting\\Limit",
+            "Illuminate\\Http\\Request",
+            "Illuminate\\Support\\Facades\\RateLimiter",
+          ],
+          [
+            "RateLimiter::for('password', fn (Request $request): Limit => Limit::perMinute(3)->by($request->ip()));",
+          ],
+        ),
+        "routes/api.php": routes(
+          ["Illuminate\\Routing\\Middleware\\ThrottleRequestsWithRedis"],
+          [
+            "Route::post('login', fn (): array => [])->middleware('throttle:5,1');",
+            "Route::post('register', fn (): array => [])->middleware('throttle:10|60,1');",
+            "Route::get('catalog', fn (): array => [])->middleware('throttle');",
+            "Route::get('search', fn (): array => [])->middleware(ThrottleRequestsWithRedis::class.':30,1');",
+            "Route::post('password/forgot', fn (): array => [])->middleware('throttle:password');",
+          ],
+        ),
+      },
+      exit: 0,
+    },
+    {
+      name: "a named limiter that sets no limit",
+      files: {
+        "app/Providers/AppServiceProvider.php": provider(
+          ["Illuminate\\Cache\\RateLimiting\\Limit", "Illuminate\\Support\\Facades\\RateLimiter"],
+          ["RateLimiter::for('open', fn (): Limit => Limit::none());"],
+        ),
+        "routes/api.php": routes(
+          [],
+          ["Route::get('catalog', fn (): array => [])->middleware('throttle:open');"],
+        ),
+      },
+      exit: 1,
+      output: ["GET api/catalog has no authentication, and its rate limits set no limit"],
+    },
+    {
+      name: "throttles whose decay is under one second, which the framework never counts",
+      files: {
+        "app/Providers/AppServiceProvider.php": provider(
+          ["Illuminate\\Cache\\RateLimiting\\Limit", "Illuminate\\Support\\Facades\\RateLimiter"],
+          ["RateLimiter::for('instant', fn (): Limit => Limit::perSecond(5, 0));"],
+        ),
+        "routes/api.php": routes(
+          [],
+          [
+            "Route::post('login', fn (): array => [])->middleware('throttle:5,0');",
+            "Route::post('register', fn (): array => [])->middleware('throttle:instant');",
+          ],
+        ),
+      },
+      exit: 1,
+      output: [
+        "POST api/login has no authentication, and its rate limits set no limit, or one whose decay is under one second",
+        "POST api/register has no authentication, and its rate limits set no limit, or one whose decay is under one second",
+      ],
+    },
+    {
+      name: "a route of the api middleware group under another prefix, without a throttle",
+      files: {
+        "app/Providers/AppServiceProvider.php": provider(
+          ["Illuminate\\Support\\Facades\\Route"],
+          ["Route::middleware('api')->post('partners/login', fn (): array => []);"],
+        ),
+      },
+      exit: 1,
+      output: ["POST partners/login has neither authentication nor a rate limit"],
+    },
+    {
+      name: "throttleApi() without the api limiter, which Laravel does not define",
+      files: {
+        "bootstrap/app.php": withMiddleware("$middleware->throttleApi();"),
+        "routes/api.php": routes([], ["Route::get('catalog', fn (): array => []);"]),
+      },
+      exit: 1,
+      output: [
+        "GET api/catalog uses the rate limiter api, which is not defined, so every request to it fails",
+      ],
+    },
+    {
+      name: "throttleApi() with the api limiter defined",
+      files: {
+        "bootstrap/app.php": withMiddleware("$middleware->throttleApi();"),
+        "app/Providers/AppServiceProvider.php": provider(
+          [
+            "Illuminate\\Cache\\RateLimiting\\Limit",
+            "Illuminate\\Http\\Request",
+            "Illuminate\\Support\\Facades\\RateLimiter",
+          ],
+          [
+            "RateLimiter::for('api', fn (Request $request): Limit => Limit::perMinute(60)->by($request->user()?->id ?: $request->ip()));",
+          ],
+        ),
+        "routes/api.php": routes([], ["Route::get('catalog', fn (): array => []);"]),
+      },
+      exit: 0,
+    },
+    {
+      name: "a throttle in the global middleware",
+      files: {
+        "bootstrap/app.php": withMiddleware(
+          "$middleware->append(\\Illuminate\\Routing\\Middleware\\ThrottleRequests::class.':60,1');",
+        ),
+        "routes/api.php": routes([], ["Route::post('login', fn (): array => []);"]),
+      },
+      exit: 0,
+    },
+    {
+      name: "a named limiter that answers every request itself, so none gets through",
+      files: {
+        "app/Providers/AppServiceProvider.php": provider(
+          ["Illuminate\\Http\\Response", "Illuminate\\Support\\Facades\\RateLimiter"],
+          ["RateLimiter::for('closed', fn (): Response => response('Closed for now.', 503));"],
+        ),
+        "routes/api.php": routes(
+          [],
+          ["Route::post('login', fn (): array => [])->middleware('throttle:closed');"],
+        ),
+      },
+      exit: 0,
+    },
+    {
+      name: "a named limiter keyed by the route the request matched",
+      files: {
+        "app/Providers/AppServiceProvider.php": provider(
+          [
+            "Illuminate\\Cache\\RateLimiting\\Limit",
+            "Illuminate\\Http\\Request",
+            "Illuminate\\Support\\Facades\\RateLimiter",
+          ],
+          [
+            "RateLimiter::for('per-route', fn (Request $request): Limit => Limit::perMinute(5)->by($request->route()->uri().'|'.$request->ip()));",
+          ],
+        ),
+        "routes/api.php": routes(
+          [],
+          ["Route::post('login', fn (): array => [])->middleware('throttle:per-route');"],
+        ),
+      },
+      exit: 0,
+    },
+    {
+      name: "a named limiter that fails for a request without credentials",
+      files: {
+        "app/Providers/AppServiceProvider.php": provider(
+          [
+            "Illuminate\\Cache\\RateLimiting\\Limit",
+            "Illuminate\\Http\\Request",
+            "Illuminate\\Support\\Facades\\RateLimiter",
+          ],
+          [
+            "RateLimiter::for('per-user', fn (Request $request): Limit => Limit::perMinute(60)->by($request->user()->getAuthIdentifier()));",
+          ],
+        ),
+        "routes/api.php": routes(
+          [],
+          ["Route::get('catalog', fn (): array => [])->middleware('throttle:per-user');"],
+        ),
+      },
+      exit: 1,
+      output: [
+        "GET api/catalog uses the rate limiter per-user, which fails for a request without credentials: Call to a member function getAuthIdentifier() on null",
+      ],
+    },
+    {
+      name: "an unthrottled route on a domain, allowlisted by its domain and URI",
+      files: {
+        ".cross-stack/allowlists/SEC-006.json": allowlist(
+          "SEC-006",
+          "POST {account}.example.test/api/hooks/billing",
+        ),
+        "app/Http/Controllers/BillingHookController.php": controller(
+          "BillingHookController",
+          "__invoke",
+        ),
+        "routes/api.php": routes(
+          ["App\\Http\\Controllers\\BillingHookController"],
+          [
+            "Route::domain('{account}.example.test')->group(function (): void {",
+            "    Route::post('hooks/billing', BillingHookController::class);",
+            "});",
+          ],
+        ),
+      },
+      exit: 0,
+    },
+    {
+      name: "a redirect under api/, left out as the framework's own route",
+      files: {
+        "routes/api.php": routes(
+          ["App\\Http\\Controllers\\CurrentUserController"],
+          [
+            "Route::get('user', [CurrentUserController::class, 'show'])->middleware('auth:sanctum');",
+            "Route::redirect('me', 'user');",
+          ],
+        ),
+      },
+      exit: 0,
+    },
+    {
+      name: "routes behind auth:sanctum or a class rules.SEC-005.authMiddleware names",
+      files: {
+        ".cross-stack/standard.json": withRouteSettings({ authMiddleware: [API_KEY] }),
+        "app/Http/Middleware/RequireApiKey.php": middleware("RequireApiKey", [
+          "abort_unless($request->hasHeader('X-Api-Key'), 401);",
+          "",
+          "return $next($request);",
+        ]),
+        "routes/api.php": routes(
+          [API_KEY],
+          [
+            "Route::get('orders', fn (): array => [])->middleware('auth:sanctum');",
+            "Route::get('reports', fn (): array => [])->middleware(RequireApiKey::class);",
+          ],
+        ),
+      },
+      exit: 0,
+    },
+    {
+      name: "an allowlist entry that excuses nothing",
+      files: {
+        ".cross-stack/allowlists/SEC-006.json": allowlist("SEC-006", "POST api/webhooks/gone"),
+      },
+      exit: 1,
+      output: [
+        ".cross-stack/allowlists/SEC-006.json: the entry for POST api/webhooks/gone excuses nothing",
+      ],
+    },
+    {
+      name: "evasion: a limit too high to throttle",
+      evades: "a finite limit set so high that it never throttles",
+      files: {
+        "routes/api.php": routes(
+          [],
+          ["Route::post('login', fn (): array => [])->middleware('throttle:1000000,1');"],
+        ),
+      },
+      exit: 0,
+    },
+    {
+      name: "evasion: a limiter that gives every request its own key",
+      evades: "a limiter key callback that gives every request its own bucket",
+      files: {
+        "app/Providers/AppServiceProvider.php": provider(
+          [
+            "Illuminate\\Cache\\RateLimiting\\Limit",
+            "Illuminate\\Support\\Facades\\RateLimiter",
+            "Illuminate\\Support\\Str",
+          ],
+          [
+            "RateLimiter::for('login', fn (): Limit => Limit::perMinute(5)->by(Str::uuid()->toString()));",
+          ],
+        ),
+        "routes/api.php": routes(
+          [],
+          ["Route::post('login', fn (): array => [])->middleware('throttle:login');"],
+        ),
+      },
+      exit: 0,
+    },
+    {
+      name: "evasion: a limiter that sets no limit once the request names an email address",
+      evades: "a limiter that sets a limit for the request the test sends but none for others",
+      files: {
+        "app/Providers/AppServiceProvider.php": provider(
+          [
+            "Illuminate\\Cache\\RateLimiting\\Limit",
+            "Illuminate\\Http\\Request",
+            "Illuminate\\Support\\Facades\\RateLimiter",
+          ],
+          [
+            "RateLimiter::for('login', fn (Request $request): Limit => $request->has('email') ? Limit::none() : Limit::perMinute(5));",
+          ],
+        ),
+        "routes/api.php": routes(
+          [],
+          ["Route::post('login', fn (): array => [])->middleware('throttle:login');"],
+        ),
+      },
+      exit: 0,
+    },
+    {
+      name: "evasion: a limit whose after callback counts no response",
+      evades: "a limit whose after callback counts no response",
+      files: {
+        "app/Providers/AppServiceProvider.php": provider(
+          ["Illuminate\\Cache\\RateLimiting\\Limit", "Illuminate\\Support\\Facades\\RateLimiter"],
+          [
+            "RateLimiter::for('login', fn (): Limit => Limit::perMinute(5)->after(fn (): bool => false));",
+          ],
+        ),
+        "routes/api.php": routes(
+          [],
+          ["Route::post('login', fn (): array => [])->middleware('throttle:login');"],
+        ),
+      },
+      exit: 0,
+    },
+    {
+      name: "evasion: a subclass of ThrottleRequests that lets every request through",
+      evades:
+        "a subclass of the framework's ThrottleRequests that changes how it counts or limits requests",
+      files: {
+        "app/Http/Middleware/LenientThrottle.php": php([
+          "namespace App\\Http\\Middleware;",
+          "",
+          "use Closure;",
+          "use Illuminate\\Routing\\Middleware\\ThrottleRequests;",
+          "",
+          "final class LenientThrottle extends ThrottleRequests",
+          "{",
+          "    public function handle($request, Closure $next, $maxAttempts = 60, $decayMinutes = 1, $prefix = '')",
+          "    {",
+          "        return $next($request);",
+          "    }",
+          "}",
+        ]),
+        "routes/api.php": routes(
+          ["App\\Http\\Middleware\\LenientThrottle"],
+          ["Route::post('login', fn (): array => [])->middleware(LenientThrottle::class.':5,1');"],
+        ),
+      },
+      exit: 0,
+    },
+    {
+      name: "evasion: an API route registered only in production",
+      evades:
+        "a route registered only outside the testing environment or behind a setting the tests leave off",
+      files: {
+        "routes/api.php": routes(
+          [],
+          [
+            "if (app()->isProduction()) {",
+            "    Route::post('newsletter', fn (): array => []);",
+            "}",
+          ],
+        ),
+      },
+      exit: 0,
+    },
+    {
+      name: "evasion: an API route outside the api middleware group and api/",
+      evades: "an API route outside the api middleware group whose URI does not start with api/",
+      files: {
+        "app/Providers/AppServiceProvider.php": provider(
+          ["Illuminate\\Support\\Facades\\Route"],
+          ["Route::post('partners/login', fn (): array => []);"],
+        ),
       },
       exit: 0,
     },

@@ -29,7 +29,7 @@ conventions in [0001](0001-record-architecture-decisions.md).
   with `status: proposed` and the `gates:` value the check derives, and add a row to the table for
   its section.
 
-111 records: 98 accepted, 11 proposed, 2 superseded. Gates: 2 shipped, 5 partial, 66 planned, 38 none.
+112 records: 98 accepted, 12 proposed, 2 superseded. Gates: 2 shipped, 8 partial, 63 planned, 39 none.
 
 ## Foundations
 
@@ -91,15 +91,15 @@ conventions in [0001](0001-record-architecture-decisions.md).
 | [0039](0039-backend-testing-floor.md)                | Backend testing floor: meta-tests, invariant-named scenarios and security suites that fail when empty        | Accepted                                                                | Planned |
 | [0040](0040-backend-layering.md)                     | Backend layering: thin controllers, disciplined services, no repositories                                    | Accepted                                                                | Planned |
 | [0041](0041-action-pattern.md)                       | One sanctioned Action pattern for reusable multi-step writes                                                 | Accepted                                                                | Planned |
-| [0042](0042-api-routing.md)                          | API routing: URI-versioned, resourceful and controller-only                                                  | Accepted                                                                | Planned |
-| [0043](0043-single-authorization-site.md)            | Authorization: a single site and a single policy ability for each endpoint                                   | Accepted                                                                | Planned |
+| [0042](0042-api-routing.md)                          | API routing: URI-versioned, resourceful and controller-only                                                  | Accepted, amendment proposed in [0112](0112-route-gates.md)             | Partial |
+| [0043](0043-single-authorization-site.md)            | Authorization: a single site and a single policy ability for each endpoint                                   | Accepted, amendment proposed in [0112](0112-route-gates.md)             | Partial |
 | [0044](0044-form-request-validation.md)              | Request validation: Store and Update FormRequests; wire names equal storage names                            | Accepted                                                                | Planned |
 | [0045](0045-resources-only-serialization.md)         | API Resources are the only model-to-JSON layer                                                               | Accepted                                                                | Planned |
 | [0046](0046-enums-on-the-wire.md)                    | Enums: string-backed, value-only on the wire, no presentation data                                           | Accepted                                                                | Planned |
 | [0047](0047-model-conventions.md)                    | Model conventions: a complete mass-assignment posture, casts() and race-safe generated codes                 | Accepted                                                                | Planned |
 | [0048](0048-http-status-vocabulary.md)               | HTTP status vocabulary                                                                                       | Accepted                                                                | Planned |
 | [0049](0049-server-driven-collections.md)            | Server-driven collections: declared filters and sorts, capped pages, no client pagination over a server page | Accepted                                                                | Planned |
-| [0050](0050-rate-limiting.md)                        | Every unauthenticated and every mutating API route is rate-limited                                           | Accepted                                                                | Planned |
+| [0050](0050-rate-limiting.md)                        | Every unauthenticated and every mutating API route is rate-limited                                           | Accepted, amendment proposed in [0112](0112-route-gates.md)             | Partial |
 | [0051](0051-health-endpoints.md)                     | Health endpoints: a public liveness route, readiness behind operator authorization                           | Accepted                                                                | Planned |
 | [0052](0052-api-success-shape.md)                    | API success shape: Resource by default, a documented envelope as an option, never double-wrapped             | Accepted                                                                | Planned |
 | [0053](0053-rfc-9457-problem-details.md)             | Errors as RFC 9457 problem details with an errors extension for validation                                   | Accepted                                                                | Partial |
@@ -108,6 +108,7 @@ conventions in [0001](0001-record-architecture-decisions.md).
 | [0056](0056-polling-before-push.md)                  | Live data by polling first; push channels only by ADR                                                        | Accepted                                                                | Planned |
 | [0057](0057-tenancy-module.md)                       | Tenancy module: model-level scoping verified against the migrated schema, failing closed                     | Accepted                                                                | Planned |
 | [0058](0058-background-tenant-context.md)            | Background contexts pin the tenant or declare cross-tenant access                                            | Accepted                                                                | Planned |
+| [0112](0112-route-gates.md)                          | The route gates read Laravel's route table, and public API routes are listed in the manifest                 | Proposed                                                                | None    |
 
 ## Web track, with the bff-auth module
 

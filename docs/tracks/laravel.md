@@ -4,12 +4,12 @@ The `laravel` track covers a Laravel application that serves a JSON API: its lay
 authorization, serialization, jobs, logging and tests. Server-rendered Laravel front ends are not a
 track ([ADR 0009](../decisions/0009-tracks-profiles-and-scope.md)).
 
-> **Status.** 151 rules. Four have Pest tests in the Laravel kit, which `adopt` does not install
-> yet: BE-001 is FORCED, and SEC-001, SEC-012 and I18N-009 are GUARDED. The other 147 are REVIEW:
-> Claude follows them through the skill and `/cross-stack-standard:audit` reports them. Across the
-> track, 47 rules target FORCED, 85 target GUARDED and 19 stay REVIEW by design; 46 are Tier 1. The
-> other gates are planned, not shipped; the [roadmap](../../ROADMAP.md) shows when they land. Full
-> list: [Laravel rules](../rules/laravel.md).
+> **Status.** 151 rules. Seven have Pest tests in the Laravel kit, which `adopt` does not install
+> yet: BE-001 is FORCED, and SEC-001, SEC-002, SEC-005, SEC-006, SEC-012 and I18N-009 are GUARDED.
+> The other 144 are REVIEW: Claude follows them through the skill and `/cross-stack-standard:audit`
+> reports them. Across the track, 46 rules target FORCED, 86 target GUARDED and 19 stay REVIEW by
+> design; 46 are Tier 1. The other gates are planned, not shipped; the [roadmap](../../ROADMAP.md)
+> shows when they land. Full list: [Laravel rules](../rules/laravel.md).
 
 ## What the planned gates target
 

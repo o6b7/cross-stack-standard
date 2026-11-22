@@ -254,9 +254,10 @@ mapping, the routing and a run through the fixture runner.
 
 `laravel` is the smallest Laravel 13 app that runs the Laravel track's gates, in the state that
 adopting the Standard's Laravel kit leaves a project in: the Standard's manifest
-(`.cross-stack/standard.json`, the laravel track and no module), API routing only
-(`routes/api.php` is empty; fixtures add the routes their gates check), Sanctum, the `User`
-model, the skeleton's migrations and Sanctum's, and Pest 5 with the Laravel plugin, Larastan,
+(`.cross-stack/standard.json`, the laravel track and no module), API routing only (the
+`GET api/user` route that `install:api` registers, behind `auth:sanctum` and served by a
+controller; fixtures replace `routes/api.php` with the routes their gates check), Sanctum, the
+`User` model, the skeleton's migrations and Sanctum's, and Pest 5 with the Laravel plugin, Larastan,
 Pint and the kit's gate package as dev dependencies. A gate that reads the migrated schema fails
 on an empty one, so the host keeps the migrations; it has no factory or seeder, which would need
 Faker. `composer.lock` is committed, and its versions are recorded in

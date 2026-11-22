@@ -133,6 +133,45 @@ final class Manifest
         return Allowlist::read($this, $ruleId, $today);
     }
 
+    /**
+     * A rule's option that holds a list of strings, `rules.<RULE-ID>.<option>`: empty when the
+     * manifest does not set it. As the schema requires, `rules` and the rule's entry are objects
+     * and the option is a list of distinct strings, each matching `$pattern`, which the gate that
+     * reads the option passes in from the schema.
+     *
+     * @return list<string>
+     */
+    public function ruleStrings(string $ruleId, string $option, string $pattern): array
+    {
+        $value = $this->document;
+        $path = '';
+        foreach (['rules', $ruleId, $option] as $key) {
+            if (! $value instanceof stdClass) {
+                throw new ConfigurationError(self::PATH.": {$path} must be an object");
+            }
+            if (! property_exists($value, $key)) {
+                return [];
+            }
+            $value = $value->{$key};
+            $path = ltrim("{$path}.{$key}", '.');
+        }
+        if (! is_array($value)) {
+            throw new ConfigurationError(self::PATH.": {$path} must be a list");
+        }
+        $strings = [];
+        foreach (array_values($value) as $index => $item) {
+            if (! is_string($item) || preg_match($pattern, $item) !== 1) {
+                throw new ConfigurationError(self::PATH.": {$path}[{$index}] must be a string that matches {$pattern}");
+            }
+            if (in_array($item, $strings, true)) {
+                throw new ConfigurationError(self::PATH.": {$path} names {$item} twice");
+            }
+            $strings[] = $item;
+        }
+
+        return $strings;
+    }
+
     private function assertLaravelRoot(string $app): void
     {
         if (! in_array('laravel', $this->tracks(), true)) {

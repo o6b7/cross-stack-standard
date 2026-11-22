@@ -22,18 +22,18 @@ rule-ID citations, not the fixture results.
 
 ## Counts
 
-385 rules: 1 FORCED, 9 GUARDED, 375 REVIEW; 317 awaiting promotion to a gated level. Target levels: 99 FORCED, 228 GUARDED, 58 REVIEW.
+385 rules: 1 FORCED, 12 GUARDED, 372 REVIEW; 314 awaiting promotion to a gated level. Target levels: 98 FORCED, 229 GUARDED, 58 REVIEW.
 
 | Level | Enforcement | Target |
 | --- | --- | --- |
-| FORCED | 1 | 99 |
-| GUARDED | 9 | 228 |
-| REVIEW | 375 | 58 |
+| FORCED | 1 | 98 |
+| GUARDED | 12 | 229 |
+| REVIEW | 372 | 58 |
 | Total | 385 | 385 |
 
 | Track | FORCED | GUARDED | REVIEW | Target FORCED | Target GUARDED | Target REVIEW | Total |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| [Laravel](laravel.md) | 1 | 3 | 147 | 47 | 85 | 19 | 151 |
+| [Laravel](laravel.md) | 1 | 6 | 144 | 46 | 86 | 19 | 151 |
 | [Web](web.md) | 0 | 0 | 88 | 19 | 56 | 13 | 88 |
 | [Mobile](mobile.md) | 0 | 0 | 52 | 13 | 32 | 7 | 52 |
 | [Web and mobile](client.md) | 0 | 0 | 44 | 18 | 21 | 5 | 44 |
@@ -63,7 +63,7 @@ once the project declares Tier 2.
 | --- | --- | --- | --- | --- | --- |
 | [SEC-003](laravel/SEC-003.md) | Declare authorize() in every FormRequest and never return a constant true from it | Laravel | core | REVIEW | GUARDED |
 | [SEC-004](laravel/SEC-004.md) | Resolve every non-public route to an existing policy ability, and allowlist public routes | Laravel | core | REVIEW | GUARDED |
-| [SEC-005](laravel/SEC-005.md) | Require authentication on every non-public API route | Laravel | core | REVIEW | FORCED |
+| [SEC-005](laravel/SEC-005.md) | Require authentication on every non-public API route | Laravel | core | GUARDED | GUARDED |
 | [SEC-034](web/SEC-034.md) | Re-verify the session in every Route Handler and Server Action, and authorize in the backend | Web | core | REVIEW | GUARDED |
 | [SEC-058](client/SEC-058.md) | Use client permission checks only to hide or disable UI, and authorize every action on the server | Web and mobile | core | REVIEW | REVIEW |
 | [PROC-010](shared/PROC-010.md) | Keep business rules on the backend, and name and test the source of any deliberate client mirror | Shared | core | REVIEW | REVIEW |
@@ -87,8 +87,8 @@ once the project declares Tier 2.
 | ID | Title | Track | Module | Enforcement | Target |
 | --- | --- | --- | --- | --- | --- |
 | [SEC-001](laravel/SEC-001.md) | Call no insecure PHP functions such as eval, exec, md5, sha1, unserialize or rand | Laravel | core | GUARDED | GUARDED |
-| [SEC-002](laravel/SEC-002.md) | Map GET and HEAD routes only to index, show or allowlisted read actions | Laravel | core | REVIEW | GUARDED |
-| [SEC-006](laravel/SEC-006.md) | Rate-limit every unauthenticated API route with a bounded limiter | Laravel | core | REVIEW | GUARDED |
+| [SEC-002](laravel/SEC-002.md) | Map GET and HEAD routes only to index, show, web create or edit, or allowlisted read actions | Laravel | core | GUARDED | GUARDED |
+| [SEC-006](laravel/SEC-006.md) | Rate-limit every unauthenticated API route with a bounded limiter | Laravel | core | GUARDED | GUARDED |
 | [SEC-012](laravel/SEC-012.md) | Expose no exception message, class or trace in error responses when debug is off | Laravel | core | GUARDED | GUARDED |
 | [SEC-013](laravel/SEC-013.md) | Persist only validated input in write actions, never raw request input | Laravel | core | REVIEW | GUARDED |
 | [SEC-014](laravel/SEC-014.md) | Pair a key-only guarded model with the strip middleware, creating hook and validated writes | Laravel | core | REVIEW | GUARDED |
