@@ -108,6 +108,23 @@ describe('inPackage', function () {
     ]);
 });
 
+describe('writeEndpoints', function () {
+    it('names the endpoints whose method writes', function () {
+        expect(route(['GET', 'HEAD', 'POST'], 'api/orders', 'App\OrderController@store')->writeEndpoints())->toBe(['POST api/orders'])
+            ->and(route(['PUT', 'PATCH'], 'api/orders/{order}', 'App\OrderController@update')->writeEndpoints())
+            ->toBe(['PUT api/orders/{order}', 'PATCH api/orders/{order}'])
+            ->and(route(['DELETE'], 'orders/{order}', 'App\OrderController@destroy', domain: 'admin.example.com')->writeEndpoints())
+            ->toBe(['DELETE admin.example.com/orders/{order}'])
+            ->and(route(['GET', 'HEAD', 'OPTIONS'], 'api/orders', 'App\OrderController@index')->writeEndpoints())->toBe([]);
+    });
+
+    it('has none for the fallback route or a route whose action a package defines', function () {
+        expect(route(['POST'], '{fallbackPlaceholder}', fn () => 404, fallback: true)->writeEndpoints())->toBe([])
+            ->and(route(['POST'], 'api/assert', Assert::class.'@assertTrue')->writeEndpoints())->toBe([])
+            ->and(route(['POST'], 'api/ping', fn () => 'pong')->writeEndpoints())->toBe(['POST api/ping']);
+    });
+});
+
 describe('middleware', function () {
     it('splits each middleware into its class and parameters', function () {
         $route = route(['POST'], 'api/login', 'App\LoginController@__invoke', [

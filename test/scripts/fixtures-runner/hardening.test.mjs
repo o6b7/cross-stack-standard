@@ -440,6 +440,51 @@ describe("a host's kit files", () => {
     );
   });
 
+  test("a layer's kit paths reach only its own runs, under the layer's own files", async (t) => {
+    // The clean run must not see the violation layer's kit files; the violation run sees the kit's
+    // directory with the layer's own file replacing the kit's file at the same path.
+    const gate = [
+      'import fs from "node:fs";',
+      'import path from "node:path";',
+      "const work = process.argv[2];",
+      "const has = (rel) => fs.existsSync(path.join(work, rel));",
+      'const read = (rel) => fs.readFileSync(path.join(work, rel), "utf8");',
+      'if (!has("marker.txt")) process.exit(has("extra") ? 2 : 0);',
+      'if (read("extra/Kit.txt") !== "kit\\n" || read("extra/Own.txt") !== "layer\\n") process.exit(2);',
+      'console.log("PROC-010 violation");',
+      "process.exit(1);",
+      "",
+    ].join("\n");
+    const { root, write } = probeRoot(t, gate, {
+      host: { kit: { from: KIT, paths: ["config.txt"] } },
+    });
+    write(`${KIT}/config.txt`, "kit\n");
+    write(`${KIT}/extra/Kit.txt`, "kit\n");
+    write(`${KIT}/extra/Own.txt`, "kit\n");
+    write(
+      "test/fixtures/shared/violations/PROC-010/fixture.json",
+      JSON.stringify({ hosts: ["probe"], kit: ["extra"] }),
+    );
+    write("test/fixtures/shared/violations/PROC-010/extra/Own.txt", "layer\n");
+    const run = await runFixtures({ root, tempDir: path.join(root, "tmp"), jobs: 1 });
+    assert.equal(run.results.length, 1);
+    assert.equal(run.results[0].ok, true, JSON.stringify(run.results[0], null, 2));
+  });
+
+  test("a layer that lists kit paths needs a host with a kit", async (t) => {
+    const { root, write } = probeRoot(t, "process.exit(0);\n");
+    write(
+      "test/fixtures/shared/violations/PROC-010/fixture.json",
+      JSON.stringify({ hosts: ["probe"], kit: ["extra"] }),
+    );
+    const run = await runFixtures({ root, tempDir: path.join(root, "tmp"), jobs: 1 });
+    assert.equal(run.results[0].ok, false);
+    assert.match(
+      JSON.stringify(run.results[0]),
+      /PROC-010\/fixture\.json: kit needs a host with a kit, but host \\"probe\\" has none/,
+    );
+  });
+
   test("the whole kit directory is part of the fixture fingerprint", (t) => {
     const { root, rule, write } = kitRoot(t);
     const dirs = {

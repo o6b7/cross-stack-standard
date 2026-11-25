@@ -4,7 +4,7 @@
 
 Rules for the Laravel track: a JSON API with its architecture, validation, authorization, persistence and tests.
 
-151 rules: 1 FORCED, 9 GUARDED, 141 REVIEW; 122 awaiting promotion to a gated level. Target levels: 46 FORCED, 86 GUARDED, 19 REVIEW. Back to the [rule index](README.md).
+151 rules: 1 FORCED, 10 GUARDED, 140 REVIEW; 121 awaiting promotion to a gated level. Target levels: 46 FORCED, 86 GUARDED, 19 REVIEW. Back to the [rule index](README.md).
 
 | ID | Title | Tier | Enforcement | Target |
 | --- | --- | --- | --- | --- |
@@ -128,7 +128,7 @@ Rules for the Laravel track: a JSON API with its architecture, validation, autho
 | [SEC-011](#sec-011) | Give access tokens a finite expiration at or below the configured bound | 1 | REVIEW | FORCED |
 | [SEC-012](#sec-012) | Expose no exception message, class or trace in error responses when debug is off | 1 | GUARDED | GUARDED |
 | [SEC-013](#sec-013) | Persist only validated input in write actions, never raw request input | 1 | GUARDED | GUARDED |
-| [SEC-014](#sec-014) | Pair a key-only guarded model with the strip middleware, creating hook and validated writes | 1 | REVIEW | GUARDED |
+| [SEC-014](#sec-014) | Pair a key-only guarded model with the strip middleware, creating hook and validated writes | 1 | GUARDED | GUARDED |
 | [SEC-015](#sec-015) | Apply the tenant scope to every model whose table has the tenant column, with no exceptions | 1 | REVIEW | FORCED |
 | [SEC-016](#sec-016) | Give every table the tenant column unless it is a declared global table | 1 | REVIEW | FORCED |
 | [SEC-017](#sec-017) | Scope every model with a sub-tenant column by the sub-tenant trait or a dated allowlist entry | 1 | REVIEW | FORCED |
@@ -3005,26 +3005,30 @@ Known evasions:
 
 **Pair a key-only guarded model with the strip middleware, creating hook and validated writes.**
 
-When the configured base model guards only its key, a test asserts that the server-owned-field strip middleware is in the resolved API group, a creating hook stamps the configured server-owned fields from the authenticated context and the raw-input rule (SEC-013) is enabled, and with the tenancy module also that the hook refuses a foreign tenant id.
+When a model under the app's PSR-4 directories guards only its key or nothing, a test requires server-owned columns in rules.SEC-014.serverOwnedFields, the SEC-013 test, the strip middleware on every write route, removing each field from body, query and JSON input, and a creating hook that stamps each column its table has from the authenticated user.
 
 | Property | Value |
 | --- | --- |
-| Enforcement | REVIEW |
+| Enforcement | GUARDED |
 | Target enforcement | GUARDED |
-| Gate | planned — pest: `[SEC-014] a key-only guarded model has the strip middleware, creating hook and validated writes` |
+| Gate | pest: `[SEC-014] a key-only guarded model has the strip middleware, creating hook and validated writes` |
 | Tier | 1 — invariant 4: Untrusted input is hardened at the boundary |
 | Module | core |
 | Profiles | n/a |
 | Enabled by default | yes |
-| Configurable | `rules.SEC-014.baseModel` (planned), `rules.SEC-014.serverOwnedFields` (planned) |
+| Configurable | `rules.SEC-014.serverOwnedFields`, `rules.SEC-014.stripMiddleware` |
 | Decision | [ADR 0047](../decisions/0047-model-conventions.md) |
 | Since | 0.1.0 |
-| Violation fixture | planned — `test/fixtures/laravel/violations/SEC-014/` |
-| Adoption | Nothing needed: a project whose models list their fillable attributes passes, and one that guards only the key gets the strip middleware and the creating hook from the kit. |
+| Violation fixture | `test/fixtures/laravel/violations/SEC-014/` |
+| Adoption | Allowlist: a project whose models list their fillable attributes passes; one whose models guard only their key names its server-owned columns, takes the strip middleware and the creating-hook trait from the kit, and gives a write route or a model that is not covered yet a dated entry in .cross-stack/allowlists/SEC-014.json. |
 
 Known evasions:
 
-- a model that extends Model directly instead of the base model
+- a model declared outside the PSR-4 directories that composer.json autoloads, such as one in a classmap directory or a file the app requires
+- Model::unguard() or Model::unguarded() called while a request is handled instead of when the app boots
+- a model whose table the test database does not have, such as one that no migration creates
+- a server-owned field nested under another key of the input, such as order.user_id, which the strip middleware keeps
+- a write route registered only outside the testing environment or behind a setting the tests leave off
 
 ## SEC-015
 

@@ -22,18 +22,18 @@ rule-ID citations, not the fixture results.
 
 ## Counts
 
-385 rules: 1 FORCED, 15 GUARDED, 369 REVIEW; 311 awaiting promotion to a gated level. Target levels: 98 FORCED, 229 GUARDED, 58 REVIEW.
+385 rules: 1 FORCED, 16 GUARDED, 368 REVIEW; 310 awaiting promotion to a gated level. Target levels: 98 FORCED, 229 GUARDED, 58 REVIEW.
 
 | Level | Enforcement | Target |
 | --- | --- | --- |
 | FORCED | 1 | 98 |
-| GUARDED | 15 | 229 |
-| REVIEW | 369 | 58 |
+| GUARDED | 16 | 229 |
+| REVIEW | 368 | 58 |
 | Total | 385 | 385 |
 
 | Track | FORCED | GUARDED | REVIEW | Target FORCED | Target GUARDED | Target REVIEW | Total |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| [Laravel](laravel.md) | 1 | 9 | 141 | 46 | 86 | 19 | 151 |
+| [Laravel](laravel.md) | 1 | 10 | 140 | 46 | 86 | 19 | 151 |
 | [Web](web.md) | 0 | 0 | 88 | 19 | 56 | 13 | 88 |
 | [Mobile](mobile.md) | 0 | 0 | 52 | 13 | 32 | 7 | 52 |
 | [Web and mobile](client.md) | 0 | 0 | 44 | 18 | 21 | 5 | 44 |
@@ -91,7 +91,7 @@ once the project declares Tier 2.
 | [SEC-006](laravel.md#sec-006) | Rate-limit every unauthenticated API route with a bounded limiter | Laravel | core | GUARDED | GUARDED |
 | [SEC-012](laravel.md#sec-012) | Expose no exception message, class or trace in error responses when debug is off | Laravel | core | GUARDED | GUARDED |
 | [SEC-013](laravel.md#sec-013) | Persist only validated input in write actions, never raw request input | Laravel | core | GUARDED | GUARDED |
-| [SEC-014](laravel.md#sec-014) | Pair a key-only guarded model with the strip middleware, creating hook and validated writes | Laravel | core | REVIEW | GUARDED |
+| [SEC-014](laravel.md#sec-014) | Pair a key-only guarded model with the strip middleware, creating hook and validated writes | Laravel | core | GUARDED | GUARDED |
 | [SEC-035](web.md#sec-035) | Refuse cross-site, missing and null origins on mutating requests in the same-origin check | Web | `bff-auth` | REVIEW | FORCED |
 | [SEC-047](web.md#sec-047) | Write no raw HTML sinks such as dangerouslySetInnerHTML, innerHTML or document.write | Web | core | REVIEW | GUARDED |
 | [SEC-067](web.md#sec-067) | Call the shared same-origin check in every mutating Route Handler | Web | `bff-auth` | REVIEW | GUARDED |
@@ -433,7 +433,7 @@ once the project declares Tier 2.
 | [SEC-011](laravel.md#sec-011) | Give access tokens a finite expiration at or below the configured bound | Laravel | 1 | core | REVIEW | FORCED |
 | [SEC-012](laravel.md#sec-012) | Expose no exception message, class or trace in error responses when debug is off | Laravel | 1 | core | GUARDED | GUARDED |
 | [SEC-013](laravel.md#sec-013) | Persist only validated input in write actions, never raw request input | Laravel | 1 | core | GUARDED | GUARDED |
-| [SEC-014](laravel.md#sec-014) | Pair a key-only guarded model with the strip middleware, creating hook and validated writes | Laravel | 1 | core | REVIEW | GUARDED |
+| [SEC-014](laravel.md#sec-014) | Pair a key-only guarded model with the strip middleware, creating hook and validated writes | Laravel | 1 | core | GUARDED | GUARDED |
 | [SEC-015](laravel.md#sec-015) | Apply the tenant scope to every model whose table has the tenant column, with no exceptions | Laravel | 1 | `tenancy` | REVIEW | FORCED |
 | [SEC-016](laravel.md#sec-016) | Give every table the tenant column unless it is a declared global table | Laravel | 1 | `tenancy` | REVIEW | FORCED |
 | [SEC-017](laravel.md#sec-017) | Scope every model with a sub-tenant column by the sub-tenant trait or a dated allowlist entry | Laravel | 1 | `tenancy` | REVIEW | FORCED |

@@ -29,7 +29,7 @@ conventions in [0001](0001-record-architecture-decisions.md).
   with `status: proposed` and the `gates:` value the check derives, and add a row to the table for
   its section.
 
-114 records: 98 accepted, 14 proposed, 2 superseded. Gates: 2 shipped, 9 partial, 62 planned, 41 none.
+115 records: 98 accepted, 15 proposed, 2 superseded. Gates: 2 shipped, 9 partial, 62 planned, 42 none.
 
 ## Foundations
 
@@ -96,7 +96,7 @@ conventions in [0001](0001-record-architecture-decisions.md).
 | [0044](0044-form-request-validation.md)                   | Request validation: Store and Update FormRequests; wire names equal storage names                            | Accepted                                                                                                                                                        | Planned |
 | [0045](0045-resources-only-serialization.md)              | API Resources are the only model-to-JSON layer                                                               | Accepted                                                                                                                                                        | Planned |
 | [0046](0046-enums-on-the-wire.md)                         | Enums: string-backed, value-only on the wire, no presentation data                                           | Accepted                                                                                                                                                        | Planned |
-| [0047](0047-model-conventions.md)                         | Model conventions: a complete mass-assignment posture, casts() and race-safe generated codes                 | Accepted, amendment proposed in [0114](0114-request-authorization-and-raw-input-gates.md)                                                                       | Partial |
+| [0047](0047-model-conventions.md)                         | Model conventions: a complete mass-assignment posture, casts() and race-safe generated codes                 | Accepted, amendments proposed in [0114](0114-request-authorization-and-raw-input-gates.md) and [0115](0115-key-only-guarded-models.md)                          | Partial |
 | [0048](0048-http-status-vocabulary.md)                    | HTTP status vocabulary                                                                                       | Accepted                                                                                                                                                        | Planned |
 | [0049](0049-server-driven-collections.md)                 | Server-driven collections: declared filters and sorts, capped pages, no client pagination over a server page | Accepted                                                                                                                                                        | Planned |
 | [0050](0050-rate-limiting.md)                             | Every unauthenticated and every mutating API route is rate-limited                                           | Accepted, amendment proposed in [0112](0112-route-gates.md)                                                                                                     | Partial |
@@ -111,6 +111,7 @@ conventions in [0001](0001-record-architecture-decisions.md).
 | [0112](0112-route-gates.md)                               | The route gates read Laravel's route table, and public API routes are listed in the manifest                 | Proposed                                                                                                                                                        | None    |
 | [0113](0113-policy-ability-gate.md)                       | The policy-ability gate reads each route's source and checks the models the source states                    | Proposed                                                                                                                                                        | None    |
 | [0114](0114-request-authorization-and-raw-input-gates.md) | Form requests are checked by PHPStan rules, and raw input on the routes that write                           | Proposed                                                                                                                                                        | None    |
+| [0115](0115-key-only-guarded-models.md)                   | A model that guards only its key is checked against the columns the server owns                              | Proposed                                                                                                                                                        | None    |
 
 ## Web track, with the bff-auth module
 

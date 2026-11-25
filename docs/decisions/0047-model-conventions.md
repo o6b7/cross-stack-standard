@@ -74,8 +74,8 @@ safe.
 
 ### Confirmation
 
-> **Gates: partial.** The gate of SEC-013 has shipped; the other rules this record governs stay
-> REVIEW until theirs ship. A FORCED or GUARDED label below is the level a rule reaches when its
+> **Gates: partial.** The gates of SEC-013 and SEC-014 have shipped; the other rules this record
+> governs stay REVIEW until theirs ship. A FORCED or GUARDED label below is the level a rule reaches when its
 > gate ships with its fixtures ([0004](0004-fail-then-pass.md)); the
 > [rule catalog](../rules/README.md) gives each rule's current label.
 
@@ -83,6 +83,8 @@ safe.
   stripping middleware is in the resolved API middleware group, the creating hook is registered and
   the raw-input rule is enabled: GUARDED. Without the tenancy module, completeness of the package
   is Review.
+  [0115](0115-key-only-guarded-models.md) proposes a test without the module that reads every
+  model the app autoloads and checks what the middleware and the hook do.
 - A type-aware custom PHPStan rule fails raw request accessors (`all()`, `input()`, `only()`,
   `except()`, magic properties) in controller write actions
   ([0037](0037-phpstan-rules-and-reflection-tests.md)): GUARDED.

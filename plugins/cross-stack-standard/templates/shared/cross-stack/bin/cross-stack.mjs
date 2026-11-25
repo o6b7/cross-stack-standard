@@ -3295,6 +3295,28 @@ const GENERATED = {
                 "default": []
               }
             }
+          },
+          "SEC-014": {
+            "description": "Options of the rule for models that guard only their key.",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "serverOwnedFields": {
+                "description": "The columns the server owns, each with the attribute of the authenticated user that supplies it, as in {\"user_id\": \"id\"}; a column and an attribute are each a letter or an underscore, then letters, digits and underscores. When a model guards only its key, every write route strips these fields from its input, and creating the model stamps each of them that its table has from the authenticated user.",
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+                },
+                "default": {}
+              },
+              "stripMiddleware": {
+                "description": "The middleware class that strips the server-owned fields from a request's input, taking them as its parameters. A route behind it, or a subclass, counts as stripped.",
+                "type": "string",
+                "pattern": "^\\\\?[A-Za-z_][A-Za-z0-9_]*(?:\\\\[A-Za-z_][A-Za-z0-9_]*)*$",
+                "default": "App\\Http\\Middleware\\StripServerOwnedFields"
+              }
+            }
           }
         }
       },

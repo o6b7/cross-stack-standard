@@ -239,6 +239,17 @@ in `casts()` (BE-041, off by default); status-like columns cast to string-backed
 no labels or colors on the wire; eager-load lists as model constants; generated codes from a
 sequence or an insert that retries on `UniqueConstraintViolationException`, never `max() + 1`.
 
+Gate: `tests/Feature/CrossStackStandard/ServerOwnedFieldsTest.php` (SEC-014, GUARDED) acts when a
+model under the PSR-4 directories guards only its key or nothing (`#[Guarded(['id'])]`,
+`$guarded = []`, `#[Unguarded]`, or `Model::unguard()` at boot). It then requires the columns the
+server owns in `rules.SEC-014.serverOwnedFields`, each with the user's attribute that supplies it
+(`{"user_id": "id"}`), the SEC-013 test, the strip middleware on every write route
+(`$middleware->api(prepend: [StripServerOwnedFields::class.':user_id'])`), which must remove each
+field from the body, the query string and a JSON body, and a creating hook that stamps each such
+column of the model's table from the authenticated user: the kit's `StampsServerOwnedFields` trait
+with `serverOwnedFields()`. A nested key such as `order.user_id` is not stripped; review it. A route
+or model not covered yet gets a dated entry in `.cross-stack/allowlists/SEC-014.json`.
+
 **Lists** ([ADR 0049][0049]): every index paginates; `per_page` is validated and clamped, falling
 back to the default; declared filters and sorts only, with unknown keys answered with 400 once
 BE-056 (off by default) is on. If
@@ -343,9 +354,9 @@ and any-format answers. It raises no HTTP exception, so it misses the two leaks 
 
 ## Status
 
-Ten rules in this file have gates, Pest tests and PHPStan rules that the Laravel kit ships: BE-001
-is FORCED, and SEC-001, SEC-002, SEC-003, SEC-004, SEC-005, SEC-006, SEC-012, SEC-013 and I18N-009
-are GUARDED, with the known
+Eleven rules in this file have gates, Pest tests and PHPStan rules that the Laravel kit ships: BE-001
+is FORCED, and SEC-001, SEC-002, SEC-003, SEC-004, SEC-005, SEC-006, SEC-012, SEC-013, SEC-014 and
+I18N-009 are GUARDED, with the known
 evasions that `node "${CLAUDE_PLUGIN_ROOT}/scripts/rules.mjs" show <ID>` lists. A gate enforces its rule only in
 a project that has its test or PHPStan rule, and `adopt` does not install the Laravel kit yet: check
 for the gate before calling a rule enforced, and review the evasions by hand. The other rules here are REVIEW

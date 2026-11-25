@@ -11,7 +11,9 @@
  * The host is a project in the state adopting the Laravel kit leaves it in: every work directory
  * gets the kit's own configuration and tests from the plugin, its composer.json and phpunit.xml
  * carry the kit's merges, and it installs the kit's gate package. A work directory with no
- * fixture layers passes the kit's `check` and `check:fast` scripts, the kit's gates included.
+ * fixture layers passes the kit's `check` and `check:fast` scripts, the kit's gates included, and
+ * so does one with SEC-014's clean overlay, which adds the kit's application templates as `adopt`
+ * copies them into a project with a model that guards only its key.
  *
  * The host needs PHP and its installed dependencies (`composer install` in test/harness/laravel,
  * or a run of scripts/run-fixtures.mjs that selects a Laravel rule), and the check scripts need
@@ -24,6 +26,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { after, before, describe, test } from "node:test";
+import { loadLayer } from "../../../scripts/lib/fixtures/fixture-config.mjs";
 import { loadHost } from "../../../scripts/lib/fixtures/host.mjs";
 import { runFixtures } from "../../../scripts/lib/fixtures/runner.mjs";
 import { buildWorkdir } from "../../../scripts/lib/fixtures/workdir.mjs";
@@ -345,6 +348,53 @@ describe("the laravel host", () => {
             `composer run-script ${script}:\n${run.stdout}\n${run.stderr}`,
           );
         }
+      },
+    );
+
+    test(
+      "the kit's application templates pass its check where SEC-014's clean overlay adds them",
+      {
+        skip: SKIP_CHECKS,
+      },
+      async () => {
+        assert.equal(NO_COMPOSER, null, NO_COMPOSER ?? "");
+        const host = loadHost("laravel", { harnessDir: HARNESS_DIR, root: REPO_ROOT });
+        const layers = [
+          ["clean", "clean"],
+          ["cleanOverlay", "clean-overlays/SEC-014"],
+        ].map(([role, rel]) =>
+          loadLayer(path.join(REPO_ROOT, "test", "fixtures", "laravel", ...rel.split("/")), {
+            role,
+            label: `test/fixtures/laravel/${rel}`,
+          }),
+        );
+        assert.deepEqual(layers[1].config.kit, ["app"]);
+        const workdir = path.join(dir, "owned");
+        await buildWorkdir({
+          host,
+          layers,
+          workdir,
+          env: process.env,
+          repoRoot: REPO_ROOT,
+          timeoutMs: 60_000,
+        });
+        for (const rel of fs.readdirSync(path.join(KIT_DIR, "app"), { recursive: true })) {
+          const file = path.join("app", rel);
+          if (fs.statSync(path.join(KIT_DIR, file)).isFile()) {
+            assert.equal(
+              fs.readFileSync(path.join(workdir, file), "utf8"),
+              fs.readFileSync(path.join(KIT_DIR, file), "utf8"),
+              `the work directory has the kit's ${file}`,
+            );
+          }
+        }
+        const run = spawnSync("composer", ["run-script", "check"], {
+          cwd: workdir,
+          encoding: "utf8",
+          env: { ...process.env, PAO_DISABLE: "1", NO_COLOR: "1", CI: "1" },
+          timeout: 300_000,
+        });
+        assert.equal(run.status, 0, `composer run-script check:\n${run.stdout}\n${run.stderr}`);
       },
     );
 

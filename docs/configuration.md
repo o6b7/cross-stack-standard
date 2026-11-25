@@ -90,8 +90,9 @@ itself. It prints one finding per line and exits `1` on a problem (PROC-001, sti
   without a separate switch. Required when the `i18n` module is on.
 - **`allowlistsDir`**: no leading `/`, no `..` segment and no glob characters.
 - **`rules`**: options of individual rules, each added to the schema with the gate that reads it.
-  Today only SEC-005, authentication on API routes, has options, and SEC-006, rate limits on
-  unauthenticated API routes, reads them too ([ADR 0112](decisions/0112-route-gates.md)):
+  Today SEC-005, authentication on API routes, has options, which SEC-006, rate limits on
+  unauthenticated API routes, reads too ([ADR 0112](decisions/0112-route-gates.md)), and so has
+  SEC-014, models that guard only their key ([ADR 0115](decisions/0115-key-only-guarded-models.md)):
   - `rules.SEC-005.publicRoutes`: the API routes that are public by design, such as login, each as
     an HTTP method and the route's URI as `php artisan route:list` shows it (`"POST api/v1/login"`;
     a GET also covers its HEAD, and a route with a domain is named with it, as in
@@ -104,6 +105,15 @@ itself. It prints one finding per line and exits `1` on a problem (PROC-001, sti
     key check, by fully qualified class name; their subclasses count too. A middleware that
     implements the framework's `AuthenticatesRequests` contract, such as `auth:sanctum`, counts
     without being listed. Each must answer 401 to a request without credentials.
+  - `rules.SEC-014.serverOwnedFields`: the columns the server owns, each with the attribute of the
+    authenticated user that supplies it, as in `{ "user_id": "id", "tenant_id": "tenant_id" }`.
+    Required once a model guards only its key or nothing: every write route then strips these
+    fields from its input, and creating such a model stamps each of them that its table has from
+    the authenticated user. A column that the server sets another way, such as a status, does not
+    belong here.
+  - `rules.SEC-014.stripMiddleware`: the middleware that strips those fields, taking them as its
+    parameters; `App\Http\Middleware\StripServerOwnedFields`, the kit's, by default. Its
+    subclasses count too, and the gate sends each field to every write route's copy of it.
 - **`stack`**: settings of the check that allows one library per concern (PROC-007).
   - `stack.competingGroups`: extra groups of competing packages, each
     `{ "concern": "charts", "packages": ["recharts", "chart.js"] }`, added to the curated

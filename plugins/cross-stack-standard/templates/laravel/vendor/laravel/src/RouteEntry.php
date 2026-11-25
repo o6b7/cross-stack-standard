@@ -33,6 +33,9 @@ final class RouteEntry
         'Illuminate\Routing\RedirectController@__invoke',
     ];
 
+    /** The methods of a write endpoint. */
+    private const WRITE_METHODS = ['POST', 'PUT', 'PATCH', 'DELETE'];
+
     /** @var list<string> */
     public readonly array $methods;
 
@@ -104,6 +107,23 @@ final class RouteEntry
             : $this->domain.'/'.ltrim($this->uri, '/');
 
         return array_values(array_map(fn (string $method): string => "{$method} {$uri}", $methods));
+    }
+
+    /**
+     * The route's write endpoints, those whose method is POST, PUT, PATCH or DELETE, named as
+     * {@see endpoints()} names them. The fallback route has none, and neither has a route whose
+     * action a Composer package defines: the write gates read only the app's own actions.
+     *
+     * @return list<string>
+     */
+    public function writeEndpoints(): array
+    {
+        $writes = array_values(array_filter(
+            $this->endpoints(),
+            fn (string $endpoint): bool => in_array(explode(' ', $endpoint, 2)[0], self::WRITE_METHODS, true),
+        ));
+
+        return $writes === [] || $this->fallback || $this->inPackage() ? [] : $writes;
     }
 
     /**

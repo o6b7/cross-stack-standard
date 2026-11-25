@@ -25,6 +25,7 @@ import { REPO_ROOT, readJson } from "./helpers.mjs";
 
 const HARNESS_DIR = path.join(REPO_ROOT, "test", "harness");
 const HOST_DIR = path.join(HARNESS_DIR, "laravel");
+const KIT_DIR = path.join(REPO_ROOT, "plugins", "cross-stack-standard", "templates", "laravel");
 const REQUIRED = process.env.CROSS_STACK_REQUIRE_LARAVEL_HOST === "1";
 const RULES = readJson(path.join(REPO_ROOT, "registry", "rules.json")).rules;
 
@@ -304,6 +305,145 @@ function storeOrder(parameters, lines, uses = []) {
       ["Route::post('orders', StoreOrder::class);"],
     ),
   };
+}
+
+/**
+ * The app's model `name` (Note by default) with `attributes` above it; unless `hook` is false it
+ * uses the kit's creating hook and names user_id, supplied by the user's id, as server owned.
+ */
+function ownedModel({
+  name = "Note",
+  attributes = ["#[Guarded(['id'])]"],
+  hook = true,
+  lines = [],
+} = {}) {
+  const body = hook
+    ? [
+        "    use StampsServerOwnedFields;",
+        "",
+        "    /** @return array<string, string> */",
+        "    public function serverOwnedFields(): array",
+        "    {",
+        "        return ['user_id' => 'id'];",
+        "    }",
+      ]
+    : [];
+  return php([
+    "namespace App\\Models;",
+    "",
+    ...(hook ? ["use App\\Models\\Concerns\\StampsServerOwnedFields;"] : []),
+    "use Illuminate\\Database\\Eloquent\\Attributes\\Fillable;",
+    "use Illuminate\\Database\\Eloquent\\Attributes\\Guarded;",
+    "use Illuminate\\Database\\Eloquent\\Attributes\\Unguarded;",
+    "use Illuminate\\Database\\Eloquent\\Model;",
+    "",
+    ...attributes,
+    `final class ${name} extends Model`,
+    "{",
+    ...(body.length === 0 && lines.length === 0 ? ["    //"] : [...body, ...lines]),
+    "}",
+  ]);
+}
+
+/** The app's StoreNoteRequest, a form request that validates `rules`. */
+function storeNoteRequest(rules = "['body' => ['required', 'string']]") {
+  return php([
+    "namespace App\\Http\\Requests;",
+    "",
+    "use Illuminate\\Foundation\\Http\\FormRequest;",
+    "",
+    "final class StoreNoteRequest extends FormRequest",
+    "{",
+    "    public function authorize(): bool",
+    "    {",
+    "        return $this->user() !== null;",
+    "    }",
+    "",
+    "    /** @return array<string, list<string>> */",
+    "    public function rules(): array",
+    "    {",
+    `        return ${rules};`,
+    "    }",
+    "}",
+  ]);
+}
+
+/** The host's manifest with `settings` as the options of rule SEC-014. */
+function withOwnedSettings(settings) {
+  const manifest = { version: "0.0.0", tracks: ["laravel"], rules: { "SEC-014": settings } };
+  return `${JSON.stringify(manifest, null, 2)}\n`;
+}
+
+/** The kit's strip middleware, fully qualified. */
+const STRIP = "\\App\\Http\\Middleware\\StripServerOwnedFields";
+
+/** A StoreNote action that runs `lines` with StoreNoteRequest, Note and `uses` imported. */
+function storeNote(lines, uses = []) {
+  return invokable(
+    "StoreNote",
+    ["App\\Http\\Requests\\StoreNoteRequest", "App\\Models\\Note", ...uses],
+    "StoreNoteRequest $request",
+    lines,
+  );
+}
+
+/**
+ * The kit's application templates by their path in the project: the SEC-014 middleware and
+ * creating hook, which `adopt` copies only into a project with a key-only model, as the rule's
+ * clean overlay lists them in `kit`.
+ */
+const KIT_APP = Object.fromEntries(
+  fs
+    .readdirSync(path.join(KIT_DIR, "app"), { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => {
+      const file = path.join(entry.parentPath, entry.name);
+      return [
+        path.relative(KIT_DIR, file).split(path.sep).join("/"),
+        fs.readFileSync(file, "utf8"),
+      ];
+    }),
+);
+
+/**
+ * The files of a notes API whose Note model guards only its key, with the whole SEC-014 package:
+ * the kit's middleware and creating hook, the manifest names user_id as server owned, the api
+ * group starts with the strip middleware for it, Note uses the kit's creating hook, and POST
+ * api/notes creates a note from validated input. `files` add to them or replace them.
+ */
+function notes(files = {}) {
+  return {
+    ...KIT_APP,
+    ".cross-stack/standard.json": withOwnedSettings({ serverOwnedFields: { user_id: "id" } }),
+    "app/Models/Note.php": ownedModel(),
+    "database/migrations/2026_11_25_100000_create_notes_table.php": migration("notes", [
+      "user_id",
+      "body",
+    ]),
+    "app/Http/Requests/StoreNoteRequest.php": storeNoteRequest(),
+    "app/Http/Controllers/StoreNote.php": storeNote([
+      "Note::query()->create($request->validated());",
+    ]),
+    "routes/api.php": routes(
+      ["App\\Http\\Controllers\\StoreNote"],
+      ["Route::post('notes', StoreNote::class);"],
+    ),
+    "bootstrap/app.php": withMiddleware(`$middleware->api(prepend: [${STRIP}::class.':user_id']);`),
+    ...files,
+  };
+}
+
+/** A strip middleware of the app's own that removes user_id from the input `bags`. */
+function ownStripMiddleware(name, bags) {
+  return middleware(name, [
+    ...bags.map((bag) =>
+      bag === "json"
+        ? "if ($request->isJson()) { $request->json()->remove('user_id'); }"
+        : `$request->${bag}->remove('user_id');`,
+    ),
+    "",
+    "return $next($request);",
+  ]);
 }
 
 const ORDER_MODEL_CLASS = "App\\Models\\Order";
@@ -2161,6 +2301,228 @@ const CASES = {
           ],
         ),
       },
+      exit: 0,
+    },
+  ],
+  "SEC-014": [
+    {
+      name: "a key-only model whose write route does not strip the server-owned fields",
+      files: notes({ "bootstrap/app.php": bootstrapApp() }),
+      exit: 1,
+      output: [
+        "POST api/notes does not pass through App\\Http\\Middleware\\StripServerOwnedFields, which strips user_id from its input",
+      ],
+    },
+    {
+      name: "a strip middleware without the field, and a key-only model whose creating hook does not stamp it",
+      files: notes({
+        "bootstrap/app.php": withMiddleware(
+          `$middleware->api(prepend: [${STRIP}::class.':tenant_id']);`,
+        ),
+        "app/Models/Note.php": ownedModel({ hook: false }),
+      }),
+      exit: 1,
+      output: [
+        "POST api/notes passes through App\\Http\\Middleware\\StripServerOwnedFields:tenant_id, which lets user_id through to the route",
+        "App\\Models\\Note guards only its key, and creating it while a user is authenticated does not stamp user_id from the user's id",
+      ],
+    },
+    {
+      name: "a strip middleware of the app's own that the manifest names, which keeps the query string",
+      files: notes({
+        ".cross-stack/standard.json": withOwnedSettings({
+          serverOwnedFields: { user_id: "id" },
+          stripMiddleware: "App\\Http\\Middleware\\StripOwner",
+        }),
+        "app/Http/Middleware/StripOwner.php": ownStripMiddleware("StripOwner", ["request", "json"]),
+        "bootstrap/app.php": withMiddleware(
+          "$middleware->api(prepend: [\\App\\Http\\Middleware\\StripOwner::class]);",
+        ),
+      }),
+      exit: 1,
+      output: [
+        "POST api/notes passes through App\\Http\\Middleware\\StripOwner, which lets user_id through to the route",
+      ],
+    },
+    {
+      name: "an unguarded model when the manifest names no server-owned column",
+      files: notes({
+        ".cross-stack/standard.json": withOwnedSettings({}),
+        "app/Models/Note.php": ownedModel({ attributes: ["#[Unguarded]"] }),
+      }),
+      exit: 1,
+      output: [
+        ".cross-stack/standard.json: rules.SEC-014.serverOwnedFields names no column, though App\\Models\\Note guards only its key",
+      ],
+    },
+    {
+      name: "every model unguarded when the app boots, with a write route that does not strip",
+      files: notes({
+        "app/Models/Note.php": ownedModel({ attributes: ["#[Fillable(['body'])]"] }),
+        "app/Providers/AppServiceProvider.php": provider(
+          ["Illuminate\\Database\\Eloquent\\Model"],
+          ["Model::unguard();"],
+        ),
+        "bootstrap/app.php": bootstrapApp(),
+      }),
+      exit: 1,
+      output: [
+        "POST api/notes does not pass through App\\Http\\Middleware\\StripServerOwnedFields, which strips user_id from its input",
+      ],
+    },
+    {
+      name: "a key-only model when the SEC-013 test is emptied",
+      files: notes({ "tests/Feature/CrossStackStandard/ValidatedInputTest.php": php([]) }),
+      exit: 1,
+      output: [
+        "tests/Feature/CrossStackStandard/ValidatedInputTest.php does not hold the SEC-013 test",
+      ],
+    },
+    {
+      name: "a key-only model with the whole package",
+      files: notes(),
+      exit: 0,
+    },
+    {
+      name: "a strip middleware of the app's own that the manifest names, which strips every bag",
+      files: notes({
+        ".cross-stack/standard.json": withOwnedSettings({
+          serverOwnedFields: { user_id: "id" },
+          stripMiddleware: "App\\Http\\Middleware\\StripOwner",
+        }),
+        "app/Http/Middleware/StripOwner.php": ownStripMiddleware("StripOwner", [
+          "request",
+          "query",
+          "json",
+        ]),
+        "bootstrap/app.php": withMiddleware(
+          "$middleware->api(prepend: [\\App\\Http\\Middleware\\StripOwner::class]);",
+        ),
+      }),
+      exit: 0,
+    },
+    {
+      name: "a model that lists its fillable attributes, with no package",
+      files: notes({
+        ".cross-stack/standard.json": withOwnedSettings({}),
+        "app/Models/Note.php": ownedModel({ attributes: ["#[Fillable(['body'])]"], hook: false }),
+        "bootstrap/app.php": bootstrapApp(),
+      }),
+      exit: 0,
+    },
+    {
+      name: "an allowlisted route and model",
+      files: notes({
+        "app/Models/Note.php": ownedModel({ hook: false }),
+        "bootstrap/app.php": bootstrapApp(),
+        ".cross-stack/allowlists/SEC-014.json": allowlist(
+          "SEC-014",
+          "POST api/notes",
+          "App\\Models\\Note",
+        ),
+      }),
+      exit: 0,
+    },
+    {
+      name: "an allowlist entry that excuses nothing",
+      files: notes({
+        ".cross-stack/allowlists/SEC-014.json": allowlist("SEC-014", "POST api/notes"),
+      }),
+      exit: 1,
+      output: [
+        ".cross-stack/allowlists/SEC-014.json: the entry for POST api/notes excuses nothing",
+      ],
+    },
+    {
+      name: "evasion: an unguarded model in a file the routes require",
+      evades:
+        "a model declared outside the PSR-4 directories that composer.json autoloads, such as one in a classmap directory or a file the app requires",
+      files: {
+        "legacy/LegacyNote.php": php([
+          "namespace Legacy;",
+          "",
+          "use Illuminate\\Database\\Eloquent\\Attributes\\Unguarded;",
+          "use Illuminate\\Database\\Eloquent\\Model;",
+          "",
+          "#[Unguarded]",
+          "final class LegacyNote extends Model",
+          "{",
+          "    protected $table = 'notes';",
+          "}",
+        ]),
+        "database/migrations/2026_11_25_100000_create_notes_table.php": migration("notes", [
+          "user_id",
+          "body",
+        ]),
+        "routes/api.php": routes(
+          ["Illuminate\\Http\\Request", "Legacy\\LegacyNote"],
+          [
+            "require_once base_path('legacy/LegacyNote.php');",
+            "",
+            "Route::post('notes', fn (Request $request): LegacyNote => LegacyNote::query()->create(['body' => 'From a request']));",
+          ],
+        ),
+      },
+      exit: 0,
+    },
+    {
+      name: "evasion: Model::unguarded() inside the action",
+      evades:
+        "Model::unguard() or Model::unguarded() called while a request is handled instead of when the app boots",
+      files: notes({
+        ".cross-stack/standard.json": withOwnedSettings({}),
+        "app/Models/Note.php": ownedModel({ attributes: ["#[Fillable(['body'])]"], hook: false }),
+        "app/Http/Controllers/StoreNote.php": storeNote(
+          ["Model::unguarded(fn (): Note => Note::query()->create($request->validated()));"],
+          ["Illuminate\\Database\\Eloquent\\Model"],
+        ),
+        "bootstrap/app.php": bootstrapApp(),
+      }),
+      exit: 0,
+    },
+    {
+      name: "evasion: a key-only model without the creating hook, whose table no migration creates",
+      evades:
+        "a model whose table the test database does not have, such as one that no migration creates",
+      files: notes({
+        "app/Models/Draft.php": ownedModel({
+          name: "Draft",
+          hook: false,
+          lines: ["    protected $table = 'drafts';"],
+        }),
+      }),
+      exit: 0,
+    },
+    {
+      name: "evasion: user_id nested under the note in the input",
+      evades:
+        "a server-owned field nested under another key of the input, such as order.user_id, which the strip middleware keeps",
+      files: notes({
+        "app/Http/Requests/StoreNoteRequest.php": storeNoteRequest(
+          "['note.body' => ['required', 'string'], 'note.user_id' => ['integer']]",
+        ),
+        "app/Http/Controllers/StoreNote.php": storeNote([
+          "Note::query()->create($request->validated()['note']);",
+        ]),
+      }),
+      exit: 0,
+    },
+    {
+      name: "evasion: a write route without the strip middleware, registered outside the testing environment",
+      evades:
+        "a write route registered only outside the testing environment or behind a setting the tests leave off",
+      files: notes({
+        "routes/api.php": routes(
+          ["App\\Http\\Controllers\\StoreNote", "App\\Http\\Middleware\\StripServerOwnedFields"],
+          [
+            "Route::post('notes', StoreNote::class);",
+            "",
+            "if (! app()->environment('testing')) {",
+            "    Route::post('notes/import', StoreNote::class)->withoutMiddleware(StripServerOwnedFields::class);",
+            "}",
+          ],
+        ),
+      }),
       exit: 0,
     },
   ],

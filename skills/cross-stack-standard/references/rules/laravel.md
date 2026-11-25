@@ -4,7 +4,7 @@
 
 Rules for the Laravel track: a JSON API with its architecture, validation, authorization, persistence and tests.
 
-151 rules: 1 FORCED, 9 GUARDED, 141 REVIEW; 122 awaiting promotion to a gated level. Target levels: 46 FORCED, 86 GUARDED, 19 REVIEW. Back to the [rule index](README.md).
+151 rules: 1 FORCED, 10 GUARDED, 140 REVIEW; 121 awaiting promotion to a gated level. Target levels: 46 FORCED, 86 GUARDED, 19 REVIEW. Back to the [rule index](README.md).
 
 One page per rule, `laravel/<ID>.md`, holds its summary, gate, adoption note and known evasions.
 
@@ -130,7 +130,7 @@ One page per rule, `laravel/<ID>.md`, holds its summary, gate, adoption note and
 | [SEC-011](laravel/SEC-011.md) | Give access tokens a finite expiration at or below the configured bound | 1 | REVIEW | FORCED |
 | [SEC-012](laravel/SEC-012.md) | Expose no exception message, class or trace in error responses when debug is off | 1 | GUARDED | GUARDED |
 | [SEC-013](laravel/SEC-013.md) | Persist only validated input in write actions, never raw request input | 1 | GUARDED | GUARDED |
-| [SEC-014](laravel/SEC-014.md) | Pair a key-only guarded model with the strip middleware, creating hook and validated writes | 1 | REVIEW | GUARDED |
+| [SEC-014](laravel/SEC-014.md) | Pair a key-only guarded model with the strip middleware, creating hook and validated writes | 1 | GUARDED | GUARDED |
 | [SEC-015](laravel/SEC-015.md) | Apply the tenant scope to every model whose table has the tenant column, with no exceptions | 1 | REVIEW | FORCED |
 | [SEC-016](laravel/SEC-016.md) | Give every table the tenant column unless it is a declared global table | 1 | REVIEW | FORCED |
 | [SEC-017](laravel/SEC-017.md) | Scope every model with a sub-tenant column by the sub-tenant trait or a dated allowlist entry | 1 | REVIEW | FORCED |

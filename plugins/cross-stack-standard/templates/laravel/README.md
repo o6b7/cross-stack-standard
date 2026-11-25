@@ -7,16 +7,18 @@ fixture host is the one project in their state: every work directory the fixture
 from it gets the files below that are copied, from this directory, and the host carries the
 merges and installs the gate package. This README itself is not copied.
 
-| Template                            | Lands in the project as                                                | How it will be applied                                                                              |
-| ----------------------------------- | ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `tests/Unit/ArchTest.php`           | `tests/Unit/ArchTest.php`                                              | not applied yet; copied                                                                             |
-| `tests/Unit/CrossStackStandard/`    | `tests/Unit/CrossStackStandard/`                                       | not applied yet; copied                                                                             |
-| `tests/Feature/CrossStackStandard/` | `tests/Feature/CrossStackStandard/`                                    | not applied yet; copied                                                                             |
-| `phpstan.neon.dist`                 | `phpstan.neon.dist`                                                    | not applied yet; copied                                                                             |
-| `pint.json`                         | `pint.json`                                                            | not applied yet; copied when the project has none, and an existing one is kept                      |
-| `phpunit.merge.xml`                 | the root `<phpunit>` element and the `<env>` elements of `phpunit.xml` | not applied yet; merged, never copied                                                               |
-| `composer.merge.json`               | `scripts` and `scripts-descriptions` in `composer.json`                | not applied yet; merged, never copied                                                               |
-| `vendor/laravel/`                   | `.cross-stack/vendor/laravel/`                                         | not applied yet; copied and installed from a Composer `path` repository pinned to the kit's version |
+| Template                                          | Lands in the project as                                                | How it will be applied                                                                              |
+| ------------------------------------------------- | ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `tests/Unit/ArchTest.php`                         | `tests/Unit/ArchTest.php`                                              | not applied yet; copied                                                                             |
+| `app/Http/Middleware/StripServerOwnedFields.php`  | `app/Http/Middleware/StripServerOwnedFields.php`                       | not applied yet; copied when a model guards only its key, then the project's own                    |
+| `app/Models/Concerns/StampsServerOwnedFields.php` | `app/Models/Concerns/StampsServerOwnedFields.php`                      | not applied yet; copied when a model guards only its key, then the project's own                    |
+| `tests/Unit/CrossStackStandard/`                  | `tests/Unit/CrossStackStandard/`                                       | not applied yet; copied                                                                             |
+| `tests/Feature/CrossStackStandard/`               | `tests/Feature/CrossStackStandard/`                                    | not applied yet; copied                                                                             |
+| `phpstan.neon.dist`                               | `phpstan.neon.dist`                                                    | not applied yet; copied                                                                             |
+| `pint.json`                                       | `pint.json`                                                            | not applied yet; copied when the project has none, and an existing one is kept                      |
+| `phpunit.merge.xml`                               | the root `<phpunit>` element and the `<env>` elements of `phpunit.xml` | not applied yet; merged, never copied                                                               |
+| `composer.merge.json`                             | `scripts` and `scripts-descriptions` in `composer.json`                | not applied yet; merged, never copied                                                               |
+| `vendor/laravel/`                                 | `.cross-stack/vendor/laravel/`                                         | not applied yet; copied and installed from a Composer `path` repository pinned to the kit's version |
 
 ## `tests/Unit/ArchTest.php`
 
@@ -37,21 +39,36 @@ under `tests/Unit/` runs without booting the app; one under `tests/Feature/` run
 booted with `phpunit.xml`'s testing environment. Every test but SEC-012's reads the manifest and
 the rule's allowlist through the gate package and fails on an entry that excuses nothing, so the
 allowlist only shrinks; the SEC-012 test takes no entries. The route tests (SEC-002, SEC-004,
-SEC-005, SEC-006 and SEC-013) read the routes the app registers when the tests boot it, with each route's middleware
+SEC-005, SEC-006, SEC-013 and SEC-014) read the routes the app registers when the tests boot it, with each route's middleware
 resolved as the framework resolves it, and hand them to the gate package as `RouteEntry` values
 ([ADR 0112](../../../../docs/decisions/0112-route-gates.md)). The PreToolUse hook protects both
 directories (`gate-tests`).
 
-| File                                                       | Rule     | What it checks                                                                                                           |
-| ---------------------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `tests/Unit/CrossStackStandard/StrictTypesTest.php`        | BE-001   | every namespaced PHP file that Pint formats declares `strict_types=1`                                                    |
-| `tests/Feature/CrossStackStandard/SafeMethodsTest.php`     | SEC-002  | every GET and HEAD route whose action the app defines maps to `index` or `show`, or on a web route to `create` or `edit` |
-| `tests/Feature/CrossStackStandard/PolicyAbilitiesTest.php` | SEC-004  | every non-public API route checks a policy ability that the policy of each model it names defines                        |
-| `tests/Feature/CrossStackStandard/AuthenticationTest.php`  | SEC-005  | every API route that is not public by design authenticates, and a request without credentials gets 401                   |
-| `tests/Feature/CrossStackStandard/RateLimitsTest.php`      | SEC-006  | every unauthenticated API route has a throttle whose limit is bounded                                                    |
-| `tests/Feature/CrossStackStandard/ValidatedInputTest.php`  | SEC-013  | the action of every POST, PUT, PATCH and DELETE route reads input only with `validated()` or `safe()`                    |
-| `tests/Feature/CrossStackStandard/ErrorResponsesTest.php`  | SEC-012  | with debug off, a server error names no exception message, class, file or trace                                          |
-| `tests/Feature/CrossStackStandard/LocalePlumbingTest.php`  | I18N-009 | with the `i18n` module off, no strings, code or schema for a second locale                                               |
+| File                                                         | Rule     | What it checks                                                                                                           |
+| ------------------------------------------------------------ | -------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `tests/Unit/CrossStackStandard/StrictTypesTest.php`          | BE-001   | every namespaced PHP file that Pint formats declares `strict_types=1`                                                    |
+| `tests/Feature/CrossStackStandard/SafeMethodsTest.php`       | SEC-002  | every GET and HEAD route whose action the app defines maps to `index` or `show`, or on a web route to `create` or `edit` |
+| `tests/Feature/CrossStackStandard/PolicyAbilitiesTest.php`   | SEC-004  | every non-public API route checks a policy ability that the policy of each model it names defines                        |
+| `tests/Feature/CrossStackStandard/AuthenticationTest.php`    | SEC-005  | every API route that is not public by design authenticates, and a request without credentials gets 401                   |
+| `tests/Feature/CrossStackStandard/RateLimitsTest.php`        | SEC-006  | every unauthenticated API route has a throttle whose limit is bounded                                                    |
+| `tests/Feature/CrossStackStandard/ValidatedInputTest.php`    | SEC-013  | the action of every POST, PUT, PATCH and DELETE route reads input only with `validated()` or `safe()`                    |
+| `tests/Feature/CrossStackStandard/ServerOwnedFieldsTest.php` | SEC-014  | when a model guards only its key, every write route strips the server-owned fields and creating the model stamps them    |
+| `tests/Feature/CrossStackStandard/ErrorResponsesTest.php`    | SEC-012  | with debug off, a server error names no exception message, class, file or trace                                          |
+| `tests/Feature/CrossStackStandard/LocalePlumbingTest.php`    | I18N-009 | with the `i18n` module off, no strings, code or schema for a second locale                                               |
+
+## `app/Http/Middleware/StripServerOwnedFields.php` and `app/Models/Concerns/StampsServerOwnedFields.php`
+
+The rest of the package that a model which guards only its key needs
+([ADR 0115](../../../../docs/decisions/0115-key-only-guarded-models.md)). The middleware removes the
+fields named as its parameters from a request's body, query string and JSON body;
+`bootstrap/app.php` prepends it to the api group with the columns of
+`rules.SEC-014.serverOwnedFields`. The trait stamps each column that a model's
+`serverOwnedFields()` names, and that its table has, from the authenticated user when the model is
+created, and keeps a value the code set. Unlike the tests, they are application code: `adopt` copies
+them only into a project with such a model, the project may change or replace them, and `upgrade`
+leaves them alone. The SEC-014 test checks what they do, not their names. In the Standard's repository,
+SEC-014's clean overlay adds both to its work directories, as `adopt` will (`kit` in its
+`fixture.json`), and the laravel host's tests run the kit's whole `check` there.
 
 ## `phpstan.neon.dist`
 

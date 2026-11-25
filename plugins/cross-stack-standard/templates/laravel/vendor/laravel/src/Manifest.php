@@ -143,18 +143,11 @@ final class Manifest
      */
     public function ruleStrings(string $ruleId, string $option, string $pattern): array
     {
-        $value = $this->document;
-        $path = '';
-        foreach (['rules', $ruleId, $option] as $key) {
-            if (! $value instanceof stdClass) {
-                throw new ConfigurationError(self::PATH.": {$path} must be an object");
-            }
-            if (! property_exists($value, $key)) {
-                return [];
-            }
-            $value = $value->{$key};
-            $path = ltrim("{$path}.{$key}", '.');
+        $found = $this->ruleOption($ruleId, $option);
+        if ($found === null) {
+            return [];
         }
+        [$value, $path] = $found;
         if (! is_array($value)) {
             throw new ConfigurationError(self::PATH.": {$path} must be a list");
         }
@@ -170,6 +163,80 @@ final class Manifest
         }
 
         return $strings;
+    }
+
+    /**
+     * A rule's option that holds one string, `rules.<RULE-ID>.<option>`: `$default` when the
+     * manifest does not set it. As the schema requires, the string matches `$pattern`.
+     */
+    public function ruleString(string $ruleId, string $option, string $pattern, string $default): string
+    {
+        $found = $this->ruleOption($ruleId, $option);
+        if ($found === null) {
+            return $default;
+        }
+        [$value, $path] = $found;
+        if (! is_string($value) || preg_match($pattern, $value) !== 1) {
+            throw new ConfigurationError(self::PATH.": {$path} must be a string that matches {$pattern}");
+        }
+
+        return $value;
+    }
+
+    /**
+     * A rule's option that maps names to strings, `rules.<RULE-ID>.<option>`: empty when the
+     * manifest does not set it. As the schema requires, the option is an object whose values match
+     * `$pattern`; each name must match `$namePattern`, which the schema cannot check.
+     *
+     * @return array<string, string>
+     */
+    public function ruleStringMap(string $ruleId, string $option, string $namePattern, string $pattern): array
+    {
+        $found = $this->ruleOption($ruleId, $option);
+        if ($found === null) {
+            return [];
+        }
+        [$value, $path] = $found;
+        if (! $value instanceof stdClass) {
+            throw new ConfigurationError(self::PATH.": {$path} must be an object");
+        }
+        $map = [];
+        foreach (get_object_vars($value) as $name => $item) {
+            $name = (string) $name;
+            if (preg_match($namePattern, $name) !== 1) {
+                throw new ConfigurationError(self::PATH.": {$path} names {$name}, which does not match {$namePattern}");
+            }
+            if (! is_string($item) || preg_match($pattern, $item) !== 1) {
+                throw new ConfigurationError(self::PATH.": {$path}.{$name} must be a string that matches {$pattern}");
+            }
+            $map[$name] = $item;
+        }
+
+        return $map;
+    }
+
+    /**
+     * The value of `rules.<RULE-ID>.<option>` with its path in the manifest, or null when the
+     * manifest does not set it. As the schema requires, `rules` and the rule's entry are objects.
+     *
+     * @return array{mixed, string}|null
+     */
+    private function ruleOption(string $ruleId, string $option): ?array
+    {
+        $value = $this->document;
+        $path = '';
+        foreach (['rules', $ruleId, $option] as $key) {
+            if (! $value instanceof stdClass) {
+                throw new ConfigurationError(self::PATH.": {$path} must be an object");
+            }
+            if (! property_exists($value, $key)) {
+                return null;
+            }
+            $value = $value->{$key};
+            $path = ltrim("{$path}.{$key}", '.');
+        }
+
+        return [$value, $path];
     }
 
     private function assertLaravelRoot(string $app): void

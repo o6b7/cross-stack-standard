@@ -22,18 +22,18 @@ rule-ID citations, not the fixture results.
 
 ## Counts
 
-385 rules: 1 FORCED, 15 GUARDED, 369 REVIEW; 311 awaiting promotion to a gated level. Target levels: 98 FORCED, 229 GUARDED, 58 REVIEW.
+385 rules: 1 FORCED, 16 GUARDED, 368 REVIEW; 310 awaiting promotion to a gated level. Target levels: 98 FORCED, 229 GUARDED, 58 REVIEW.
 
 | Level | Enforcement | Target |
 | --- | --- | --- |
 | FORCED | 1 | 98 |
-| GUARDED | 15 | 229 |
-| REVIEW | 369 | 58 |
+| GUARDED | 16 | 229 |
+| REVIEW | 368 | 58 |
 | Total | 385 | 385 |
 
 | Track | FORCED | GUARDED | REVIEW | Target FORCED | Target GUARDED | Target REVIEW | Total |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| [Laravel](laravel.md) | 1 | 9 | 141 | 46 | 86 | 19 | 151 |
+| [Laravel](laravel.md) | 1 | 10 | 140 | 46 | 86 | 19 | 151 |
 | [Web](web.md) | 0 | 0 | 88 | 19 | 56 | 13 | 88 |
 | [Mobile](mobile.md) | 0 | 0 | 52 | 13 | 32 | 7 | 52 |
 | [Web and mobile](client.md) | 0 | 0 | 44 | 18 | 21 | 5 | 44 |
@@ -91,7 +91,7 @@ once the project declares Tier 2.
 | [SEC-006](laravel/SEC-006.md) | Rate-limit every unauthenticated API route with a bounded limiter | Laravel | core | GUARDED | GUARDED |
 | [SEC-012](laravel/SEC-012.md) | Expose no exception message, class or trace in error responses when debug is off | Laravel | core | GUARDED | GUARDED |
 | [SEC-013](laravel/SEC-013.md) | Persist only validated input in write actions, never raw request input | Laravel | core | GUARDED | GUARDED |
-| [SEC-014](laravel/SEC-014.md) | Pair a key-only guarded model with the strip middleware, creating hook and validated writes | Laravel | core | REVIEW | GUARDED |
+| [SEC-014](laravel/SEC-014.md) | Pair a key-only guarded model with the strip middleware, creating hook and validated writes | Laravel | core | GUARDED | GUARDED |
 | [SEC-035](web/SEC-035.md) | Refuse cross-site, missing and null origins on mutating requests in the same-origin check | Web | `bff-auth` | REVIEW | FORCED |
 | [SEC-047](web/SEC-047.md) | Write no raw HTML sinks such as dangerouslySetInnerHTML, innerHTML or document.write | Web | core | REVIEW | GUARDED |
 | [SEC-067](web/SEC-067.md) | Call the shared same-origin check in every mutating Route Handler | Web | `bff-auth` | REVIEW | GUARDED |

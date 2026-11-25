@@ -55,7 +55,8 @@ fail. Building a work directory:
 1. Copy the host: included hosts into their subdirectories, then the host's own files
    (`host.json` is never copied), then the kit files the host lists in `kit`, from the
    repository. Directories listed in `copy.hardlink` are hard-linked.
-2. Apply each layer in order: its files, then `rename`, `remove` and `manifestOverlay`.
+2. Apply each layer in order: the kit paths it lists in `kit`, its files, then `rename`, `remove`
+   and `manifestOverlay`.
 3. Git hosts: `git init`, commit everything as `chore: initial fixture state`; then commit
    every layer's `base/` directory, then every layer's `head/` directory (when declared).
 4. Run the `prepare` commands of included hosts (in their subdirectories), then of the host.
@@ -102,6 +103,7 @@ a fixture directory is copied onto the work directory at the same relative path.
 | `manifestOverlay`  | JSON Merge Patch (RFC 7396) applied to `.cross-stack/standard.json` (created if missing). Use it for modules, profiles, locales and config values. `null` deletes a key.                                                                                               |
 | `base`, `head`     | Directories inside the fixture committed as the base and head commits (git hosts only). The gate receives their SHAs through `{base}` and `{head}`.                                                                                                                    |
 | `commitMessages`   | `{ "base": "...", "head": "..." }` for those commits (commit-range gates).                                                                                                                                                                                             |
+| `kit`              | Paths copied from the host's kit directory (`kit.from` in `host.json`) before the layer's own files, which may replace them: a template that adoption copies only into a project that needs it. A host without a kit fails the run.                                    |
 | `remove`           | Work-directory paths deleted after the layer is applied, for rules whose violation is a missing file. Removing a path that does not exist is an error (a stale fixture).                                                                                               |
 | `rename`           | Fixture path to work-directory path, for names that cannot be committed as-is (`.env`, `vendor/`, `node_modules/`).                                                                                                                                                    |
 | `alsoFires`        | Violation only. Other rule ids this violation is expected to trigger.                                                                                                                                                                                                  |
@@ -265,7 +267,10 @@ Faker. `composer.lock` is committed, and its versions are recorded in
 
 - **Kit.** Every work directory gets the kit's `phpstan.neon.dist`, `pint.json` and `tests/` from
   `plugins/cross-stack-standard/templates/laravel/` (`kit` in `host.json`), so a gate runs with the
-  configuration and the tests the kit ships, and the host keeps no copy of them. The host carries
+  configuration and the tests the kit ships, and the host keeps no copy of them. The kit's `app/`
+  templates, which `adopt` copies only into a project with a model that guards only its key, reach
+  only the work directories of SEC-014's fixtures, whose clean overlay lists them in `kit`; the
+  host's tests run the kit's whole `check` there too. The host carries
   what adoption merges and installs: the kit's Composer scripts (`composer.merge.json`), its
   `phpunit.xml` settings (`failOnIncomplete`, `failOnRisky` and `force="true"` on every `<env>`),
   strict types in every PHP file (one run of Pint with the kit's `pint.json`), and the gate

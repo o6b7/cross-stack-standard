@@ -18,9 +18,6 @@ final class ValidatedInput
 {
     public const RULE = 'SEC-013';
 
-    /** The methods of a write route. */
-    private const WRITE_METHODS = ['POST', 'PUT', 'PATCH', 'DELETE'];
-
     /**
      * The gate's problems for the Laravel app in `$appPath` (see {@see Allowlist::problems()}). An
      * allowlist entry names an endpoint as {@see RouteEntry::endpoints()} does.
@@ -34,11 +31,8 @@ final class ValidatedInput
         $manifest = Manifest::find($appPath);
         $findings = [];
         foreach ($routes as $route) {
-            $writes = array_filter(
-                $route->endpoints(),
-                fn (string $endpoint): bool => in_array(explode(' ', $endpoint, 2)[0], self::WRITE_METHODS, true),
-            );
-            $function = $writes === [] || $route->inPackage() || $route->fallback ? null : $route->actionFunction();
+            $writes = $route->writeEndpoints();
+            $function = $writes === [] ? null : $route->actionFunction();
             $reads = $function === null ? [] : RawInputReader::read($function);
             if ($function === null || $reads === []) {
                 continue;

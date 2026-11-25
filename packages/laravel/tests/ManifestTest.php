@@ -188,6 +188,67 @@ describe('ruleStrings', function () {
     ]);
 });
 
+describe('ruleString', function () {
+    $pattern = '/^[A-Za-z\\\\]+$/D';
+
+    it('reads a rule option that holds a string, or gives the default', function () use ($pattern) {
+        $set = project(['.cross-stack/standard.json' => manifest(['rules' => ['SEC-014' => ['stripMiddleware' => 'App\Strip']]])]);
+        $unset = project(['.cross-stack/standard.json' => manifest(['rules' => ['SEC-014' => new stdClass]])]);
+
+        expect(Manifest::load($set)->ruleString('SEC-014', 'stripMiddleware', $pattern, 'App\Default'))->toBe('App\Strip')
+            ->and(Manifest::load($unset)->ruleString('SEC-014', 'stripMiddleware', $pattern, 'App\Default'))->toBe('App\Default');
+    });
+
+    it('fails on a setting the schema refuses', function (mixed $value) use ($pattern) {
+        $root = project(['.cross-stack/standard.json' => manifest(['rules' => ['SEC-014' => ['stripMiddleware' => $value]]])]);
+
+        expect(fn () => Manifest::load($root)->ruleString('SEC-014', 'stripMiddleware', $pattern, 'App\Default'))
+            ->toThrow(ConfigurationError::class, 'rules.SEC-014.stripMiddleware must be a string that matches');
+    })->with([
+        'a string the pattern refuses' => ['strip-owned'],
+        'a list' => [['App\Strip']],
+        'null' => [null],
+    ]);
+});
+
+describe('ruleStringMap', function () {
+    $name = '/^[a-z_]+$/D';
+    $pattern = '/^[a-z]+$/D';
+
+    it('reads a rule option that maps names to strings, in file order', function () use ($name, $pattern) {
+        $root = project(['.cross-stack/standard.json' => manifest([
+            'rules' => ['SEC-014' => ['serverOwnedFields' => ['user_id' => 'id', 'tenant_id' => 'tenant']]],
+        ])]);
+
+        expect(Manifest::load($root)->ruleStringMap('SEC-014', 'serverOwnedFields', $name, $pattern))
+            ->toBe(['user_id' => 'id', 'tenant_id' => 'tenant']);
+    });
+
+    it('is empty when the manifest does not set the option', function (mixed $rules) use ($name, $pattern) {
+        $root = project(['.cross-stack/standard.json' => manifest(['rules' => $rules])]);
+
+        expect(Manifest::load($root)->ruleStringMap('SEC-014', 'serverOwnedFields', $name, $pattern))->toBe([]);
+    })->with([
+        'no entry for the rule' => [new stdClass],
+        'no such option' => [['SEC-014' => ['stripMiddleware' => 'App\Strip']]],
+        'an empty object' => [['SEC-014' => ['serverOwnedFields' => new stdClass]]],
+    ]);
+
+    it('fails on a setting the schema or the reader refuses', function (mixed $value, string $message) use ($name, $pattern) {
+        $root = project(['.cross-stack/standard.json' => manifest(['rules' => ['SEC-014' => ['serverOwnedFields' => $value]]])]);
+
+        expect(fn () => Manifest::load($root)->ruleStringMap('SEC-014', 'serverOwnedFields', $name, $pattern))
+            ->toThrow(ConfigurationError::class, $message);
+    })->with([
+        'a list' => [['user_id'], 'rules.SEC-014.serverOwnedFields must be an object'],
+        'a string' => ['user_id', 'rules.SEC-014.serverOwnedFields must be an object'],
+        'a name the pattern refuses' => [['User-Id' => 'id'], 'rules.SEC-014.serverOwnedFields names User-Id, which does not match'],
+        'a numeric name' => [['7' => 'id', 'user_id' => 'id'], 'rules.SEC-014.serverOwnedFields names 7, which does not match'],
+        'a value the pattern refuses' => [['user_id' => 'ID'], 'rules.SEC-014.serverOwnedFields.user_id must be a string that matches'],
+        'a value that is not a string' => [['user_id' => 7], 'rules.SEC-014.serverOwnedFields.user_id must be a string that matches'],
+    ]);
+});
+
 describe('relativePath', function () {
     it('names a path inside the project relative to its root', function () {
         $root = project(['.cross-stack/standard.json' => manifest(), 'api/app/Models/User.php' => '']);

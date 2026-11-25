@@ -170,6 +170,23 @@ Security. A release renames that section to the version and its date.
 - Decision record 0114 (proposed): SEC-003 is checked by PHPStan rules, and SEC-013 by a route-table
   test in place of the PHPStan rule that 0047 planned, which could not tell a write action from a
   read action under another name. It amends 0043 and 0047.
+- The Laravel kit's gate for models that guard only their key, a Pest test that `adopt` does not
+  install yet: `tests/Feature/CrossStackStandard/ServerOwnedFieldsTest.php` (SEC-014). When a
+  concrete model under the app's PSR-4 directories guards only its key or nothing, it requires the
+  columns the server owns in `rules.SEC-014.serverOwnedFields`, the SEC-013 test, a strip
+  middleware on every write route that removes each of those fields from the body, the query string
+  and a JSON body, and a creating hook that stamps each of them that the model's table has from the
+  authenticated user. The kit ships the middleware (`StripServerOwnedFields`) and the hook (the
+  `StampsServerOwnedFields` trait) as application templates, and the manifest schema gains
+  `rules.SEC-014.serverOwnedFields` and `rules.SEC-014.stripMiddleware`. The gate package gains
+  `ServerOwnedFields`, `RouteEntry::writeEndpoints()` and the manifest's string and map option
+  readers. `laravel-gates.test.mjs` runs the test on 16 cases, and the laravel host's tests run the
+  kit's whole `check` in the work directory of the rule's clean overlay, which adds the templates.
+- Decision record 0115 (proposed): the SEC-014 test reads every model the app autoloads, without the
+  tenancy module, and checks the package by what it does. It amends 0047.
+- A `kit` field in a fixture's `fixture.json`: kit paths that the layer copies from its host's kit
+  directory before its own files, for a template that adoption copies only into a project that
+  needs it, such as the Laravel kit's SEC-014 middleware and trait.
 - A `kit` field in a fixture host's `host.json`: kit files that the fixture runner copies into
   every work directory after the host's own, so fixture runs use the files the kit ships. The
   fingerprint of each result covers the whole kit directory the host copies from.
@@ -216,6 +233,13 @@ Security. A release renames that section to the version and its date.
   the shipped gate: raw input read in a helper, a service or a job, headers, cookies and files, a
   property read by a computed name, a request in an untyped variable or from the container, and
   routes that the tests do not register.
+- Promoted: `SEC-014` (GUARDED). Its test no longer reads a configured base model, so the
+  `rules.SEC-014.baseModel` option it named is gone, and it no longer waits for the tenancy module;
+  SEC-069 keeps the refusal of a foreign tenant id. Its evasions are rewritten for the shipped gate:
+  a model outside the PSR-4 directories, `Model::unguarded()` while a request is handled, a model
+  whose table the test database lacks, a nested server-owned field, and routes that the tests do not
+  register. An existing project names its server-owned columns, or gives a route or a model a dated
+  entry in `.cross-stack/allowlists/SEC-014.json`.
 - SEC-005 (authentication on API routes) now targets GUARDED instead of FORCED: no route-table test
   sees a route registered only outside the tests or an API route outside both the api group and
   `api/`, and its 401 check sends one request. Its summary and adoption note describe the gate that

@@ -3711,7 +3711,7 @@
       "tier": 1,
       "invariant": 4,
       "module": null,
-      "enforcement": "REVIEW",
+      "enforcement": "GUARDED",
       "gate": {
         "kind": "pest",
         "id": "[SEC-014] a key-only guarded model has the strip middleware, creating hook and validated writes"
