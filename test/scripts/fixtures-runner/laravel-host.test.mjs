@@ -229,6 +229,30 @@ describe("the laravel host", () => {
     assert.ok(fs.existsSync(path.join(HOST_DIR, "composer.lock")), "the lockfile is committed");
   });
 
+  test("its ci gate runs the step of the kit's Laravel workflow named after the gate id", () => {
+    const host = readJson(path.join(HOST_DIR, "host.json"));
+    assert.deepEqual(host.gates.ci, {
+      argv: [
+        "{node}",
+        "{ciGate}",
+        "--workflow",
+        "{kitCi}",
+        "--job",
+        "{discriminator}",
+        "--step",
+        "{gateId}",
+        "--root",
+        "{workdir}",
+      ],
+      failExitCodes: [1],
+    });
+    assert.equal(host.vars.ciGate, "{repoRoot}/scripts/lib/fixtures/ci-gate.mjs");
+    assert.equal(
+      host.vars.kitCi,
+      "{repoRoot}/plugins/cross-stack-standard/templates/ci/laravel.yml",
+    );
+  });
+
   test("each work directory gets the kit's files, of which the host keeps no copy", () => {
     const { kit } = readJson(path.join(HOST_DIR, "host.json"));
     assert.equal(kit.from, KIT_FROM);

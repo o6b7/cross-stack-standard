@@ -4,7 +4,7 @@
 
 Rules that apply to every project, whatever its tracks: the project configuration, stack choices, exceptions, the agent hooks and CI.
 
-50 rules: 0 FORCED, 6 GUARDED, 44 REVIEW; 30 awaiting promotion to a gated level. Target levels: 2 FORCED, 34 GUARDED, 14 REVIEW. Back to the [rule index](README.md).
+50 rules: 1 FORCED, 7 GUARDED, 42 REVIEW; 28 awaiting promotion to a gated level. Target levels: 1 FORCED, 35 GUARDED, 14 REVIEW. Back to the [rule index](README.md).
 
 One page per rule, `shared/<ID>.md`, holds its summary, gate, adoption note and known evasions.
 
@@ -23,7 +23,7 @@ One page per rule, `shared/<ID>.md`, holds its summary, gate, adoption note and 
 | [I18N-041](shared/I18N-041.md) | Name in place any shortcut that is safe only while a locale cannot reach that screen | 2 | REVIEW | REVIEW |
 | [UI-021](shared/UI-021.md) | Run impeccable's audit, critique and polish commands on UI changes before calling them done | 2 | REVIEW | REVIEW |
 | [UI-022](shared/UI-022.md) | Install impeccable only from the pinned companion plugin, without its hooks | 2 | REVIEW | GUARDED |
-| [PROC-001](shared/PROC-001.md) | Declare tracks, tier and modules in a schema-valid manifest that covers every detected stack | 1 | REVIEW | FORCED |
+| [PROC-001](shared/PROC-001.md) | Declare tracks, tier and modules in a schema-valid manifest that covers every detected stack | 1 | GUARDED | GUARDED |
 | [PROC-002](shared/PROC-002.md) | Declare Tier 2 when at least two tier triggers hold, or record why it is declined | 1 | REVIEW | GUARDED |
 | [PROC-003](shared/PROC-003.md) | Install each declared track and module as a complete unit, and leave no substrate of the others | 1 | REVIEW | GUARDED |
 | [PROC-004](shared/PROC-004.md) | Enable the Standard's plugin in the repository's committed .claude/settings.json | 2 | REVIEW | GUARDED |
@@ -35,7 +35,7 @@ One page per rule, `shared/<ID>.md`, holds its summary, gate, adoption note and 
 | [PROC-011](shared/PROC-011.md) | Keep copied gate files equal to the adopted templates, except inside declared configuration regions | 1 | REVIEW | GUARDED |
 | [PROC-012](shared/PROC-012.md) | Never delete or weaken a gate to get green; fix the code, record a dated exception or a waiver | 1 | REVIEW | REVIEW |
 | [PROC-013](shared/PROC-013.md) | Ask the user before an agent edits gate files, baselines, allowlists or CI workflows | 1 | GUARDED | GUARDED |
-| [PROC-014](shared/PROC-014.md) | Give every allowlist entry a reason and an expiry date, and fail CI once the date has passed | 1 | REVIEW | FORCED |
+| [PROC-014](shared/PROC-014.md) | Give every allowlist entry a reason and an expiry date, and fail CI once the date has passed | 1 | FORCED | FORCED |
 | [PROC-017](shared/PROC-017.md) | Trust a gate only after seeing it fail on a minimal violation and pass on clean code | 1 | REVIEW | REVIEW |
 | [PROC-018](shared/PROC-018.md) | Keep every enabled gate with a shipped probe failing on that probe after adopting or upgrading | 1 | REVIEW | GUARDED |
 | [PROC-019](shared/PROC-019.md) | Keep a numbered ADR log in the configured decisions directory in a Tier-2 project | 2 | REVIEW | GUARDED |

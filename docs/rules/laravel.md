@@ -4,13 +4,13 @@
 
 Rules for the Laravel track: a JSON API with its architecture, validation, authorization, persistence and tests.
 
-151 rules: 2 FORCED, 13 GUARDED, 136 REVIEW; 117 awaiting promotion to a gated level. Target levels: 46 FORCED, 86 GUARDED, 19 REVIEW. Back to the [rule index](README.md).
+151 rules: 2 FORCED, 15 GUARDED, 134 REVIEW; 115 awaiting promotion to a gated level. Target levels: 44 FORCED, 88 GUARDED, 19 REVIEW. Back to the [rule index](README.md).
 
 | ID | Title | Tier | Enforcement | Target |
 | --- | --- | --- | --- | --- |
 | [BE-001](#be-001) | Declare strict_types=1 in every namespaced PHP file | 1 | FORCED | FORCED |
-| [BE-002](#be-002) | Format PHP with Pint against a committed configuration that names its preset | 1 | REVIEW | FORCED |
-| [BE-003](#be-003) | Pass Larastan at the project's level, with every parameter, return and property typed | 1 | REVIEW | FORCED |
+| [BE-002](#be-002) | Format PHP with Pint against a committed configuration that names its preset | 1 | GUARDED | GUARDED |
+| [BE-003](#be-003) | Pass Larastan at the project's level, with every parameter, return and property typed | 1 | GUARDED | GUARDED |
 | [BE-004](#be-004) | Keep the effective Larastan level, analysed paths and unmatched-ignore reporting at the floor | 1 | GUARDED | GUARDED |
 | [BE-005](#be-005) | Never let the PHPStan baseline grow | 1 | GUARDED | GUARDED |
 | [BE-006](#be-006) | Never lower the PHPStan level, and raise it by the recorded due date | 2 | REVIEW | GUARDED |
@@ -185,13 +185,13 @@ A Pest test reads every namespaced PHP file that Pint formats by default with PH
 
 **Format PHP with Pint against a committed configuration that names its preset.**
 
-A committed pint.json names the laravel preset plus individually justified rules, pint --test runs as its own check step, and the edit hook and pre-commit format changed files automatically.
+The Laravel workflow's format step runs composer lint, pint --test with the committed pint.json (the laravel preset plus individually justified rules), as its own CI step; the kit's composer check runs it too, and the edit hook formats each PHP file Claude changes.
 
 | Property | Value |
 | --- | --- |
-| Enforcement | REVIEW |
-| Target enforcement | FORCED |
-| Gate | planned — ci: `format` / `laravel-quality` |
+| Enforcement | GUARDED |
+| Target enforcement | GUARDED |
+| Gate | ci: `format` / `laravel-quality` |
 | Tier | 1 — invariant 7: The project is declared and green |
 | Module | core |
 | Profiles | n/a |
@@ -199,20 +199,25 @@ A committed pint.json names the laravel preset plus individually justified rules
 | Configurable | — |
 | Decision | [ADR 0089](../decisions/0089-formatter-config-and-strict-types.md) |
 | Since | 0.1.0 |
-| Violation fixture | planned — `test/fixtures/laravel/violations/BE-002/` |
+| Violation fixture | `test/fixtures/laravel/violations/BE-002/` |
 | Adoption | Nothing needed: adopt runs Pint once over the project and commits the result before the check is enabled. |
+
+Known evasions:
+
+- exclude, notPath or notName settings in pint.json, which leave files out of the run
+- a preset other than laravel, or a rule of the preset turned off, in pint.json
 
 ## BE-003
 
 **Pass Larastan at the project's level, with every parameter, return and property typed.**
 
-phpstan analyse with the Larastan extension passes at the project's level (8 for greenfield projects, at least 6 for brownfield ones), so a missing type fails the run and existing errors live only in the shrink-only baseline.
+The Laravel workflow's analyse step runs composer analyse, PHPStan with Larastan at the level phpstan.neon.dist sets (held at the floor by BE-004), as its own CI step, so a missing type fails the run; existing errors live only in the shrink-only baseline (BE-005).
 
 | Property | Value |
 | --- | --- |
-| Enforcement | REVIEW |
-| Target enforcement | FORCED |
-| Gate | planned — ci: `analyse` / `laravel-quality` |
+| Enforcement | GUARDED |
+| Target enforcement | GUARDED |
+| Gate | ci: `analyse` / `laravel-quality` |
 | Tier | 1 — invariant 7: The project is declared and green |
 | Module | core |
 | Profiles | n/a |
@@ -220,8 +225,13 @@ phpstan analyse with the Larastan extension passes at the project's level (8 for
 | Configurable | — |
 | Decision | [ADR 0038](../decisions/0038-larastan-levels-shrink-only-baseline.md) |
 | Since | 0.1.0 |
-| Violation fixture | planned — `test/fixtures/laravel/violations/BE-003/` |
+| Violation fixture | `test/fixtures/laravel/violations/BE-003/` |
 | Adoption | Baseline: brownfield projects start at level 6 with existing errors recorded in phpstan-baseline.neon. |
+
+Known evasions:
+
+- an error hidden by an existing ignoreErrors pattern broad enough to match it
+- a parameter, return or property declared mixed, which PHPStan accepts as typed below level 9
 
 ## BE-004
 

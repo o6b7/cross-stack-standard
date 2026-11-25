@@ -29,7 +29,7 @@ conventions in [0001](0001-record-architecture-decisions.md).
   with `status: proposed` and the `gates:` value the check derives, and add a row to the table for
   its section.
 
-115 records: 98 accepted, 15 proposed, 2 superseded. Gates: 2 shipped, 12 partial, 59 planned, 42 none.
+115 records: 98 accepted, 15 proposed, 2 superseded. Gates: 3 shipped, 12 partial, 58 planned, 42 none.
 
 ## Foundations
 
@@ -63,7 +63,7 @@ conventions in [0001](0001-record-architecture-decisions.md).
 | [0020](0020-feedback-hooks.md)                    | Feedback hooks: per-file lint after edits and a blocking fast Stop gate, on by default                            | Accepted                                                                | Shipped |
 | [0021](0021-gate-file-protection.md)              | Gate-file protection: PreToolUse ask, permission rules and CODEOWNERS, labelled GUARDED                           | Accepted                                                                | Shipped |
 | [0022](0022-context-budget.md)                    | Context budget and deterministic loading: minimal always-on text, path-scoped rule templates, rules cited by ID   | Accepted                                                                | Planned |
-| [0023](0023-adopter-manifest-and-upgrade.md)      | Adopter manifest, adopt and upgrade                                                                               | Accepted                                                                | Planned |
+| [0023](0023-adopter-manifest-and-upgrade.md)      | Adopter manifest, adopt and upgrade                                                                               | Accepted                                                                | Partial |
 | [0024](0024-versioning.md)                        | Versioning the Standard: one VERSION, stamped and drift-checked; SemVer defined by adopter build impact           | Accepted                                                                | None    |
 | [0025](0025-release-tooling.md)                   | Release tooling: a manual release flow with a stamp script; release-please and Changesets rejected                | Accepted                                                                | None    |
 | [0026](0026-no-early-access-channel.md)           | No early-access channel in 1.0: releases and tag pins only                                                        | Accepted                                                                | None    |
@@ -162,7 +162,7 @@ conventions in [0001](0001-record-architecture-decisions.md).
 | [0086](0086-no-raw-html-sinks.md)                     | No raw HTML sinks; a sanitizer path only by ADR                                                                           | Accepted                                                                | Planned |
 | [0087](0087-file-uploads.md)                          | File uploads: declared upload requests, validated types, ownership-based access, ids instead of URLs                      | Accepted                                                                | Planned |
 | [0088](0088-structured-redacted-logging.md)           | Structured and redacted logging                                                                                           | Accepted                                                                | Planned |
-| [0089](0089-formatter-config-and-strict-types.md)     | Formatter configuration is explicit and pinned; PHP declares strict types                                                 | Accepted, amendment proposed in [0111](0111-strict-types-token-scan.md) | Partial |
+| [0089](0089-formatter-config-and-strict-types.md)     | Formatter configuration is explicit and pinned; PHP declares strict types                                                 | Accepted, amendment proposed in [0111](0111-strict-types-token-scan.md) | Shipped |
 | [0090](0090-ci-contract.md)                           | CI contract: a reusable per-track workflow that runs exactly the check members                                            | Accepted                                                                | Planned |
 | [0091](0091-coverage-floors.md)                       | Coverage floors per track: configurable, measured at adoption, ratchet-only                                               | Accepted                                                                | Planned |
 | [0092](0092-dead-code-and-duplication-gates.md)       | Dead code and duplication gates: knip and jscpd with shrink-only baselines                                                | Accepted                                                                | Planned |

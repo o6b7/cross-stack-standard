@@ -1,6 +1,6 @@
 ---
 status: accepted
-gates: planned
+gates: partial
 date: 2026-09-25
 decision-makers: Qusai Abdullah
 ---
@@ -110,9 +110,10 @@ person in charge of every change.
 
 ### Confirmation
 
-> **Gates: planned.** The rules this record governs stay REVIEW until their gates ship. A FORCED
-> or GUARDED label below is the level a rule reaches when its gate ships with its fixtures
-> ([0004](0004-fail-then-pass.md)).
+> **Gates: partial.** The gate of PROC-001 has shipped; the other rules this record governs stay
+> REVIEW until theirs ship. A FORCED or GUARDED label below is the level a rule reaches when its
+> gate ships with its fixtures ([0004](0004-fail-then-pass.md)); the
+> [rule catalog](../rules/README.md) gives each rule's current label.
 
 The manifest is validated against its schema by the `check-standard-config` sub-check in each
 track's `check` script. A record that relies on a manifest field missing from the inventory above

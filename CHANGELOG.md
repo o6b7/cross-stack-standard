@@ -190,6 +190,17 @@ Security. A release renames that section to the version and its date.
 - A `kit` field in a fixture host's `host.json`: kit files that the fixture runner copies into
   every work directory after the host's own, so fixture runs use the files the kit ships. The
   fingerprint of each result covers the whole kit directory the host copies from.
+- The kit's CI workflows, `templates/ci/` (not installed by `adopt` yet): `quality.yml` runs the
+  quality jobs on pull requests and pushes to the default branch, and `laravel.yml` is the reusable
+  Laravel job, `laravel-quality`, with one step for each member of `composer check`: `format`,
+  `analyse`, `standard` (in a pull request also `check-baselines phpstan --base` with the base
+  commit) and `test`. Read-only token, no secrets, no persisted credentials, actions pinned to
+  commits. The Laravel kit's `composer standard` also runs `check-standard-config` and
+  `check-allowlists`.
+- A `ci` gate for fixture hosts, `scripts/lib/fixtures/ci-gate.mjs`: it runs the step of a kit
+  workflow named after the gate id with bash, as GitHub Actions does, in the work directory, and
+  prints a verdict line naming the job and the step. The laravel host runs the Laravel workflow's
+  steps through it.
 - Three Laravel checks in the project tool, which the Laravel kit's new `composer standard` script
   runs inside `check` and `check:fast` (not installed by `adopt` yet):
   - `check-phpstan-config` reads PHPStan's effective parameters with `phpstan dump-parameters`, so
@@ -262,6 +273,13 @@ Security. A release renames that section to the version and its date.
   whose table the test database lacks, a nested server-owned field, and routes that the tests do not
   register. An existing project names its server-owned columns, or gives a route or a model a dated
   entry in `.cross-stack/allowlists/SEC-014.json`.
+- Promoted: `PROC-014` (FORCED), `BE-002`, `BE-003` and `PROC-001` (GUARDED), on the Laravel
+  workflow's `format` and `analyse` steps and the Laravel kit's `composer standard`. BE-002, BE-003
+  and PROC-001 now target GUARDED instead of FORCED: whether each Pint rule beyond the preset is
+  justified is a review question, and `pint.json` can leave files out; an existing broad
+  `ignoreErrors` pattern can hide a PHPStan error; and the manifest search stops four levels down
+  and skips dependency, build and dot directories. `check-standard-config` now fails when that
+  search stops early instead of passing what it did not see.
 - Promoted: `BE-098` (FORCED), `BE-004`, `BE-005` and `BE-107` (GUARDED). An existing project
   starts at level 6 with its errors in a counted baseline (`rules.BE-004.minLevel` 6), gives each
   PHPStan exclusion it keeps a dated entry in `.cross-stack/allowlists/BE-004.json`, rewrites each

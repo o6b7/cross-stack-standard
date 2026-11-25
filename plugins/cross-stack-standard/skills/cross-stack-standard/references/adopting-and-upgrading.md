@@ -151,9 +151,9 @@ workflows are protected by the PreToolUse hook and CODEOWNERS instead.
 ## Status
 
 The rules in this file are REVIEW guidance until their gates ship: apply them, and do not describe
-them as enforced by a gate. The project tool's `check-standard-config` command ships in the kit;
-PROC-001 stays REVIEW until a shipped track `check` chain runs it, and the workflow, pin and
-probe checks arrive in later 0.x releases. `enforcement` in `${CLAUDE_PLUGIN_ROOT}/data/rules.json`
+them as enforced by a gate. The project tool's `check-standard-config` command ships in the kit,
+and PROC-001 is GUARDED where the Laravel kit's `composer check` runs it (`adopt` does not install
+the Laravel kit yet); the workflow, pin and probe checks arrive in later 0.x releases. `enforcement` in `${CLAUDE_PLUGIN_ROOT}/data/rules.json`
 is authoritative for each ID.
 
 ## Decision records

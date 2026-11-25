@@ -18,10 +18,13 @@
     },
     {
       "id": "BE-002",
-      "targetEnforcement": "FORCED",
-      "summary": "A committed pint.json names the laravel preset plus individually justified rules, pint --test runs as its own check step, and the edit hook and pre-commit format changed files automatically.",
+      "targetEnforcement": "GUARDED",
+      "summary": "The Laravel workflow's format step runs composer lint, pint --test with the committed pint.json (the laravel preset plus individually justified rules), as its own CI step; the kit's composer check runs it too, and the edit hook formats each PHP file Claude changes.",
       "adoption": "Nothing needed: adopt runs Pint once over the project and commits the result before the check is enabled.",
-      "evasions": [],
+      "evasions": [
+        "exclude, notPath or notName settings in pint.json, which leave files out of the run",
+        "a preset other than laravel, or a rule of the preset turned off, in pint.json"
+      ],
       "configurable": [],
       "decision": {
         "number": "0089",
@@ -32,10 +35,13 @@
     },
     {
       "id": "BE-003",
-      "targetEnforcement": "FORCED",
-      "summary": "phpstan analyse with the Larastan extension passes at the project's level (8 for greenfield projects, at least 6 for brownfield ones), so a missing type fails the run and existing errors live only in the shrink-only baseline.",
+      "targetEnforcement": "GUARDED",
+      "summary": "The Laravel workflow's analyse step runs composer analyse, PHPStan with Larastan at the level phpstan.neon.dist sets (held at the floor by BE-004), as its own CI step, so a missing type fails the run; existing errors live only in the shrink-only baseline (BE-005).",
       "adoption": "Baseline: brownfield projects start at level 6 with existing errors recorded in phpstan-baseline.neon.",
-      "evasions": [],
+      "evasions": [
+        "an error hidden by an existing ignoreErrors pattern broad enough to match it",
+        "a parameter, return or property declared mixed, which PHPStan accepts as typed below level 9"
+      ],
       "configurable": [],
       "decision": {
         "number": "0038",
@@ -3784,14 +3790,24 @@
     },
     {
       "id": "PROC-001",
-      "targetEnforcement": "FORCED",
-      "summary": "The project records its tracks, tier, modules and locales in .cross-stack/standard.json, which validates against the published schema and names a track root under trackRoots for every Laravel, web or mobile manifest in the repository.",
+      "targetEnforcement": "GUARDED",
+      "summary": "The project records its tracks, tier, modules and locales in .cross-stack/standard.json, which check-standard-config validates against the published schema; it requires a track root under trackRoots for every Laravel, web or mobile manifest its search finds, and fails when that search stops early.",
       "adoption": "Nothing needed: adopt writes the manifest with a track root for every detected manifest, so the check passes from the first run.",
-      "evasions": [],
+      "evasions": [
+        "a Laravel, web or mobile manifest more than four directory levels below the project root, or under a dependency, build or dot directory, which the search skips"
+      ],
       "configurable": [
         {
-          "key": "trackRoots.<track>",
-          "declared": false
+          "key": "trackRoots.laravel",
+          "declared": true
+        },
+        {
+          "key": "trackRoots.web",
+          "declared": true
+        },
+        {
+          "key": "trackRoots.mobile",
+          "declared": true
         }
       ],
       "decision": {

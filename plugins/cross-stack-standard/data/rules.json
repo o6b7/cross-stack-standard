@@ -24,7 +24,7 @@
       "tier": 1,
       "invariant": 7,
       "module": null,
-      "enforcement": "REVIEW",
+      "enforcement": "GUARDED",
       "gate": {
         "kind": "ci",
         "id": "format",
@@ -40,7 +40,7 @@
       "tier": 1,
       "invariant": 7,
       "module": null,
-      "enforcement": "REVIEW",
+      "enforcement": "GUARDED",
       "gate": {
         "kind": "ci",
         "id": "analyse",
@@ -3008,7 +3008,7 @@
       "tier": 1,
       "invariant": 7,
       "module": null,
-      "enforcement": "REVIEW",
+      "enforcement": "GUARDED",
       "gate": {
         "kind": "script",
         "id": "check-standard-config",
@@ -3202,7 +3202,7 @@
       "tier": 1,
       "invariant": 8,
       "module": null,
-      "enforcement": "REVIEW",
+      "enforcement": "FORCED",
       "gate": {
         "kind": "script",
         "id": "check-allowlists"

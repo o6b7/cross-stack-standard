@@ -4,15 +4,15 @@
 
 Rules for the Laravel track: a JSON API with its architecture, validation, authorization, persistence and tests.
 
-151 rules: 2 FORCED, 13 GUARDED, 136 REVIEW; 117 awaiting promotion to a gated level. Target levels: 46 FORCED, 86 GUARDED, 19 REVIEW. Back to the [rule index](README.md).
+151 rules: 2 FORCED, 15 GUARDED, 134 REVIEW; 115 awaiting promotion to a gated level. Target levels: 44 FORCED, 88 GUARDED, 19 REVIEW. Back to the [rule index](README.md).
 
 One page per rule, `laravel/<ID>.md`, holds its summary, gate, adoption note and known evasions.
 
 | ID | Title | Tier | Enforcement | Target |
 | --- | --- | --- | --- | --- |
 | [BE-001](laravel/BE-001.md) | Declare strict_types=1 in every namespaced PHP file | 1 | FORCED | FORCED |
-| [BE-002](laravel/BE-002.md) | Format PHP with Pint against a committed configuration that names its preset | 1 | REVIEW | FORCED |
-| [BE-003](laravel/BE-003.md) | Pass Larastan at the project's level, with every parameter, return and property typed | 1 | REVIEW | FORCED |
+| [BE-002](laravel/BE-002.md) | Format PHP with Pint against a committed configuration that names its preset | 1 | GUARDED | GUARDED |
+| [BE-003](laravel/BE-003.md) | Pass Larastan at the project's level, with every parameter, return and property typed | 1 | GUARDED | GUARDED |
 | [BE-004](laravel/BE-004.md) | Keep the effective Larastan level, analysed paths and unmatched-ignore reporting at the floor | 1 | GUARDED | GUARDED |
 | [BE-005](laravel/BE-005.md) | Never let the PHPStan baseline grow | 1 | GUARDED | GUARDED |
 | [BE-006](laravel/BE-006.md) | Never lower the PHPStan level, and raise it by the recorded due date | 2 | REVIEW | GUARDED |

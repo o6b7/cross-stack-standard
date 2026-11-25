@@ -22,22 +22,22 @@ rule-ID citations, not the fixture results.
 
 ## Counts
 
-385 rules: 2 FORCED, 19 GUARDED, 364 REVIEW; 306 awaiting promotion to a gated level. Target levels: 98 FORCED, 229 GUARDED, 58 REVIEW.
+385 rules: 3 FORCED, 22 GUARDED, 360 REVIEW; 302 awaiting promotion to a gated level. Target levels: 95 FORCED, 232 GUARDED, 58 REVIEW.
 
 | Level | Enforcement | Target |
 | --- | --- | --- |
-| FORCED | 2 | 98 |
-| GUARDED | 19 | 229 |
-| REVIEW | 364 | 58 |
+| FORCED | 3 | 95 |
+| GUARDED | 22 | 232 |
+| REVIEW | 360 | 58 |
 | Total | 385 | 385 |
 
 | Track | FORCED | GUARDED | REVIEW | Target FORCED | Target GUARDED | Target REVIEW | Total |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| [Laravel](laravel.md) | 2 | 13 | 136 | 46 | 86 | 19 | 151 |
+| [Laravel](laravel.md) | 2 | 15 | 134 | 44 | 88 | 19 | 151 |
 | [Web](web.md) | 0 | 0 | 88 | 19 | 56 | 13 | 88 |
 | [Mobile](mobile.md) | 0 | 0 | 52 | 13 | 32 | 7 | 52 |
 | [Web and mobile](client.md) | 0 | 0 | 44 | 18 | 21 | 5 | 44 |
-| [Shared](shared.md) | 0 | 6 | 44 | 2 | 34 | 14 | 50 |
+| [Shared](shared.md) | 1 | 7 | 42 | 1 | 35 | 14 | 50 |
 
 ## Tier-1 invariants
 
@@ -128,8 +128,8 @@ once the project declares Tier 2.
 | ID | Title | Track | Module | Enforcement | Target |
 | --- | --- | --- | --- | --- | --- |
 | [BE-001](laravel.md#be-001) | Declare strict_types=1 in every namespaced PHP file | Laravel | core | FORCED | FORCED |
-| [BE-002](laravel.md#be-002) | Format PHP with Pint against a committed configuration that names its preset | Laravel | core | REVIEW | FORCED |
-| [BE-003](laravel.md#be-003) | Pass Larastan at the project's level, with every parameter, return and property typed | Laravel | core | REVIEW | FORCED |
+| [BE-002](laravel.md#be-002) | Format PHP with Pint against a committed configuration that names its preset | Laravel | core | GUARDED | GUARDED |
+| [BE-003](laravel.md#be-003) | Pass Larastan at the project's level, with every parameter, return and property typed | Laravel | core | GUARDED | GUARDED |
 | [BE-004](laravel.md#be-004) | Keep the effective Larastan level, analysed paths and unmatched-ignore reporting at the floor | Laravel | core | GUARDED | GUARDED |
 | [BE-013](laravel.md#be-013) | Meet the configured backend test-coverage floor | Laravel | core | REVIEW | GUARDED |
 | [WEB-021](client.md#web-021) | Write no explicit any, form edit state and view-model bridges included | Web and mobile | core | REVIEW | FORCED |
@@ -139,7 +139,7 @@ once the project declares Tier 2.
 | [MOB-026](client.md#mob-026) | Type-check every JavaScript track in TypeScript strict mode | Web and mobile | core | REVIEW | GUARDED |
 | [MOB-031](mobile.md#mob-031) | Meet the configured mobile unit-test coverage floors | Mobile | core | REVIEW | GUARDED |
 | [I18N-009](laravel.md#i18n-009) | Leave no server locale plumbing behind while the i18n module is off | Laravel | core | GUARDED | GUARDED |
-| [PROC-001](shared.md#proc-001) | Declare tracks, tier and modules in a schema-valid manifest that covers every detected stack | Shared | core | REVIEW | FORCED |
+| [PROC-001](shared.md#proc-001) | Declare tracks, tier and modules in a schema-valid manifest that covers every detected stack | Shared | core | GUARDED | GUARDED |
 | [PROC-002](shared.md#proc-002) | Declare Tier 2 when at least two tier triggers hold, or record why it is declined | Shared | core | REVIEW | GUARDED |
 | [PROC-003](shared.md#proc-003) | Install each declared track and module as a complete unit, and leave no substrate of the others | Shared | core | REVIEW | GUARDED |
 | [PROC-021](shared.md#proc-021) | Before claiming done, re-read the diff, run the checks and report their real output verbatim | Shared | core | REVIEW | REVIEW |
@@ -165,7 +165,7 @@ once the project declares Tier 2.
 | [PROC-011](shared.md#proc-011) | Keep copied gate files equal to the adopted templates, except inside declared configuration regions | Shared | core | REVIEW | GUARDED |
 | [PROC-012](shared.md#proc-012) | Never delete or weaken a gate to get green; fix the code, record a dated exception or a waiver | Shared | core | REVIEW | REVIEW |
 | [PROC-013](shared.md#proc-013) | Ask the user before an agent edits gate files, baselines, allowlists or CI workflows | Shared | core | GUARDED | GUARDED |
-| [PROC-014](shared.md#proc-014) | Give every allowlist entry a reason and an expiry date, and fail CI once the date has passed | Shared | core | REVIEW | FORCED |
+| [PROC-014](shared.md#proc-014) | Give every allowlist entry a reason and an expiry date, and fail CI once the date has passed | Shared | core | FORCED | FORCED |
 | [PROC-015](client.md#proc-015) | Never let the ESLint bulk-suppressions file grow | Web and mobile | core | REVIEW | GUARDED |
 | [PROC-016](client.md#proc-016) | Describe the reason in every ESLint disable directive | Web and mobile | core | REVIEW | FORCED |
 | [PROC-017](shared.md#proc-017) | Trust a gate only after seeing it fail on a minimal violation and pass on clean code | Shared | core | REVIEW | REVIEW |
@@ -228,8 +228,8 @@ once the project declares Tier 2.
 | ID | Title | Track | Tier | Module | Enforcement | Target |
 | --- | --- | --- | --- | --- | --- | --- |
 | [BE-001](laravel.md#be-001) | Declare strict_types=1 in every namespaced PHP file | Laravel | 1 | core | FORCED | FORCED |
-| [BE-002](laravel.md#be-002) | Format PHP with Pint against a committed configuration that names its preset | Laravel | 1 | core | REVIEW | FORCED |
-| [BE-003](laravel.md#be-003) | Pass Larastan at the project's level, with every parameter, return and property typed | Laravel | 1 | core | REVIEW | FORCED |
+| [BE-002](laravel.md#be-002) | Format PHP with Pint against a committed configuration that names its preset | Laravel | 1 | core | GUARDED | GUARDED |
+| [BE-003](laravel.md#be-003) | Pass Larastan at the project's level, with every parameter, return and property typed | Laravel | 1 | core | GUARDED | GUARDED |
 | [BE-004](laravel.md#be-004) | Keep the effective Larastan level, analysed paths and unmatched-ignore reporting at the floor | Laravel | 1 | core | GUARDED | GUARDED |
 | [BE-005](laravel.md#be-005) | Never let the PHPStan baseline grow | Laravel | 1 | core | GUARDED | GUARDED |
 | [BE-006](laravel.md#be-006) | Never lower the PHPStan level, and raise it by the recorded due date | Laravel | 2 | core | REVIEW | GUARDED |
@@ -560,7 +560,7 @@ once the project declares Tier 2.
 | [UI-020](mobile.md#ui-020) | Label icon-only controls, expose selected and disabled state, and meet the minimum touch target | Mobile | 2 | core | REVIEW | REVIEW |
 | [UI-021](shared.md#ui-021) | Run impeccable's audit, critique and polish commands on UI changes before calling them done | Shared | 2 | `design` | REVIEW | REVIEW |
 | [UI-022](shared.md#ui-022) | Install impeccable only from the pinned companion plugin, without its hooks | Shared | 2 | `design` | REVIEW | GUARDED |
-| [PROC-001](shared.md#proc-001) | Declare tracks, tier and modules in a schema-valid manifest that covers every detected stack | Shared | 1 | core | REVIEW | FORCED |
+| [PROC-001](shared.md#proc-001) | Declare tracks, tier and modules in a schema-valid manifest that covers every detected stack | Shared | 1 | core | GUARDED | GUARDED |
 | [PROC-002](shared.md#proc-002) | Declare Tier 2 when at least two tier triggers hold, or record why it is declined | Shared | 1 | core | REVIEW | GUARDED |
 | [PROC-003](shared.md#proc-003) | Install each declared track and module as a complete unit, and leave no substrate of the others | Shared | 1 | core | REVIEW | GUARDED |
 | [PROC-004](shared.md#proc-004) | Enable the Standard's plugin in the repository's committed .claude/settings.json | Shared | 2 | core | REVIEW | GUARDED |
@@ -573,7 +573,7 @@ once the project declares Tier 2.
 | [PROC-011](shared.md#proc-011) | Keep copied gate files equal to the adopted templates, except inside declared configuration regions | Shared | 1 | core | REVIEW | GUARDED |
 | [PROC-012](shared.md#proc-012) | Never delete or weaken a gate to get green; fix the code, record a dated exception or a waiver | Shared | 1 | core | REVIEW | REVIEW |
 | [PROC-013](shared.md#proc-013) | Ask the user before an agent edits gate files, baselines, allowlists or CI workflows | Shared | 1 | core | GUARDED | GUARDED |
-| [PROC-014](shared.md#proc-014) | Give every allowlist entry a reason and an expiry date, and fail CI once the date has passed | Shared | 1 | core | REVIEW | FORCED |
+| [PROC-014](shared.md#proc-014) | Give every allowlist entry a reason and an expiry date, and fail CI once the date has passed | Shared | 1 | core | FORCED | FORCED |
 | [PROC-015](client.md#proc-015) | Never let the ESLint bulk-suppressions file grow | Web and mobile | 1 | core | REVIEW | GUARDED |
 | [PROC-016](client.md#proc-016) | Describe the reason in every ESLint disable directive | Web and mobile | 1 | core | REVIEW | FORCED |
 | [PROC-017](shared.md#proc-017) | Trust a gate only after seeing it fail on a minimal violation and pass on clean code | Shared | 1 | core | REVIEW | REVIEW |

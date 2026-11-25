@@ -112,19 +112,20 @@ and other settings are kept.
 
 The Composer scripts every Laravel project under the Standard runs, added to the project's own:
 
-| Script            | Runs                                                                                           |
-| ----------------- | ---------------------------------------------------------------------------------------------- |
-| `lint`            | `pint --test`: the formatting check, which changes no file                                     |
-| `format`          | `pint`: formats the code                                                                       |
-| `analyse`         | PHPStan with the settings of `phpstan.neon.dist`, which the command line never narrows         |
-| `standard`        | the project tool's checks of the PHPStan floor, the error budget and the PHPUnit flags         |
-| `test`            | the suite on uncached configuration; `--fail-on-incomplete` repeats the PHPUnit setting        |
-| `check`           | every check CI runs: `lint`, `analyse`, `standard` and `test` so far                           |
-| `check:fast`      | what the Stop gate runs before Claude ends a turn, within its budget (90 seconds by default)   |
-| `baseline:update` | regenerates `phpstan-baseline.neon`, then fails if the error budget grew since the last commit |
+| Script            | Runs                                                                                                               |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `lint`            | `pint --test`: the formatting check, which changes no file                                                         |
+| `format`          | `pint`: formats the code                                                                                           |
+| `analyse`         | PHPStan with the settings of `phpstan.neon.dist`, which the command line never narrows                             |
+| `standard`        | the project tool's checks: the manifest, the allowlists, the PHPStan floor and error budget, and the PHPUnit flags |
+| `test`            | the suite on uncached configuration; `--fail-on-incomplete` repeats the PHPUnit setting                            |
+| `check`           | every check CI runs: `lint`, `analyse`, `standard` and `test` so far                                               |
+| `check:fast`      | what the Stop gate runs before Claude ends a turn, within its budget (90 seconds by default)                       |
+| `baseline:update` | regenerates `phpstan-baseline.neon`, then fails if the error budget grew since the last commit                     |
 
 The kit's `test` replaces the Laravel skeleton's script of the same name, which it extends.
-`standard` runs `.cross-stack/bin/cross-stack.mjs`: `check-phpstan-config` (BE-004, BE-098),
+`standard` runs `.cross-stack/bin/cross-stack.mjs`: `check-standard-config` (PROC-001),
+`check-allowlists` (PROC-014), `check-phpstan-config` (BE-004, BE-098),
 `check-baselines phpstan` (BE-005) and `check-security-suites runner-flags` (BE-107, which also
 fails a `--do-not-fail-on-incomplete` or `--do-not-fail-on-risky` in a Composer script or a GitHub
 Actions workflow). The error budget is the baseline's counts, the other `ignoreErrors` entries and

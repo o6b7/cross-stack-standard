@@ -354,9 +354,10 @@ and any-format answers. It raises no HTTP exception, so it misses the two leaks 
 
 ## Status
 
-Fifteen rules in this file have gates that the Laravel kit ships, as Pest tests, PHPStan rules and
-project-tool checks: BE-001 and BE-098 are FORCED, and SEC-001, SEC-002, SEC-003, SEC-004, SEC-005,
-SEC-006, SEC-012, SEC-013, SEC-014, I18N-009, BE-004, BE-005 and BE-107 are GUARDED, with the known
+Seventeen rules in this file have gates that the Laravel kit ships, as Pest tests, PHPStan rules,
+project-tool checks and steps of its CI workflow: BE-001 and BE-098 are FORCED, and SEC-001,
+SEC-002, SEC-003, SEC-004, SEC-005, SEC-006, SEC-012, SEC-013, SEC-014, I18N-009, BE-002, BE-003,
+BE-004, BE-005 and BE-107 are GUARDED, with the known
 evasions that `node "${CLAUDE_PLUGIN_ROOT}/scripts/rules.mjs" show <ID>` lists. BE-004, BE-005,
 BE-098 and BE-107 are checks of `.cross-stack/bin/cross-stack.mjs`, which the kit's `composer
 standard` script runs inside `composer check`: `check-phpstan-config` (the level floor, the analysed

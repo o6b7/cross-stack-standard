@@ -4,7 +4,7 @@
 
 Rules that apply to every project, whatever its tracks: the project configuration, stack choices, exceptions, the agent hooks and CI.
 
-50 rules: 0 FORCED, 6 GUARDED, 44 REVIEW; 30 awaiting promotion to a gated level. Target levels: 2 FORCED, 34 GUARDED, 14 REVIEW. Back to the [rule index](README.md).
+50 rules: 1 FORCED, 7 GUARDED, 42 REVIEW; 28 awaiting promotion to a gated level. Target levels: 1 FORCED, 35 GUARDED, 14 REVIEW. Back to the [rule index](README.md).
 
 | ID | Title | Tier | Enforcement | Target |
 | --- | --- | --- | --- | --- |
@@ -21,7 +21,7 @@ Rules that apply to every project, whatever its tracks: the project configuratio
 | [I18N-041](#i18n-041) | Name in place any shortcut that is safe only while a locale cannot reach that screen | 2 | REVIEW | REVIEW |
 | [UI-021](#ui-021) | Run impeccable's audit, critique and polish commands on UI changes before calling them done | 2 | REVIEW | REVIEW |
 | [UI-022](#ui-022) | Install impeccable only from the pinned companion plugin, without its hooks | 2 | REVIEW | GUARDED |
-| [PROC-001](#proc-001) | Declare tracks, tier and modules in a schema-valid manifest that covers every detected stack | 1 | REVIEW | FORCED |
+| [PROC-001](#proc-001) | Declare tracks, tier and modules in a schema-valid manifest that covers every detected stack | 1 | GUARDED | GUARDED |
 | [PROC-002](#proc-002) | Declare Tier 2 when at least two tier triggers hold, or record why it is declined | 1 | REVIEW | GUARDED |
 | [PROC-003](#proc-003) | Install each declared track and module as a complete unit, and leave no substrate of the others | 1 | REVIEW | GUARDED |
 | [PROC-004](#proc-004) | Enable the Standard's plugin in the repository's committed .claude/settings.json | 2 | REVIEW | GUARDED |
@@ -33,7 +33,7 @@ Rules that apply to every project, whatever its tracks: the project configuratio
 | [PROC-011](#proc-011) | Keep copied gate files equal to the adopted templates, except inside declared configuration regions | 1 | REVIEW | GUARDED |
 | [PROC-012](#proc-012) | Never delete or weaken a gate to get green; fix the code, record a dated exception or a waiver | 1 | REVIEW | REVIEW |
 | [PROC-013](#proc-013) | Ask the user before an agent edits gate files, baselines, allowlists or CI workflows | 1 | GUARDED | GUARDED |
-| [PROC-014](#proc-014) | Give every allowlist entry a reason and an expiry date, and fail CI once the date has passed | 1 | REVIEW | FORCED |
+| [PROC-014](#proc-014) | Give every allowlist entry a reason and an expiry date, and fail CI once the date has passed | 1 | FORCED | FORCED |
 | [PROC-017](#proc-017) | Trust a gate only after seeing it fail on a minimal violation and pass on clean code | 1 | REVIEW | REVIEW |
 | [PROC-018](#proc-018) | Keep every enabled gate with a shipped probe failing on that probe after adopting or upgrading | 1 | REVIEW | GUARDED |
 | [PROC-019](#proc-019) | Keep a numbered ADR log in the configured decisions directory in a Tier-2 project | 2 | REVIEW | GUARDED |
@@ -369,22 +369,26 @@ Known evasions:
 
 **Declare tracks, tier and modules in a schema-valid manifest that covers every detected stack.**
 
-The project records its tracks, tier, modules and locales in .cross-stack/standard.json, which validates against the published schema and names a track root under trackRoots for every Laravel, web or mobile manifest in the repository.
+The project records its tracks, tier, modules and locales in .cross-stack/standard.json, which check-standard-config validates against the published schema; it requires a track root under trackRoots for every Laravel, web or mobile manifest its search finds, and fails when that search stops early.
 
 | Property | Value |
 | --- | --- |
-| Enforcement | REVIEW |
-| Target enforcement | FORCED |
-| Gate | planned — script: `check-standard-config` / `schema` |
+| Enforcement | GUARDED |
+| Target enforcement | GUARDED |
+| Gate | script: `check-standard-config` / `schema` |
 | Tier | 1 — invariant 7: The project is declared and green |
 | Module | core |
 | Profiles | n/a |
 | Enabled by default | yes |
-| Configurable | `trackRoots.<track>` (planned) |
+| Configurable | `trackRoots.laravel`, `trackRoots.web`, `trackRoots.mobile` |
 | Decision | [ADR 0023](../decisions/0023-adopter-manifest-and-upgrade.md) |
 | Since | 0.1.0 |
-| Violation fixture | planned — `test/fixtures/shared/violations/PROC-001/` |
+| Violation fixture | `test/fixtures/shared/violations/PROC-001/` |
 | Adoption | Nothing needed: adopt writes the manifest with a track root for every detected manifest, so the check passes from the first run. |
+
+Known evasions:
+
+- a Laravel, web or mobile manifest more than four directory levels below the project root, or under a dependency, build or dot directory, which the search skips
 
 ## PROC-002
 
@@ -665,9 +669,9 @@ Entries in .cross-stack/allowlists/ validate against a schema that requires a no
 
 | Property | Value |
 | --- | --- |
-| Enforcement | REVIEW |
+| Enforcement | FORCED |
 | Target enforcement | FORCED |
-| Gate | planned — script: `check-allowlists` |
+| Gate | script: `check-allowlists` |
 | Tier | 1 — invariant 8: Gates are never weakened |
 | Module | core |
 | Profiles | n/a |
@@ -675,7 +679,7 @@ Entries in .cross-stack/allowlists/ validate against a schema that requires a no
 | Configurable | `allowlistsDir`, `allowlistMaxDays` |
 | Decision | [ADR 0005](../decisions/0005-explicit-exceptions.md) |
 | Since | 0.1.0 |
-| Violation fixture | planned — `test/fixtures/shared/violations/PROC-014/` |
+| Violation fixture | `test/fixtures/shared/violations/PROC-014/` |
 | Adoption | Allowlist: adopt writes an entry with a reason and an expiry date inside allowlistMaxDays for each existing exception that a gate without a native baseline reports. |
 
 ## PROC-017

@@ -8,9 +8,9 @@ Entries in .cross-stack/allowlists/ validate against a schema that requires a no
 
 | Property | Value |
 | --- | --- |
-| Enforcement | REVIEW |
+| Enforcement | FORCED |
 | Target enforcement | FORCED |
-| Gate | planned — script: `check-allowlists` |
+| Gate | script: `check-allowlists` |
 | Tier | 1 — invariant 8: Gates are never weakened |
 | Module | core |
 | Profiles | n/a |
@@ -18,7 +18,7 @@ Entries in .cross-stack/allowlists/ validate against a schema that requires a no
 | Configurable | `allowlistsDir`, `allowlistMaxDays` |
 | Decision | [ADR 0005](https://github.com/o6b7/cross-stack-standard/blob/main/docs/decisions/0005-explicit-exceptions.md) |
 | Since | 0.1.0 |
-| Violation fixture | planned — `test/fixtures/shared/violations/PROC-014/` |
+| Violation fixture | `test/fixtures/shared/violations/PROC-014/` |
 | Adoption | Allowlist: adopt writes an entry with a reason and an expiry date inside allowlistMaxDays for each existing exception that a gate without a native baseline reports. |
 
 Back to [Shared rules](../shared.md).

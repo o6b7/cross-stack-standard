@@ -687,6 +687,17 @@ function trackCoverageFindings(root, document, invalid, id) {
   const add = (pointer, message) =>
     findings.push({ id, path: MANIFEST_PATH, line: lineOf(document.lines, pointer), message });
   const detection = detectTracks(root);
+  if (detection.truncated !== null) {
+    add(
+      "",
+      `the search for Laravel, web and mobile manifests stopped early (${
+        { dirs: "too many directories", entries: "too many entries", time: "out of time" }[
+          detection.truncated
+        ]
+      }), so a manifest beyond it is not checked; move generated or vendored directories out ` +
+        "of the project, or into a directory the search skips",
+    );
+  }
   for (const track of detection.tracks) {
     const sources = detection.sources[track];
     if (!manifest.tracks.includes(track)) {

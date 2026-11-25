@@ -1,0 +1,22 @@
+# Runs the Standard's quality jobs on every pull request and on pushes to the default branch. Make
+# the "quality" checks required in branch protection; build, deploy and release jobs declare
+# `needs:` on them.
+name: Quality
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# A new push to a pull request cancels its outdated run; each push to main runs to the end.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  laravel:
+    name: quality
+    uses: ./.github/workflows/laravel.yml

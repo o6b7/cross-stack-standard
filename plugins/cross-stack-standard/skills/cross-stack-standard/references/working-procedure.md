@@ -183,8 +183,8 @@ should (PROC-018).
 Most rules in this file are still REVIEW guidance. The hooks described above ship and run, and
 their rules (PROC-013, PROC-022, PROC-026, PROC-030) are GUARDED: their fixtures prove each hook
 catches a minimal violation, and each has documented ways around it. The project tool's
-`check-allowlists` command ships in the kit; PROC-014 stays REVIEW until a shipped track
-`check` chain runs it. `enforcement` in `${CLAUDE_PLUGIN_ROOT}/data/rules.json` is authoritative for
+`check-allowlists` command ships in the kit, and PROC-014 is FORCED where the Laravel kit's
+`composer check` runs it; `adopt` does not install the Laravel kit yet. `enforcement` in `${CLAUDE_PLUGIN_ROOT}/data/rules.json` is authoritative for
 each ID.
 
 ## Decision records

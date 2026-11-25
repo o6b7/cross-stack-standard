@@ -180,7 +180,7 @@ that way: run Node tools as `{node} node_modules/<pkg>/<bin>.js` and PHP tools a
 | `repo`    | A scratch git repository with an initial commit, for repository-level gates: workflows, CODEOWNERS, hook configuration, commit ranges (`base`/`head`). |
 | `node`    | A plain Node.js project with no dependencies, for `script` gates.                                                                                      |
 | `hook`    | An empty project for `hook` gates: the plugin's real hook entry point runs on the work directory with the fixture's hook input.                        |
-| `laravel` | A Laravel 13 JSON API with Pest 5, Larastan and Pint, for `pest` and `script` gates (see [the Laravel host](#the-laravel-host)).                       |
+| `laravel` | A Laravel 13 JSON API with Pest 5, Larastan and Pint, for `pest`, `phpstan`, `script` and `ci` gates (see [the Laravel host](#the-laravel-host)).      |
 
 `repo`, `node` and `laravel` run `script` gates through the kit's dependency-free binary, named by the `kitBin`
 variable (default: `plugins/cross-stack-standard/templates/shared/cross-stack/bin/cross-stack.mjs`,
@@ -299,6 +299,16 @@ Faker. `composer.lock` is committed, and its versions are recorded in
 | fails an assertion                         | 1          | violation: the `FAILED` line names the test, and the JUnit report shows it failed |
 | throws an exception                        | 2          | none: 2 is not in `failExitCodes`                                                 |
 | does not exist, or its file does not parse | 1          | none: the JUnit report has no test named after the gate id                        |
+
+A `ci` gate runs one step of the kit's Laravel workflow, `templates/ci/laravel.yml`: the step
+named after the gate id in the job the discriminator names (`laravel-quality`), through
+`scripts/lib/fixtures/ci-gate.mjs`, with bash as GitHub Actions runs it (`-eo pipefail`) in the
+work directory, and without `GITHUB_ACTIONS`, so tools print their usual report. The step's exit
+code passes through, with `failExitCodes: [1]`, and the gate prints a verdict line naming the job
+and the step (`ci laravel-quality/format: the step failed (exit 1)`), which violation fixtures
+match with `expect.idPattern`, because Pint and PHPStan print no rule id. A step that reads a
+`${{ }}` expression cannot run outside Actions and is an error.
+`test/scripts/fixtures-runner/ci-gate.test.mjs` covers the command and runs each step's cases.
 
 A `script` gate runs the kit's binary as on the other hosts, with the host's PHP and `vendor/`, so
 `check-phpstan-config` reads PHPStan's effective parameters (`phpstan dump-parameters`) in the

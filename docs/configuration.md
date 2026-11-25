@@ -13,9 +13,8 @@ opt-out switches, team rollout and organisation-wide managed settings.
 | `.claude/settings.json`                  | Plugin enablement for the team and permission rules for gate files                |
 
 **Status.** The Standard ships the plugin, its hooks, the skills, the templates, the portable Agent
-Skill and the full rule registry. Two rules are FORCED, 19 are GUARDED and 364 are REVIEW;
-fifteen of the gated rules are Laravel Pest tests, PHPStan rules and project-tool checks in the kit
-that `adopt` does not install yet. Most rules
+Skill and the full rule registry. Three rules are FORCED, 22 are GUARDED and 360 are REVIEW;
+nineteen of the gated rules have gates in the Laravel kit that `adopt` does not install yet. Most rules
 have a target level of FORCED or GUARDED, and their gates arrive in later 0.x releases; the
 rest stay review rules by design. Where this page names a rule, read it as guidance, not as a
 build-failing gate, unless the [rule catalogue](rules/README.md) labels it FORCED or GUARDED. How a
@@ -53,7 +52,9 @@ node .cross-stack/bin/cross-stack.mjs check-standard-config
 
 Besides the schema, the check requires canonical locale tags, command patterns that compile, a
 `$schema` URL that points at the recorded `version`, and a `version` no newer than the tool
-itself. It prints one finding per line and exits `1` on a problem (PROC-001, still REVIEW).
+itself, and every Laravel, web or mobile manifest it finds to sit at a declared track root; a
+search for them that stops early fails too. It prints one finding per line and exits `1` on a
+problem (PROC-001, GUARDED where the Laravel kit's `composer check` runs it).
 
 ### Fields
 
@@ -415,8 +416,8 @@ validated by [`schemas/allowlist.schema.json`](../schemas/allowlist.schema.json)
 node .cross-stack/bin/cross-stack.mjs check-allowlists
 ```
 
-The check ships in the project tool; the rule it holds, PROC-014, stays REVIEW until a shipped
-track `check` chain runs it.
+The check ships in the project tool, and the Laravel kit's `composer check` runs it, where it
+holds PROC-014 (FORCED); `adopt` does not install the Laravel kit yet.
 
 Gates that have a native baseline use it instead, and every baseline is shrink-only: ESLint bulk
 suppressions (`eslint-suppressions.json`, PROC-015), the PHPStan baseline

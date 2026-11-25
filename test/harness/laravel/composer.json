@@ -55,6 +55,8 @@
             "@php artisan test --fail-on-incomplete"
         ],
         "standard": [
+            "node .cross-stack/bin/cross-stack.mjs check-standard-config",
+            "node .cross-stack/bin/cross-stack.mjs check-allowlists",
             "node .cross-stack/bin/cross-stack.mjs check-phpstan-config",
             "node .cross-stack/bin/cross-stack.mjs check-baselines phpstan",
             "node .cross-stack/bin/cross-stack.mjs check-security-suites runner-flags"
@@ -81,7 +83,7 @@
         "format": "Formats the code with Pint.",
         "analyse": "Runs PHPStan with Larastan at the level phpstan.neon.dist sets.",
         "test": "Runs the test suite with configuration uncached; an incomplete test fails it.",
-        "standard": "Runs the Standard's checks of the PHPStan and PHPUnit configuration and of the PHPStan error budget.",
+        "standard": "Runs the Standard's checks: the manifest and allowlists, the PHPStan and PHPUnit configuration, and the PHPStan error budget.",
         "baseline:update": "Regenerates the PHPStan baseline and fails when the error budget grew since the last commit.",
         "check": "Runs every check CI runs, in the same order.",
         "check:fast": "The checks the Stop gate runs before Claude ends a turn."
