@@ -22,18 +22,18 @@ rule-ID citations, not the fixture results.
 
 ## Counts
 
-385 rules: 1 FORCED, 12 GUARDED, 372 REVIEW; 314 awaiting promotion to a gated level. Target levels: 98 FORCED, 229 GUARDED, 58 REVIEW.
+385 rules: 1 FORCED, 13 GUARDED, 371 REVIEW; 313 awaiting promotion to a gated level. Target levels: 98 FORCED, 229 GUARDED, 58 REVIEW.
 
 | Level | Enforcement | Target |
 | --- | --- | --- |
 | FORCED | 1 | 98 |
-| GUARDED | 12 | 229 |
-| REVIEW | 372 | 58 |
+| GUARDED | 13 | 229 |
+| REVIEW | 371 | 58 |
 | Total | 385 | 385 |
 
 | Track | FORCED | GUARDED | REVIEW | Target FORCED | Target GUARDED | Target REVIEW | Total |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| [Laravel](laravel.md) | 1 | 6 | 144 | 46 | 86 | 19 | 151 |
+| [Laravel](laravel.md) | 1 | 7 | 143 | 46 | 86 | 19 | 151 |
 | [Web](web.md) | 0 | 0 | 88 | 19 | 56 | 13 | 88 |
 | [Mobile](mobile.md) | 0 | 0 | 52 | 13 | 32 | 7 | 52 |
 | [Web and mobile](client.md) | 0 | 0 | 44 | 18 | 21 | 5 | 44 |
@@ -62,7 +62,7 @@ once the project declares Tier 2.
 | ID | Title | Track | Module | Enforcement | Target |
 | --- | --- | --- | --- | --- | --- |
 | [SEC-003](laravel/SEC-003.md) | Declare authorize() in every FormRequest and never return a constant true from it | Laravel | core | REVIEW | GUARDED |
-| [SEC-004](laravel/SEC-004.md) | Resolve every non-public route to an existing policy ability, and allowlist public routes | Laravel | core | REVIEW | GUARDED |
+| [SEC-004](laravel/SEC-004.md) | Resolve every non-public API route to a policy ability that its model's policy defines | Laravel | core | GUARDED | GUARDED |
 | [SEC-005](laravel/SEC-005.md) | Require authentication on every non-public API route | Laravel | core | GUARDED | GUARDED |
 | [SEC-034](web/SEC-034.md) | Re-verify the session in every Route Handler and Server Action, and authorize in the backend | Web | core | REVIEW | GUARDED |
 | [SEC-058](client/SEC-058.md) | Use client permission checks only to hide or disable UI, and authorize every action on the server | Web and mobile | core | REVIEW | REVIEW |

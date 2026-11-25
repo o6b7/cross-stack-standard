@@ -104,7 +104,7 @@ adopted version in `.cross-stack/standard.json` and a hash of every kit file per
 ## When the Standard is not the right choice
 
 - **You need gates today.** No gate checks application code in a project yet: the plugin, its
-  hooks, the skills and the rule catalog are in place, the first seven Laravel gates wait in the
+  hooks, the skills and the rule catalog are in place, the first eight Laravel gates wait in the
   Laravel kit for `adopt` to install them, and the track gates land in 0.x releases
   ([roadmap](../ROADMAP.md)). Until then the rules are guidance.
 - **Your stack is outside the tracks.** Next.js 15 or earlier, a React SPA without Next.js (planned

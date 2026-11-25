@@ -137,6 +137,21 @@ Security. A release renames that section to the version and its date.
   manifest instead of a dated allowlist, the framework's own public routes, redirects included, are
   recognised by their actions, and SEC-002, SEC-005 and SEC-006 are GUARDED. It amends 0042, 0043
   and 0050.
+- The Laravel kit's policy-ability gate, a Pest test that `adopt` does not install yet:
+  `tests/Feature/CrossStackStandard/PolicyAbilitiesTest.php` (SEC-004). On every API route that is
+  not public by design it reads the abilities of the `can` middleware, `->can()` and `#[Authorize]`,
+  of the action, closures included, and of the `authorize()` of a form request the action takes:
+  calls of the Gate facade, `Gate::forUser()`, an injected Gate, `$this->authorize()` and a user's
+  `can()`. Each ability must be named in the source and checked on a model; where the source states
+  the model (a class, a typed parameter or property, a finder such as `Order::findOrFail()`, a
+  route parameter bound by the action or `Route::model()`, or the authenticated user), the model's
+  policy must define the ability's method. A model the source does not state, such as one a
+  repository returns, passes. The gate package gains `PolicyAbilities` and `AbilityReader`, which
+  parses PHP with nikic/php-parser 5, a new dependency of the package that a Laravel app with Pest
+  already installs through PHPUnit. `laravel-gates.test.mjs` runs the test on 20 cases.
+- Decision record 0113 (proposed): the policy-ability gate reads each route's source with a parser,
+  checks the policy of every model the source states and lets a model it does not state pass. It
+  amends 0043.
 - A `kit` field in a fixture host's `host.json`: kit files that the fixture runner copies into
   every work directory after the host's own, so fixture runs use the files the kit ships. The
   fingerprint of each result covers the whole kit directory the host copies from.
@@ -165,6 +180,14 @@ Security. A release renames that section to the version and its date.
   route that should require authentication but does not yet gets a dated entry. SEC-006: the
   framework's own public routes are left out, and a route without a limit for now, such as a webhook
   that checks a signature, gets a dated entry.
+- Promoted: `SEC-004` (GUARDED). An existing project lists its public-by-design routes in
+  `rules.SEC-005.publicRoutes`, as for SEC-005, and gives each API route that no policy decides yet,
+  such as one its own permission system checks, a dated entry naming its method and URI. SEC-004's
+  title names API routes and the policy of the route's model, and its summary describes the shipped
+  gate. A runtime ability and a `Gate::define()` ability are no longer evasions, since the gate
+  fails both; a policy method that grants every caller, a model the source does not state, a
+  package's action, an API route outside the api group and `api/`, and a route registered only
+  outside the tests are listed instead.
 - SEC-005 (authentication on API routes) now targets GUARDED instead of FORCED: no route-table test
   sees a route registered only outside the tests or an API route outside both the api group and
   `api/`, and its 401 check sends one request. Its summary and adoption note describe the gate that

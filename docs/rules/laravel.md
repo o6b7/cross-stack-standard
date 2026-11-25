@@ -4,7 +4,7 @@
 
 Rules for the Laravel track: a JSON API with its architecture, validation, authorization, persistence and tests.
 
-151 rules: 1 FORCED, 6 GUARDED, 144 REVIEW; 125 awaiting promotion to a gated level. Target levels: 46 FORCED, 86 GUARDED, 19 REVIEW. Back to the [rule index](README.md).
+151 rules: 1 FORCED, 7 GUARDED, 143 REVIEW; 124 awaiting promotion to a gated level. Target levels: 46 FORCED, 86 GUARDED, 19 REVIEW. Back to the [rule index](README.md).
 
 | ID | Title | Tier | Enforcement | Target |
 | --- | --- | --- | --- | --- |
@@ -118,7 +118,7 @@ Rules for the Laravel track: a JSON API with its architecture, validation, autho
 | [SEC-001](#sec-001) | Call no insecure PHP functions such as eval, exec, md5, sha1, unserialize or rand | 1 | GUARDED | GUARDED |
 | [SEC-002](#sec-002) | Map GET and HEAD routes only to index, show, web create or edit, or allowlisted read actions | 1 | GUARDED | GUARDED |
 | [SEC-003](#sec-003) | Declare authorize() in every FormRequest and never return a constant true from it | 1 | REVIEW | GUARDED |
-| [SEC-004](#sec-004) | Resolve every non-public route to an existing policy ability, and allowlist public routes | 1 | REVIEW | GUARDED |
+| [SEC-004](#sec-004) | Resolve every non-public API route to a policy ability that its model's policy defines | 1 | GUARDED | GUARDED |
 | [SEC-005](#sec-005) | Require authentication on every non-public API route | 1 | GUARDED | GUARDED |
 | [SEC-006](#sec-006) | Rate-limit every unauthenticated API route with a bounded limiter | 1 | GUARDED | GUARDED |
 | [SEC-007](#sec-007) | Rate-limit every mutating authenticated API route with a bounded limiter | 2 | REVIEW | GUARDED |
@@ -2741,15 +2741,15 @@ Known evasions:
 
 ## SEC-004
 
-**Resolve every non-public route to an existing policy ability, and allowlist public routes.**
+**Resolve every non-public API route to a policy ability that its model's policy defines.**
 
-A policy-ability meta-test extracts the ability and model of every non-public route from its FormRequest, controller Gate calls, can middleware or attribute, and asserts that the model's policy defines that method; public routes come from a dated allowlist.
+A route-table test reads the abilities of every API route that is not public by design from its can middleware or #\[Authorize\] attribute, its action's Gate, authorize() and can() calls and its form request's authorize(), and asserts that the policy of each model the source states defines the ability's method; an ability named at runtime or with no model fails.
 
 | Property | Value |
 | --- | --- |
-| Enforcement | REVIEW |
+| Enforcement | GUARDED |
 | Target enforcement | GUARDED |
-| Gate | planned — pest: `[SEC-004] every non-public route resolves to an existing policy ability` |
+| Gate | pest: `[SEC-004] every non-public API route resolves to an existing policy ability` |
 | Tier | 1 — invariant 2: Server authority |
 | Module | core |
 | Profiles | n/a |
@@ -2757,15 +2757,18 @@ A policy-ability meta-test extracts the ability and model of every non-public ro
 | Configurable | `rules.SEC-005.publicRoutes` |
 | Decision | [ADR 0043](../decisions/0043-single-authorization-site.md) |
 | Since | 0.1.0 |
-| Violation fixture | planned — `test/fixtures/laravel/violations/SEC-004/` |
-| Adoption | Allowlist: adopt generates a dated entry (reason plus expiry) for each existing route without a policy, shares the public-route list with SEC-005 and never offers a silent skip. |
+| Violation fixture | `test/fixtures/laravel/violations/SEC-004/` |
+| Adoption | Allowlist: adopt generates a dated entry (reason plus expiry) for each existing API route without a policy ability, reads public-by-design routes from rules.SEC-005.publicRoutes and never offers a silent skip. |
 
 Known evasions:
 
-- a dynamic ability string
-- a Gate::define closure instead of a policy
 - authorize() called on a dead branch
 - Gate::allows() called with its result ignored
+- a policy ability that grants every caller
+- a policy ability checked on a model the source does not state, such as one a repository returns
+- a route whose action lives in a Composer package
+- an API route outside the api middleware group whose URI does not start with api/
+- a route registered only outside the testing environment or behind a setting the tests leave off
 
 ## SEC-005
 

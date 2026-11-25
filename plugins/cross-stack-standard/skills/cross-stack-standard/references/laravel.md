@@ -326,9 +326,9 @@ and any-format answers. It raises no HTTP exception, so it misses the two leaks 
 
 ## Status
 
-Seven rules in this file have gates, Pest tests that the Laravel kit ships: BE-001 is FORCED, and
-SEC-001, SEC-002, SEC-005, SEC-006, SEC-012 and I18N-009 are GUARDED, with the known evasions that
-`node "${CLAUDE_PLUGIN_ROOT}/scripts/rules.mjs" show <ID>` lists. A gate enforces its rule only in
+Eight rules in this file have gates, Pest tests that the Laravel kit ships: BE-001 is FORCED, and
+SEC-001, SEC-002, SEC-004, SEC-005, SEC-006, SEC-012 and I18N-009 are GUARDED, with the known
+evasions that `node "${CLAUDE_PLUGIN_ROOT}/scripts/rules.mjs" show <ID>` lists. A gate enforces its rule only in
 a project that has its test, and `adopt` does not install the Laravel kit yet: check for the test
 before calling a rule enforced, and review the evasions by hand. The other rules here are REVIEW
 guidance: apply them when writing and reviewing code, and do not describe them as enforced by a

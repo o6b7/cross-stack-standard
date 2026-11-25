@@ -190,6 +190,84 @@ function withRouteSettings(settings) {
 
 const API_KEY = "App\\Http\\Middleware\\RequireApiKey";
 
+/** The app's Order model, whose policy the SEC-004 cases give or leave out. */
+const ORDER_MODEL = php([
+  "namespace App\\Models;",
+  "",
+  "use Illuminate\\Database\\Eloquent\\Model;",
+  "",
+  "final class Order extends Model",
+  "{",
+  "    //",
+  "}",
+]);
+
+/** The app's OrderPolicy with a method for each of `abilities`, each returning `rule`. */
+function orderPolicy(abilities, rule = "$order->getAttribute('user_id') === $user->getKey()") {
+  return php([
+    "namespace App\\Policies;",
+    "",
+    "use App\\Models\\Order;",
+    "use App\\Models\\User;",
+    "",
+    "final class OrderPolicy",
+    "{",
+    ...abilities.flatMap((ability, index) => [
+      ...(index === 0 ? [] : [""]),
+      `    public function ${ability}(User $user, Order $order): bool`,
+      "    {",
+      `        return ${rule};`,
+      "    }",
+    ]),
+    "}",
+  ]);
+}
+
+/**
+ * An invokable controller of the app that imports `uses` and whose __invoke() takes `parameters`,
+ * runs `lines` and answers with an empty list; `attributes` go above __invoke().
+ */
+function invokable(name, uses, parameters, lines, attributes = []) {
+  const imports = [...uses, "Illuminate\\Http\\JsonResponse"].sort();
+  return php([
+    "namespace App\\Http\\Controllers;",
+    "",
+    ...imports.map((imported) => `use ${imported};`),
+    "",
+    `final class ${name} extends Controller`,
+    "{",
+    ...attributes.map((attribute) => `    ${attribute}`),
+    `    public function __invoke(${parameters}): JsonResponse`,
+    "    {",
+    ...lines.map((line) => (line === "" ? "" : `        ${line}`)),
+    ...(lines.length > 0 ? [""] : []),
+    "        return response()->json(['data' => []]);",
+    "    }",
+    "}",
+  ]);
+}
+
+/** The files of the Order model and its policy with `abilities`, then `files`. */
+function orders(abilities, files) {
+  const policy =
+    abilities === null ? {} : { "app/Policies/OrderPolicy.php": orderPolicy(abilities) };
+  return { "app/Models/Order.php": ORDER_MODEL, ...policy, ...files };
+}
+
+/** A controller `name` whose __invoke(Order $order) runs `lines`, with the Order and Gate imported. */
+function orderAction(name, lines, attributes = []) {
+  return invokable(
+    name,
+    ["App\\Models\\Order", "Illuminate\\Support\\Facades\\Gate"],
+    "Order $order",
+    lines,
+    attributes,
+  );
+}
+
+const ORDER_MODEL_CLASS = "App\\Models\\Order";
+const ORDER_POLICY_CLASS = "App\\Policies\\OrderPolicy";
+
 /**
  * The cases of each rule: the files they write, the exit code Pest must end with (0 passes, 1 is
  * the caught violation, 2 is an error inside the test), text its output must hold and, for a case
@@ -615,6 +693,359 @@ const CASES = {
         "routes/api.php": routes(
           ["Illuminate\\Broadcasting\\BroadcastController"],
           ["Route::get('broadcasting/user', [BroadcastController::class, 'authenticateUser']);"],
+        ),
+      },
+      exit: 0,
+    },
+  ],
+  "SEC-004": [
+    {
+      name: "an ability that the policy of its model does not define",
+      files: orders(["view"], {
+        "app/Http/Controllers/RefundOrder.php": orderAction("RefundOrder", [
+          "Gate::authorize('refund', $order);",
+        ]),
+        "routes/api.php": routes(
+          ["App\\Http\\Controllers\\RefundOrder"],
+          ["Route::post('orders/{order}/refund', RefundOrder::class);"],
+        ),
+      }),
+      exit: 1,
+      output: [
+        `POST api/orders/{order}/refund checks refund on ${ORDER_MODEL_CLASS} in App\\Http\\Controllers\\RefundOrder::__invoke(), but ${ORDER_POLICY_CLASS} has no refund() method`,
+      ],
+    },
+    {
+      name: "an API route that checks no ability",
+      files: {
+        "routes/api.php": routes(
+          [],
+          ["Route::post('orders', fn (): array => [])->middleware('auth:sanctum');"],
+        ),
+      },
+      exit: 1,
+      output: ["POST api/orders checks no policy ability: none in its middleware, in its closure"],
+    },
+    {
+      name: "an ability on a model that has no policy",
+      files: orders(null, {
+        "app/Http/Controllers/ShowOrder.php": orderAction("ShowOrder", [
+          "Gate::authorize('view', $order);",
+        ]),
+        "routes/api.php": routes(
+          ["App\\Http\\Controllers\\ShowOrder"],
+          ["Route::get('orders/{order}', ShowOrder::class);"],
+        ),
+      }),
+      exit: 1,
+      output: [
+        `GET api/orders/{order} checks view on ${ORDER_MODEL_CLASS} in App\\Http\\Controllers\\ShowOrder::__invoke(), which has no policy`,
+      ],
+    },
+    {
+      name: "the can middleware, the #[Authorize] attribute and a controller's own middleware",
+      files: orders(["view", "update", "delete"], {
+        "app/Http/Controllers/ShowOrder.php": orderAction("ShowOrder", []),
+        "app/Http/Controllers/UpdateOrder.php": invokable(
+          "UpdateOrder",
+          ["App\\Models\\Order", "Illuminate\\Routing\\Attributes\\Controllers\\Authorize"],
+          "Order $order",
+          [],
+          ["#[Authorize('update', 'order')]"],
+        ),
+        "app/Http/Controllers/DeleteOrder.php": php([
+          "namespace App\\Http\\Controllers;",
+          "",
+          "use App\\Models\\Order;",
+          "use Illuminate\\Http\\JsonResponse;",
+          "use Illuminate\\Routing\\Controllers\\HasMiddleware;",
+          "use Illuminate\\Routing\\Controllers\\Middleware;",
+          "",
+          "final class DeleteOrder extends Controller implements HasMiddleware",
+          "{",
+          "    /** @return list<Middleware> */",
+          "    public static function middleware(): array",
+          "    {",
+          "        return [new Middleware('can:delete,order')];",
+          "    }",
+          "",
+          "    public function __invoke(Order $order): JsonResponse",
+          "    {",
+          "        return response()->json(null, 204);",
+          "    }",
+          "}",
+        ]),
+        "routes/api.php": routes(
+          [
+            "App\\Http\\Controllers\\DeleteOrder",
+            "App\\Http\\Controllers\\ShowOrder",
+            "App\\Http\\Controllers\\UpdateOrder",
+          ],
+          [
+            "Route::get('orders/{order}', ShowOrder::class)->can('view', 'order');",
+            "Route::put('orders/{order}', UpdateOrder::class);",
+            "Route::delete('orders/{order}', DeleteOrder::class);",
+            "Route::get('orders/{order}/copy', ShowOrder::class)->middleware('can:view,order');",
+          ],
+        ),
+      }),
+      exit: 0,
+    },
+    {
+      name: "a form request whose authorize() checks the bound route parameter or a class",
+      files: orders(["update"], {
+        "app/Http/Requests/UpdateOrderRequest.php": php([
+          "namespace App\\Http\\Requests;",
+          "",
+          "use Illuminate\\Foundation\\Http\\FormRequest;",
+          "",
+          "final class UpdateOrderRequest extends FormRequest",
+          "{",
+          "    public function authorize(): bool",
+          "    {",
+          "        return $this->user()?->can('update', $this->order) ?? false;",
+          "    }",
+          "",
+          "    /** @return array<string, list<string>> */",
+          "    public function rules(): array",
+          "    {",
+          "        return [];",
+          "    }",
+          "}",
+        ]),
+        "app/Http/Controllers/UpdateOrder.php": invokable(
+          "UpdateOrder",
+          ["App\\Http\\Requests\\UpdateOrderRequest", "App\\Models\\Order"],
+          "UpdateOrderRequest $request, Order $order",
+          [],
+        ),
+        "routes/api.php": routes(
+          ["App\\Http\\Controllers\\UpdateOrder"],
+          ["Route::patch('orders/{order}', UpdateOrder::class);"],
+        ),
+      }),
+      exit: 0,
+    },
+    {
+      name: "the can middleware on a route parameter that its action does not bind to a model",
+      files: orders(["view"], {
+        "app/Http/Controllers/ShowOrder.php": invokable("ShowOrder", [], "string $order", []),
+        "routes/api.php": routes(
+          ["App\\Http\\Controllers\\ShowOrder"],
+          ["Route::get('orders/{order}', ShowOrder::class)->can('view', 'order');"],
+        ),
+      }),
+      exit: 1,
+      output: [
+        "GET api/orders/{order} checks view on the route parameter order in its can middleware, which its action does not bind to a model",
+      ],
+    },
+    {
+      name: "an ability that Gate::define() declares, which no policy decides",
+      files: {
+        "app/Providers/AppServiceProvider.php": provider(
+          ["App\\Models\\User", "Illuminate\\Support\\Facades\\Gate"],
+          ["Gate::define('export-orders', fn (User $user): bool => $user->hasVerifiedEmail());"],
+        ),
+        "app/Http/Controllers/ExportOrders.php": invokable(
+          "ExportOrders",
+          ["Illuminate\\Support\\Facades\\Gate"],
+          "",
+          ["Gate::authorize('export-orders');"],
+        ),
+        "routes/api.php": routes(
+          ["App\\Http\\Controllers\\ExportOrders"],
+          ["Route::get('orders/export', ExportOrders::class);"],
+        ),
+      },
+      exit: 1,
+      output: [
+        "GET api/orders/export checks export-orders with no model in App\\Http\\Controllers\\ExportOrders::__invoke(), so no policy decides it",
+      ],
+    },
+    {
+      name: "an ability named at runtime",
+      files: orders(["update"], {
+        "app/Http/Controllers/UpdateOrder.php": invokable(
+          "UpdateOrder",
+          ["App\\Models\\Order", "Illuminate\\Http\\Request", "Illuminate\\Support\\Facades\\Gate"],
+          "Request $request, Order $order",
+          ["Gate::authorize($request->string('action')->toString(), $order);"],
+        ),
+        "routes/api.php": routes(
+          ["App\\Http\\Controllers\\UpdateOrder"],
+          ["Route::patch('orders/{order}', UpdateOrder::class);"],
+        ),
+      }),
+      exit: 1,
+      output: [
+        "PATCH api/orders/{order} checks an ability named at runtime, $request->string('action')->toString(), in App\\Http\\Controllers\\UpdateOrder::__invoke()",
+      ],
+    },
+    {
+      name: "a model that a finder of its class returns",
+      files: orders(["update"], {
+        "app/Http/Controllers/LatestOrder.php": invokable(
+          "LatestOrder",
+          ["App\\Models\\Order", "Illuminate\\Support\\Facades\\Gate"],
+          "",
+          ["Gate::authorize('view', Order::query()->latest()->firstOrFail());"],
+        ),
+        "routes/api.php": routes(
+          ["App\\Http\\Controllers\\LatestOrder"],
+          ["Route::get('orders/latest', LatestOrder::class);"],
+        ),
+      }),
+      exit: 1,
+      output: [
+        `GET api/orders/latest checks view on ${ORDER_MODEL_CLASS} in App\\Http\\Controllers\\LatestOrder::__invoke(), but ${ORDER_POLICY_CLASS} has no view() method`,
+      ],
+    },
+    {
+      name: "a route parameter that Route::model() binds",
+      files: orders(["view"], {
+        "routes/api.php": routes(
+          ["App\\Models\\Order"],
+          [
+            "Route::model('order', Order::class);",
+            "Route::post('orders/{order}/refund', fn (): array => [])->can('refund', 'order');",
+          ],
+        ),
+      }),
+      exit: 1,
+      output: [
+        `POST api/orders/{order}/refund checks refund on ${ORDER_MODEL_CLASS} in its can middleware, but ${ORDER_POLICY_CLASS} has no refund() method`,
+      ],
+    },
+    {
+      name: "the authenticated user, public routes, web routes, the fallback and the framework's routes",
+      files: {
+        ".cross-stack/standard.json": withRouteSettings({ publicRoutes: ["POST api/login"] }),
+        "routes/api.php": routes(
+          ["App\\Http\\Controllers\\CurrentUserController"],
+          [
+            "Route::get('user', [CurrentUserController::class, 'show'])->middleware('auth:sanctum');",
+            "Route::post('login', fn (): array => []);",
+            "Route::fallback(fn (): array => []);",
+          ],
+        ),
+        "routes/web.php": routes([], ["Route::get('dashboard', fn (): array => []);"]),
+      },
+      exit: 0,
+    },
+    {
+      name: "an allowlisted endpoint",
+      files: {
+        ".cross-stack/allowlists/SEC-004.json": allowlist("SEC-004", "POST api/orders/import"),
+        "routes/api.php": routes([], ["Route::post('orders/import', fn (): array => []);"]),
+      },
+      exit: 0,
+    },
+    {
+      name: "an allowlist entry that excuses nothing",
+      files: {
+        ".cross-stack/allowlists/SEC-004.json": allowlist("SEC-004", "POST api/orders/import"),
+      },
+      exit: 1,
+      output: [
+        ".cross-stack/allowlists/SEC-004.json: the entry for POST api/orders/import excuses nothing",
+      ],
+    },
+    {
+      name: "evasion: an ability checked on a branch that never runs",
+      evades: "authorize() called on a dead branch",
+      files: orders(["update"], {
+        "app/Http/Controllers/UpdateOrder.php": orderAction("UpdateOrder", [
+          "if (config('orders.legacy_checks')) {",
+          "    Gate::authorize('update', $order);",
+          "}",
+        ]),
+        "routes/api.php": routes(
+          ["App\\Http\\Controllers\\UpdateOrder"],
+          ["Route::patch('orders/{order}', UpdateOrder::class);"],
+        ),
+      }),
+      exit: 0,
+    },
+    {
+      name: "evasion: Gate::allows() whose answer the action ignores",
+      evades: "Gate::allows() called with its result ignored",
+      files: orders(["update"], {
+        "app/Http/Controllers/UpdateOrder.php": orderAction("UpdateOrder", [
+          "Gate::allows('update', $order);",
+        ]),
+        "routes/api.php": routes(
+          ["App\\Http\\Controllers\\UpdateOrder"],
+          ["Route::patch('orders/{order}', UpdateOrder::class);"],
+        ),
+      }),
+      exit: 0,
+    },
+    {
+      name: "evasion: a policy method that grants every caller",
+      evades: "a policy ability that grants every caller",
+      files: {
+        ...orders(["update"], {
+          "app/Http/Controllers/UpdateOrder.php": orderAction("UpdateOrder", [
+            "Gate::authorize('update', $order);",
+          ]),
+          "routes/api.php": routes(
+            ["App\\Http\\Controllers\\UpdateOrder"],
+            ["Route::patch('orders/{order}', UpdateOrder::class);"],
+          ),
+        }),
+        "app/Policies/OrderPolicy.php": orderPolicy(["update"], "true"),
+      },
+      exit: 0,
+    },
+    {
+      name: "evasion: an ability checked on a model the source does not state",
+      evades:
+        "a policy ability checked on a model the source does not state, such as one a repository returns",
+      files: orders(["view"], {
+        "app/Http/Controllers/RefundOrder.php": orderAction("RefundOrder", [
+          "Gate::authorize('refund', $order->fresh());",
+        ]),
+        "routes/api.php": routes(
+          ["App\\Http\\Controllers\\RefundOrder"],
+          ["Route::post('orders/{order}/refund', RefundOrder::class);"],
+        ),
+      }),
+      exit: 0,
+    },
+    {
+      name: "evasion: an API route to an action of a package's controller",
+      evades: "a route whose action lives in a Composer package",
+      files: {
+        "routes/api.php": routes([], ["Route::view('about', 'welcome');"]),
+      },
+      exit: 0,
+    },
+    {
+      name: "evasion: an API route outside the api group and api/",
+      evades: "an API route outside the api middleware group whose URI does not start with api/",
+      files: {
+        "app/Providers/AppServiceProvider.php": provider(
+          ["Illuminate\\Support\\Facades\\Route"],
+          ["Route::middleware('auth:sanctum')->post('partners/orders', fn (): array => []);"],
+        ),
+      },
+      exit: 0,
+    },
+    {
+      name: "evasion: a route behind a setting the tests leave off",
+      evades:
+        "a route registered only outside the testing environment or behind a setting the tests leave off",
+      files: {
+        "routes/api.php": routes(
+          ["App\\Http\\Controllers\\CurrentUserController"],
+          [
+            "Route::get('user', [CurrentUserController::class, 'show'])->middleware('auth:sanctum');",
+            "",
+            "if (config('features.refunds')) {",
+            "    Route::post('refunds', fn (): array => []);",
+            "}",
+          ],
         ),
       },
       exit: 0,

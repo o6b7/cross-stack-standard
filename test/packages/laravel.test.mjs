@@ -93,8 +93,10 @@ describe("the Laravel gate package's metadata", () => {
     assert.equal(Object.hasOwn(composer, "version"), false);
   });
 
-  test("needs nothing at runtime but PHP, because adopters install it into their app", () => {
-    assert.deepEqual(Object.keys(composer.require), ["php"]);
+  // Adopters install the package into their app, so it needs nothing at runtime but PHP and the
+  // parser that every app with Pest already installs through PHPUnit's code coverage (0113).
+  test("needs nothing at runtime but PHP and the parser that Pest already installs", () => {
+    assert.deepEqual(composer.require, { php: "^8.3", "nikic/php-parser": "^5.0" });
   });
 
   test("autoloads src/ and names a PHPStan extension that exists", () => {

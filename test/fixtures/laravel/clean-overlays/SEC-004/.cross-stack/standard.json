@@ -1,0 +1,9 @@
+{
+  "version": "0.0.0",
+  "tracks": ["laravel"],
+  "rules": {
+    "SEC-005": {
+      "publicRoutes": ["POST api/v1/login"]
+    }
+  }
+}

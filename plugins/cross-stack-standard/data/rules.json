@@ -3556,15 +3556,15 @@
     },
     {
       "id": "SEC-004",
-      "title": "Resolve every non-public route to an existing policy ability, and allowlist public routes",
+      "title": "Resolve every non-public API route to a policy ability that its model's policy defines",
       "track": "laravel",
       "tier": 1,
       "invariant": 2,
       "module": null,
-      "enforcement": "REVIEW",
+      "enforcement": "GUARDED",
       "gate": {
         "kind": "pest",
-        "id": "[SEC-004] every non-public route resolves to an existing policy ability"
+        "id": "[SEC-004] every non-public API route resolves to an existing policy ability"
       },
       "defaultEnabled": true,
       "profiles": null

@@ -222,7 +222,8 @@ references. In a Tier-1 project, treat them as advice you may mention, never as 
 Three rules in this file are GUARDED by the plugin's hooks: PROC-013 and PROC-026 (asking before
 gate files change or a gate-weakening command runs) and PROC-022 (the Stop gate). Seven have Pest
 tests in the Laravel kit ([laravel.md](laravel.md)), which enforce them only in a project that has
-the tests: BE-001 (FORCED), SEC-001, SEC-002, SEC-005, SEC-006, SEC-012 and I18N-009 (GUARDED).
+the tests: BE-001 (FORCED), SEC-001, SEC-002, SEC-004, SEC-005, SEC-006, SEC-012 and I18N-009
+(GUARDED).
 The others are REVIEW guidance: apply them, and do not describe them as enforced by a gate. Their
 gates arrive in later 0.x releases; `enforcement` in `${CLAUDE_PLUGIN_ROOT}/data/rules.json` is
 authoritative for each ID. The invariant list itself and

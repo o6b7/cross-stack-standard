@@ -1,0 +1,11 @@
+{
+  "rule": "SEC-004",
+  "entries": [
+    {
+      "match": "POST api/v1/orders/import",
+      "reason": "The import predates the order policy; it moves to an import ability on OrderPolicy with the bulk-import change.",
+      "expires": "2999-12-31",
+      "owner": "maintainers"
+    }
+  ]
+}

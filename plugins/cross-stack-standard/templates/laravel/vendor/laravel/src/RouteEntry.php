@@ -8,6 +8,8 @@ use Closure;
 use Composer\Autoload\ClassLoader;
 use ReflectionClass;
 use ReflectionFunction;
+use ReflectionFunctionAbstract;
+use ReflectionMethod;
 
 /**
  * A route of the app's route table, as the kit's route tests read it from Laravel's router. The
@@ -160,6 +162,20 @@ final class RouteEntry
     public function middleware(): array
     {
         return $this->middleware;
+    }
+
+    /**
+     * The function the route runs: its controller's method or its closure; null when the
+     * controller or its method does not exist.
+     */
+    public function actionFunction(): ?ReflectionFunctionAbstract
+    {
+        if ($this->uses instanceof Closure) {
+            return new ReflectionFunction($this->uses);
+        }
+        [$class, $method] = array_pad(explode('@', $this->action(), 2), 2, '');
+
+        return $method !== '' && method_exists($class, $method) ? new ReflectionMethod($class, $method) : null;
     }
 
     /** The file that defines the route's action: its controller's or its closure's. */

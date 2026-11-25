@@ -52,7 +52,7 @@ final class Authentication
         ?string $today = null,
     ): array {
         $manifest = Manifest::find($appPath);
-        $public = $manifest->ruleStrings(self::RULE, 'publicRoutes', self::ENDPOINT);
+        $public = self::publicRoutes($manifest);
         $middleware = self::middleware($manifest);
         $api = array_values(array_filter($routes, fn (RouteEntry $route): bool => $route->isApi()));
         $findings = [];
@@ -96,6 +96,17 @@ final class Authentication
         }
 
         return $problems;
+    }
+
+    /**
+     * The endpoints `rules.SEC-005.publicRoutes` lists as public by design, which SEC-004 leaves
+     * out too.
+     *
+     * @return list<string>
+     */
+    public static function publicRoutes(Manifest $manifest): array
+    {
+        return $manifest->ruleStrings(self::RULE, 'publicRoutes', self::ENDPOINT);
     }
 
     /**

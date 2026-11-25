@@ -4514,13 +4514,16 @@
     {
       "id": "SEC-004",
       "targetEnforcement": "GUARDED",
-      "summary": "A policy-ability meta-test extracts the ability and model of every non-public route from its FormRequest, controller Gate calls, can middleware or attribute, and asserts that the model's policy defines that method; public routes come from a dated allowlist.",
-      "adoption": "Allowlist: adopt generates a dated entry (reason plus expiry) for each existing route without a policy, shares the public-route list with SEC-005 and never offers a silent skip.",
+      "summary": "A route-table test reads the abilities of every API route that is not public by design from its can middleware or #[Authorize] attribute, its action's Gate, authorize() and can() calls and its form request's authorize(), and asserts that the policy of each model the source states defines the ability's method; an ability named at runtime or with no model fails.",
+      "adoption": "Allowlist: adopt generates a dated entry (reason plus expiry) for each existing API route without a policy ability, reads public-by-design routes from rules.SEC-005.publicRoutes and never offers a silent skip.",
       "evasions": [
-        "a dynamic ability string",
-        "a Gate::define closure instead of a policy",
         "authorize() called on a dead branch",
-        "Gate::allows() called with its result ignored"
+        "Gate::allows() called with its result ignored",
+        "a policy ability that grants every caller",
+        "a policy ability checked on a model the source does not state, such as one a repository returns",
+        "a route whose action lives in a Composer package",
+        "an API route outside the api middleware group whose URI does not start with api/",
+        "a route registered only outside the testing environment or behind a setting the tests leave off"
       ],
       "configurable": [
         {

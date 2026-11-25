@@ -71,8 +71,8 @@ single, machine-readable answer to "who may call this".
 
 ### Confirmation
 
-> **Gates: partial.** SEC-005's gate has shipped; the other rules this record governs stay REVIEW
-> until theirs ship. A FORCED or GUARDED label below is the level a rule reaches when its gate
+> **Gates: partial.** The gates of SEC-004 and SEC-005 have shipped; the other rules this record
+> governs stay REVIEW until theirs ship. A FORCED or GUARDED label below is the level a rule reaches when its gate
 > ships with its fixtures ([0004](0004-fail-then-pass.md)); the [rule catalog](../rules/README.md)
 > gives each rule's current label.
 
@@ -85,6 +85,8 @@ single, machine-readable answer to "who may call this".
   routes, extracts the ability and model from the FormRequest, the controller's `Gate` calls, the
   `can` middleware or the attribute, and asserts that the model's policy defines that method; public
   routes come from the allowlist: GUARDED, because extraction is static.
+  [0113](0113-policy-ability-gate.md) proposes how the test reads abilities and models, and that a
+  model the source does not state passes.
 - A reflection test on the same extraction fails an endpoint with a non-trivial `authorize()` that
   also authorizes in the controller, or that references more than one distinct ability: GUARDED.
 - Scope-to-policy mirroring is Review.

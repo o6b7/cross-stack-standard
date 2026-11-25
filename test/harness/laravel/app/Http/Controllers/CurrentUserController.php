@@ -6,11 +6,15 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 
 final class CurrentUserController extends Controller
 {
     public function show(Request $request): JsonResponse
     {
-        return response()->json(['data' => $request->user()]);
+        $user = $request->user();
+        Gate::authorize('view', $user);
+
+        return response()->json(['data' => $user]);
     }
 }

@@ -7029,9 +7029,10 @@
             "dist": {
                 "type": "path",
                 "url": "../../../plugins/cross-stack-standard/templates/laravel/vendor/laravel",
-                "reference": "c5de1f8ca2dd17f5e61a7245c695f2124e110bea"
+                "reference": "46a36e4bf939580b0a698e6df2f63a04ee796df9"
             },
             "require": {
+                "nikic/php-parser": "^5.0",
                 "php": "^8.3"
             },
             "require-dev": {
