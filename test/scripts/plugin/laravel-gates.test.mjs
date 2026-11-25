@@ -265,6 +265,47 @@ function orderAction(name, lines, attributes = []) {
   );
 }
 
+/** The app's StoreOrderRequest, a form request that authorizes every caller and validates a reference. */
+const STORE_ORDER_REQUEST = php([
+  "namespace App\\Http\\Requests;",
+  "",
+  "use Illuminate\\Foundation\\Http\\FormRequest;",
+  "",
+  "final class StoreOrderRequest extends FormRequest",
+  "{",
+  "    public function authorize(): bool",
+  "    {",
+  "        return $this->user() !== null;",
+  "    }",
+  "",
+  "    /** @return array<string, list<string>> */",
+  "    public function rules(): array",
+  "    {",
+  "        return ['reference' => ['required', 'string']];",
+  "    }",
+  "}",
+]);
+
+/**
+ * The files of an invokable StoreOrder action that takes `parameters` and runs `lines`, served by
+ * POST orders, with StoreOrderRequest.
+ */
+function storeOrder(parameters, lines, uses = []) {
+  return {
+    "app/Http/Requests/StoreOrderRequest.php": STORE_ORDER_REQUEST,
+    "app/Http/Controllers/StoreOrder.php": invokable(
+      "StoreOrder",
+      ["App\\Http\\Requests\\StoreOrderRequest", ...uses],
+      parameters,
+      lines,
+    ),
+    "routes/api.php": routes(
+      ["App\\Http\\Controllers\\StoreOrder"],
+      ["Route::post('orders', StoreOrder::class);"],
+    ),
+  };
+}
+
 const ORDER_MODEL_CLASS = "App\\Models\\Order";
 const ORDER_POLICY_CLASS = "App\\Policies\\OrderPolicy";
 
@@ -1948,6 +1989,177 @@ const CASES = {
           "    }",
           "};",
         ]),
+      },
+      exit: 0,
+    },
+  ],
+  "SEC-013": [
+    {
+      name: "a write action that reads raw input",
+      files: storeOrder("StoreOrderRequest $request", [
+        "$reference = $request->input('reference');",
+      ]),
+      exit: 1,
+      output: [
+        "POST api/orders reads raw request input in App\\Http\\Controllers\\StoreOrder::__invoke(): $request->input('reference')",
+      ],
+    },
+    {
+      name: "raw reads of the request helper, a magic property and the facade in PUT and PATCH routes",
+      files: {
+        "app/Http/Controllers/OrderController.php": php([
+          "namespace App\\Http\\Controllers;",
+          "",
+          "use Illuminate\\Http\\JsonResponse;",
+          "use Illuminate\\Http\\Request;",
+          "use Illuminate\\Support\\Facades\\Request as Input;",
+          "",
+          "final class OrderController extends Controller",
+          "{",
+          "    public function update(Request $request): JsonResponse",
+          "    {",
+          "        return response()->json(['data' => [request('reference'), $request->reference, Input::all()]]);",
+          "    }",
+          "}",
+        ]),
+        "routes/api.php": routes(
+          ["App\\Http\\Controllers\\OrderController"],
+          ["Route::put('orders/{order}', [OrderController::class, 'update']);"],
+        ),
+      },
+      exit: 1,
+      output: [
+        "PUT api/orders/{order} reads raw request input in App\\Http\\Controllers\\OrderController::update(): request('reference'), $request->reference, Input::all()",
+      ],
+    },
+    {
+      name: "a closure route that reads raw input",
+      files: {
+        "routes/api.php": routes(
+          ["Illuminate\\Http\\Request"],
+          [
+            "Route::delete('orders/{order}', fn (Request $request): array => $request->only(['reason']));",
+          ],
+        ),
+      },
+      exit: 1,
+      output: [
+        "DELETE api/orders/{order} reads raw request input in the closure at routes/api.php:8: $request->only(['reason'])",
+      ],
+    },
+    {
+      name: "a write action that reads validated() and safe(), and a read action that reads raw input",
+      files: {
+        ...storeOrder("StoreOrderRequest $request", [
+          "$order = [...$request->validated(), ...$request->safe()->only(['reference'])];",
+        ]),
+        "app/Http/Controllers/SearchOrders.php": invokable(
+          "SearchOrders",
+          ["Illuminate\\Http\\Request"],
+          "Request $request",
+          ["$search = $request->string('search');"],
+        ),
+        "routes/web.php": routes(
+          ["App\\Http\\Controllers\\SearchOrders"],
+          ["Route::get('orders/search', SearchOrders::class);"],
+        ),
+      },
+      exit: 0,
+    },
+    {
+      name: "an allowlisted route",
+      files: {
+        ...storeOrder("StoreOrderRequest $request", ["$reference = $request->input('reference');"]),
+        ".cross-stack/allowlists/SEC-013.json": allowlist("SEC-013", "POST api/orders"),
+      },
+      exit: 0,
+    },
+    {
+      name: "an allowlist entry that excuses nothing",
+      files: { ".cross-stack/allowlists/SEC-013.json": allowlist("SEC-013", "POST api/orders") },
+      exit: 1,
+      output: [
+        ".cross-stack/allowlists/SEC-013.json: the entry for POST api/orders excuses nothing",
+      ],
+    },
+    {
+      name: "evasion: raw input read in a helper method that the action calls",
+      evades: "raw input read in a helper method, a service or a job that the action calls",
+      files: {
+        "app/Http/Requests/StoreOrderRequest.php": STORE_ORDER_REQUEST,
+        "app/Http/Controllers/StoreOrder.php": php([
+          "namespace App\\Http\\Controllers;",
+          "",
+          "use App\\Http\\Requests\\StoreOrderRequest;",
+          "use Illuminate\\Http\\JsonResponse;",
+          "",
+          "final class StoreOrder extends Controller",
+          "{",
+          "    public function __invoke(StoreOrderRequest $request): JsonResponse",
+          "    {",
+          "        return response()->json(['data' => $this->payload($request)]);",
+          "    }",
+          "",
+          "    /** @return array<string, mixed> */",
+          "    private function payload(StoreOrderRequest $request): array",
+          "    {",
+          "        return $request->all();",
+          "    }",
+          "}",
+        ]),
+        "routes/api.php": routes(
+          ["App\\Http\\Controllers\\StoreOrder"],
+          ["Route::post('orders', StoreOrder::class);"],
+        ),
+      },
+      exit: 0,
+    },
+    {
+      name: "evasion: a query-string read in a write action",
+      evades: "query-string reads inside a write action",
+      files: storeOrder("StoreOrderRequest $request", ["$page = $request->query('page');"]),
+      exit: 0,
+    },
+    {
+      name: "evasion: a header, a cookie and an uploaded file read in a write action",
+      evades: "headers, cookies and uploaded files read inside a write action",
+      files: storeOrder("StoreOrderRequest $request", [
+        "$read = [$request->header('X-Reference'), $request->cookie('reference'), $request->file('attachment')];",
+      ]),
+      exit: 0,
+    },
+    {
+      name: "evasion: a request property read by a computed name",
+      evades: "a request property read by a computed name, such as $request->{$field}",
+      files: storeOrder("StoreOrderRequest $request", [
+        "$field = 'reference';",
+        "$reference = $request->{$field};",
+      ]),
+      exit: 0,
+    },
+    {
+      name: "evasion: a request in an untyped variable and from the container",
+      evades:
+        "a request held in an untyped variable or reached through the container, such as $input = $request or app('request')",
+      files: storeOrder("StoreOrderRequest $request", [
+        "$input = $request;",
+        "$read = [$input->input('reference'), app('request')->all()];",
+      ]),
+      exit: 0,
+    },
+    {
+      name: "evasion: a write route behind a setting the tests leave off",
+      evades:
+        "a route registered only outside the testing environment or behind a setting the tests leave off",
+      files: {
+        "routes/api.php": routes(
+          ["Illuminate\\Http\\Request"],
+          [
+            "if (config('features.notes')) {",
+            "    Route::post('notes', fn (Request $request): array => $request->all());",
+            "}",
+          ],
+        ),
       },
       exit: 0,
     },

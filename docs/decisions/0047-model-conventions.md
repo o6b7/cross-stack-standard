@@ -1,6 +1,6 @@
 ---
 status: accepted
-gates: planned
+gates: partial
 date: 2026-09-25
 decision-makers: Qusai Abdullah
 ---
@@ -74,9 +74,10 @@ safe.
 
 ### Confirmation
 
-> **Gates: planned.** The rules this record governs stay REVIEW until their gates ship. A FORCED
-> or GUARDED label below is the level a rule reaches when its gate ships with its fixtures
-> ([0004](0004-fail-then-pass.md)).
+> **Gates: partial.** The gate of SEC-013 has shipped; the other rules this record governs stay
+> REVIEW until theirs ship. A FORCED or GUARDED label below is the level a rule reaches when its
+> gate ships with its fixtures ([0004](0004-fail-then-pass.md)); the
+> [rule catalog](../rules/README.md) gives each rule's current label.
 
 - With the tenancy module, a test asserts that when the base model guards only its key, the
   stripping middleware is in the resolved API middleware group, the creating hook is registered and
@@ -85,6 +86,9 @@ safe.
 - A type-aware custom PHPStan rule fails raw request accessors (`all()`, `input()`, `only()`,
   `except()`, magic properties) in controller write actions
   ([0037](0037-phpstan-rules-and-reflection-tests.md)): GUARDED.
+  [0114](0114-request-authorization-and-raw-input-gates.md) proposes a route-table test in its
+  place, which reads the action of every POST, PUT, PATCH and DELETE route, because a PHPStan rule
+  cannot tell a write action from a read action under another name.
 - A reflection test fails any model that declares its own `$casts` property: FORCED.
 - The tenancy module's schema tests check `NOT NULL` and restrict-on-delete on tenant columns
   ([0057](0057-tenancy-module.md)).

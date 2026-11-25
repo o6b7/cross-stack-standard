@@ -1,0 +1,5 @@
+{
+  "$schema": "../../../../../schemas/fixture.schema.json",
+  "description": "routes/api.php adds POST api/v1/orders/{order}/cancel, whose invokable action takes UpdateOrderRequest but persists $request->input('reference'), which reads the input past the request's rules: the gate finds raw request input in the action of a write route.",
+  "hosts": ["laravel"]
+}

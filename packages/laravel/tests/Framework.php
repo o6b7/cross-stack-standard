@@ -36,7 +36,38 @@ namespace Illuminate\Contracts\Auth\Access {
 }
 
 namespace Illuminate\Http {
-    class Request {}
+    use Illuminate\Foundation\Auth\User;
+
+    /** The framework's request, with the public bags of Symfony's request. */
+    class Request
+    {
+        public mixed $query = null;
+
+        public mixed $request = null;
+
+        public mixed $headers = null;
+
+        public function user(): ?User
+        {
+            return null;
+        }
+
+        public function route(string $parameter): mixed
+        {
+            return $parameter;
+        }
+    }
+}
+
+namespace Illuminate\Foundation\Auth {
+    /** The framework's base user, which checks a policy ability with can(). */
+    class User
+    {
+        public function can(string $ability, mixed $arguments = []): bool
+        {
+            return $ability !== '' && $arguments !== null;
+        }
+    }
 }
 
 namespace Illuminate\Foundation\Http {
@@ -45,7 +76,28 @@ namespace Illuminate\Foundation\Http {
     class FormRequest extends Request {}
 }
 
+namespace Illuminate\Auth\Access {
+    final class Response
+    {
+        public static function allow(): self
+        {
+            return new self;
+        }
+
+        public static function deny(): self
+        {
+            return new self;
+        }
+    }
+}
+
+namespace Illuminate\Support\Facades {
+    final class Request {}
+}
+
 namespace Illuminate\Routing {
+    abstract class Controller {}
+
     /** As the framework's RouteBinding makes the binder of Route::model(). */
     final class RouteBinding
     {
@@ -70,4 +122,14 @@ namespace App\Http\Middleware {
     final class PartnerKey extends ApiKey {}
 
     final class TrimStrings {}
+}
+
+namespace {
+    use Illuminate\Http\Request;
+
+    /** As the framework's helper: the request, or with arguments its input. */
+    function request(mixed ...$arguments): Request
+    {
+        return new Request;
+    }
 }

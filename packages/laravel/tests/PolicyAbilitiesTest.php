@@ -121,18 +121,6 @@ function policyProblems(
     );
 }
 
-/** The closure `$key` among those the app's function `$function` returns. */
-function closureOf(string $function, string $key): Closure
-{
-    $closures = is_callable($function) ? $function() : null;
-    $closure = is_array($closures) ? ($closures[$key] ?? null) : null;
-    if (! $closure instanceof Closure) {
-        throw new LogicException("{$function}() returns no closure {$key}");
-    }
-
-    return $closure;
-}
-
 it('passes routes whose can middleware names an ability the policy of its model defines', function () {
     $ns = policyNamespace();
     expect(policyProblems($ns, <<<'PHP'

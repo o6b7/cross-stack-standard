@@ -37,7 +37,7 @@ under `tests/Unit/` runs without booting the app; one under `tests/Feature/` run
 booted with `phpunit.xml`'s testing environment. Every test but SEC-012's reads the manifest and
 the rule's allowlist through the gate package and fails on an entry that excuses nothing, so the
 allowlist only shrinks; the SEC-012 test takes no entries. The route tests (SEC-002, SEC-004,
-SEC-005 and SEC-006) read the routes the app registers when the tests boot it, with each route's middleware
+SEC-005, SEC-006 and SEC-013) read the routes the app registers when the tests boot it, with each route's middleware
 resolved as the framework resolves it, and hand them to the gate package as `RouteEntry` values
 ([ADR 0112](../../../../docs/decisions/0112-route-gates.md)). The PreToolUse hook protects both
 directories (`gate-tests`).
@@ -49,6 +49,7 @@ directories (`gate-tests`).
 | `tests/Feature/CrossStackStandard/PolicyAbilitiesTest.php` | SEC-004  | every non-public API route checks a policy ability that the policy of each model it names defines                        |
 | `tests/Feature/CrossStackStandard/AuthenticationTest.php`  | SEC-005  | every API route that is not public by design authenticates, and a request without credentials gets 401                   |
 | `tests/Feature/CrossStackStandard/RateLimitsTest.php`      | SEC-006  | every unauthenticated API route has a throttle whose limit is bounded                                                    |
+| `tests/Feature/CrossStackStandard/ValidatedInputTest.php`  | SEC-013  | the action of every POST, PUT, PATCH and DELETE route reads input only with `validated()` or `safe()`                    |
 | `tests/Feature/CrossStackStandard/ErrorResponsesTest.php`  | SEC-012  | with debug off, a server error names no exception message, class, file or trace                                          |
 | `tests/Feature/CrossStackStandard/LocalePlumbingTest.php`  | I18N-009 | with the `i18n` module off, no strings, code or schema for a second locale                                               |
 
@@ -60,7 +61,10 @@ Larastan and the gate package's PHPStan extension at level 8 over `app`, `databa
 from level 7 up. An existing project starts at level 6 instead, with its current errors in a
 committed `phpstan-baseline.neon` that the file includes. The level never goes down, and
 `reportUnmatchedIgnoredErrors` and `reportIgnoresWithoutComments` stay on. The file includes the
-package's extension by path, so it does not depend on `phpstan/extension-installer`.
+package's extension by path, so it does not depend on `phpstan/extension-installer`. The extension
+holds the SEC-003 rules: a form request declares `authorize()`, and its `authorize()` does not
+always return `true` (identifier `crossStack.noBareAuthorizeTrue`). A form request that grants every
+caller by design gets an entry in the baseline, which only shrinks.
 
 ## `pint.json`
 

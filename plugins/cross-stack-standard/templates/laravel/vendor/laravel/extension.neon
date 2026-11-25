@@ -1,4 +1,6 @@
 # The Cross-Stack Standard's PHPStan rules. Include this file from the project's PHPStan
 # configuration. Each rule reports under an identifier that starts with "crossStack.", which is
 # the gate id the registry records for its rule.
-rules: []
+rules:
+    - CrossStackStandard\Laravel\PHPStan\MissingAuthorizeRule
+    - CrossStackStandard\Laravel\PHPStan\NoBareAuthorizeTrueRule

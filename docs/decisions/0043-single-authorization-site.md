@@ -71,7 +71,7 @@ single, machine-readable answer to "who may call this".
 
 ### Confirmation
 
-> **Gates: partial.** The gates of SEC-004 and SEC-005 have shipped; the other rules this record
+> **Gates: partial.** The gates of SEC-003, SEC-004 and SEC-005 have shipped; the other rules this record
 > governs stay REVIEW until theirs ship. A FORCED or GUARDED label below is the level a rule reaches when its gate
 > ships with its fixtures ([0004](0004-fail-then-pass.md)); the [rule catalog](../rules/README.md)
 > gives each rule's current label.
@@ -80,7 +80,8 @@ single, machine-readable answer to "who may call this".
   type PHPStan infers as the constant `true` (so `return true`, `return !false` and
   `return (bool) 1` all fail) ([0037](0037-phpstan-rules-and-reflection-tests.md)): GUARDED,
   because a helper that always returns `true` passes it; the policy-ability meta-test below is the
-  backstop.
+  backstop. [0114](0114-request-authorization-and-raw-input-gates.md) proposes that it also fails
+  `Response::allow()` and a FormRequest that declares no `authorize()`.
 - The policy-ability meta-test ([0039](0039-backend-testing-floor.md)) iterates the registered
   routes, extracts the ability and model from the FormRequest, the controller's `Gate` calls, the
   `can` middleware or the attribute, and asserts that the model's policy defines that method; public

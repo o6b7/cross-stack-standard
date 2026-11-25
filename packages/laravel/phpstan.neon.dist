@@ -9,3 +9,6 @@ parameters:
     paths:
         - src
         - tests
+    excludePaths:
+        # The PHPStan rules' test data, which breaks those rules on purpose.
+        - tests/PHPStan/data

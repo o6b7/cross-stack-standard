@@ -20,9 +20,10 @@ The foundation has shipped; the [changelog](CHANGELOG.md) lists what each releas
   [rule catalog](docs/rules/README.md);
 - the documentation.
 
-**One rule is FORCED, 13 are GUARDED and 371 are REVIEW.** No gate checks application code in a
-project yet: six of the gated rules belong to the Claude Code hooks, and the other eight, the first
-Laravel rules, are Pest tests in the Laravel kit that `adopt` does not install yet. 313 REVIEW rules
+**One rule is FORCED, 15 are GUARDED and 369 are REVIEW.** No gate checks application code in a
+project yet: six of the gated rules belong to the Claude Code hooks, and the other ten, the first
+Laravel rules, are Pest tests and PHPStan rules in the Laravel kit that `adopt` does not install yet.
+311 REVIEW rules
 target a future gate; 58 stay code-review rules by design. The portable Agent Skill provides
 guidance in compatible hosts; the automatic hooks and management workflows are Claude Code-specific.
 A rule is promoted only in the release that ships its gate together with a clean fixture that passes

@@ -1,0 +1,5 @@
+{
+  "$schema": "../../../../../schemas/fixture.schema.json",
+  "description": "Every form request checks a policy ability in authorize(): StoreOrderRequest checks create on Order::class, and UpdateOrderRequest inherits the authorize() of the app's abstract OrderOwnerRequest, which checks update on the order route parameter.",
+  "hosts": ["laravel"]
+}

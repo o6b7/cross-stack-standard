@@ -4180,21 +4180,22 @@
       "tier": 1,
       "invariant": 2,
       "module": null,
-      "enforcement": "REVIEW",
+      "enforcement": "GUARDED",
       "targetEnforcement": "GUARDED",
       "gate": {
         "kind": "phpstan",
         "id": "crossStack.noBareAuthorizeTrue"
       },
       "evasions": [
-        "a helper method, property or closure that always returns true",
-        "a policy ability that grants every caller"
+        "a helper method, property or closure typed bool that always returns true",
+        "a policy ability that grants every caller",
+        "an authorize() inherited from a form request that a Composer package defines"
       ],
       "decision": "0043",
       "defaultEnabled": true,
       "since": "0.1.0",
       "configurable": [],
-      "summary": "A custom PHPStan rule fails a FormRequest that does not declare authorize(), which Laravel treats as authorized, and one whose inferred return type is the constant true (return true, return !false, return (bool) 1); a helper returning bool passes, so SEC-004's policy-ability meta-test does the real authorization check.",
+      "summary": "Two custom PHPStan rules fail a FormRequest that declares no authorize(), which Laravel then treats as authorized, and an authorize() whose every return is the constant true as PHPStan infers it (return true, return !false, a helper typed true) or Response::allow(); a helper typed bool passes, so SEC-004's policy-ability test does the real authorization check.",
       "adoption": "Baseline: existing hits go into the shrink-only PHPStan baseline; new requests cannot add one."
     },
     {
@@ -4420,22 +4421,26 @@
       "tier": 1,
       "invariant": 4,
       "module": null,
-      "enforcement": "REVIEW",
+      "enforcement": "GUARDED",
       "targetEnforcement": "GUARDED",
       "gate": {
-        "kind": "phpstan",
-        "id": "crossStack.rawRequestInput"
+        "kind": "pest",
+        "id": "[SEC-013] write routes read only validated input"
       },
       "evasions": [
-        "raw input read in a service and merged with validated()",
-        "query-string reads inside a write action"
+        "raw input read in a helper method, a service or a job that the action calls",
+        "query-string reads inside a write action",
+        "headers, cookies and uploaded files read inside a write action",
+        "a request property read by a computed name, such as $request->{$field}",
+        "a request held in an untyped variable or reached through the container, such as $input = $request or app('request')",
+        "a route registered only outside the testing environment or behind a setting the tests leave off"
       ],
       "decision": "0047",
       "defaultEnabled": true,
       "since": "0.1.0",
       "configurable": [],
-      "summary": "A type-aware PHPStan rule fails raw request accessors (all, input, only, except, post, json, collect and magic properties) inside controller write actions, so only validated() or safe() data reaches models.",
-      "adoption": "Baseline: existing hits go into the shrink-only PHPStan baseline; new write actions must use validated() or safe()."
+      "summary": "A route-table test reads the action of every POST, PUT, PATCH and DELETE route the app defines and fails raw request input in it: input(), all(), only(), get() and the other input methods on a typed request, on request() or on the Request facade, request('name'), magic properties and $request['name'], so only validated() or safe() data reaches models.",
+      "adoption": "Allowlist: an existing write route whose action reads raw input gets a dated entry in .cross-stack/allowlists/SEC-013.json that names it by its method and its URI as route:list shows it; new write actions read validated() or safe()."
     },
     {
       "id": "SEC-014",

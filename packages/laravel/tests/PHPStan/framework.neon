@@ -1,0 +1,7 @@
+# For the rules' tests: PHPStan reads the framework's stand-ins from the file that the package's
+# other tests load, and the classes of the test data from their files.
+parameters:
+    scanFiles:
+        - ../Framework.php
+    scanDirectories:
+        - data

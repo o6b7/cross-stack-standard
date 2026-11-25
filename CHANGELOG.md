@@ -152,6 +152,24 @@ Security. A release renames that section to the version and its date.
 - Decision record 0113 (proposed): the policy-ability gate reads each route's source with a parser,
   checks the policy of every model the source states and lets a model it does not state pass. It
   amends 0043.
+- The Laravel kit's first PHPStan rules, in the gate package's extension that the kit's
+  `phpstan.neon.dist` includes (SEC-003): `NoBareAuthorizeTrueRule` fails a form request's
+  `authorize()` whose every return is the constant `true` as PHPStan infers it or
+  `Response::allow()`, and `MissingAuthorizeRule` fails a concrete form request that declares no
+  `authorize()`, which the framework treats as authorized. Both report under
+  `crossStack.noBareAuthorizeTrue`. The laravel fixture host gains a `phpstan` gate, run with its own
+  temporary directory so that parallel runs do not share PHPStan's result cache.
+- The Laravel kit's raw-input gate, a Pest test that `adopt` does not install yet:
+  `tests/Feature/CrossStackStandard/ValidatedInputTest.php` (SEC-013). On every POST, PUT, PATCH and
+  DELETE route whose action the app defines, it parses the action and the closures inside it and
+  fails each raw read of request input: an input method such as `input()`, `all()`, `only()`,
+  `get()` or `string()` on a typed request, on `request()` or on the Request facade,
+  `request('name')`, a magic property and `$request['name']`. The gate package gains
+  `ValidatedInput` and `RawInputReader`, and `PhpFunction`, the parsed source that the SEC-004 and
+  SEC-013 readers share. `laravel-gates.test.mjs` runs the test on 12 cases.
+- Decision record 0114 (proposed): SEC-003 is checked by PHPStan rules, and SEC-013 by a route-table
+  test in place of the PHPStan rule that 0047 planned, which could not tell a write action from a
+  read action under another name. It amends 0043 and 0047.
 - A `kit` field in a fixture host's `host.json`: kit files that the fixture runner copies into
   every work directory after the host's own, so fixture runs use the files the kit ships. The
   fingerprint of each result covers the whole kit directory the host copies from.
@@ -188,6 +206,16 @@ Security. A release renames that section to the version and its date.
   fails both; a policy method that grants every caller, a model the source does not state, a
   package's action, an API route outside the api group and `api/`, and a route registered only
   outside the tests are listed instead.
+- Promoted: `SEC-003` and `SEC-013` (GUARDED). SEC-003 also fails `Response::allow()` and a form
+  request without `authorize()`, and lists an `authorize()` inherited from a package's form request
+  as an evasion. A guest route's form request checks `$this->user() === null`, and one that grants
+  every caller by design goes into the shrink-only PHPStan baseline. SEC-013's
+  gate is now a Pest test (`[SEC-013] write routes read only validated input`) instead of a PHPStan
+  rule, and an existing write route that still reads raw input gets a dated entry in
+  `.cross-stack/allowlists/SEC-013.json` instead of a baseline entry. Its evasions are rewritten for
+  the shipped gate: raw input read in a helper, a service or a job, headers, cookies and files, a
+  property read by a computed name, a request in an untyped variable or from the container, and
+  routes that the tests do not register.
 - SEC-005 (authentication on API routes) now targets GUARDED instead of FORCED: no route-table test
   sees a route registered only outside the tests or an API route outside both the api group and
   `api/`, and its 401 check sends one request. Its summary and adoption note describe the gate that

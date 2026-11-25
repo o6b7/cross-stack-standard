@@ -3546,7 +3546,7 @@
       "tier": 1,
       "invariant": 2,
       "module": null,
-      "enforcement": "REVIEW",
+      "enforcement": "GUARDED",
       "gate": {
         "kind": "phpstan",
         "id": "crossStack.noBareAuthorizeTrue"
@@ -3696,10 +3696,10 @@
       "tier": 1,
       "invariant": 4,
       "module": null,
-      "enforcement": "REVIEW",
+      "enforcement": "GUARDED",
       "gate": {
-        "kind": "phpstan",
-        "id": "crossStack.rawRequestInput"
+        "kind": "pest",
+        "id": "[SEC-013] write routes read only validated input"
       },
       "defaultEnabled": true,
       "profiles": null

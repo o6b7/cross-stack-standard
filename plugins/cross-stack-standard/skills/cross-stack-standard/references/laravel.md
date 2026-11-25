@@ -151,6 +151,23 @@ returns one policy check such as `$this->user()->can('create', Order::class)`. W
 (index, show, delete) the controller authorizes once with `Gate::authorize()`, the `can` middleware
 or `#[Authorize]`.
 
+Gate: the kit's PHPStan configuration includes the gate package's rules (SEC-003, GUARDED, under
+the identifier `crossStack.noBareAuthorizeTrue`). They fail a FormRequest that declares no
+`authorize()` and an `authorize()` whose every return is the constant `true` as PHPStan infers it,
+or `Response::allow()`. A helper typed `bool` that always returns `true` passes, and so does an
+`authorize()` inherited from a package's request; the SEC-004 test is the backstop. The request of
+a guest route, such as registration, checks `return $this->user() === null;`.
+
+Gate: `tests/Feature/CrossStackStandard/ValidatedInputTest.php` (SEC-013, GUARDED) reads the
+action of every POST, PUT, PATCH and DELETE route the app registers, closures inside it included,
+and fails raw request input there: `input()`, `all()`, `only()`, `get()`, `string()` and the other
+input methods on a typed request, on `request()` or on the Request facade, `request('name')`, a
+magic property such as `$request->name`, and `$request['name']`. Read `validated()` or `safe()`
+instead. A POST that persists nothing, such as a login, reads `validated()` too. It does not read a
+helper or a service the action calls, `query()`, headers, cookies or files; review those by hand.
+An existing route that still reads raw input gets a dated entry naming its method and URI in
+`.cross-stack/allowlists/SEC-013.json`.
+
 **Action** for a multi-step write that at least two entry points run (HTTP, a job, a command, a
 listener) ([ADR 0041][0041]): one invokable class in `App\Actions` named verb then noun, constructor
 injection only, a validated array or DTO in, models or values out, one transaction inside. With a
@@ -326,11 +343,12 @@ and any-format answers. It raises no HTTP exception, so it misses the two leaks 
 
 ## Status
 
-Eight rules in this file have gates, Pest tests that the Laravel kit ships: BE-001 is FORCED, and
-SEC-001, SEC-002, SEC-004, SEC-005, SEC-006, SEC-012 and I18N-009 are GUARDED, with the known
+Ten rules in this file have gates, Pest tests and PHPStan rules that the Laravel kit ships: BE-001
+is FORCED, and SEC-001, SEC-002, SEC-003, SEC-004, SEC-005, SEC-006, SEC-012, SEC-013 and I18N-009
+are GUARDED, with the known
 evasions that `node "${CLAUDE_PLUGIN_ROOT}/scripts/rules.mjs" show <ID>` lists. A gate enforces its rule only in
-a project that has its test, and `adopt` does not install the Laravel kit yet: check for the test
-before calling a rule enforced, and review the evasions by hand. The other rules here are REVIEW
+a project that has its test or PHPStan rule, and `adopt` does not install the Laravel kit yet: check
+for the gate before calling a rule enforced, and review the evasions by hand. The other rules here are REVIEW
 guidance: apply them when writing and reviewing code, and do not describe them as enforced by a
 gate. Their Pest tests, custom PHPStan rules, reflection meta-tests and CI steps arrive in later
 0.x releases; until then the hooks and the project's own Pint, Larastan and Pest runs are the only

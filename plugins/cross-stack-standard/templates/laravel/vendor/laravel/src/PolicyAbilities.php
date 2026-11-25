@@ -5,10 +5,8 @@ declare(strict_types=1);
 namespace CrossStackStandard\Laravel;
 
 use Closure;
-use InvalidArgumentException;
 use ReflectionClass;
 use ReflectionFunction;
-use ReflectionFunctionAbstract;
 use ReflectionMethod;
 use ReflectionNamedType;
 
@@ -205,13 +203,13 @@ final class PolicyAbilities
         if ($function === null) {
             return $abilities;
         }
-        $abilities = [...$abilities, ...AbilityReader::read($function, self::site($manifest, $function))];
+        $abilities = [...$abilities, ...AbilityReader::read($function, PhpFunction::site($manifest, $function))];
         foreach ($function->getParameters() as $parameter) {
             $type = $parameter->getType();
             if ($type instanceof ReflectionNamedType && ! $type->isBuiltin()
                 && is_subclass_of($type->getName(), self::FORM_REQUEST) && method_exists($type->getName(), 'authorize')) {
                 $authorize = new ReflectionMethod($type->getName(), 'authorize');
-                $abilities = [...$abilities, ...AbilityReader::read($authorize, self::site($manifest, $authorize), true)];
+                $abilities = [...$abilities, ...AbilityReader::read($authorize, PhpFunction::site($manifest, $authorize), true)];
             }
         }
 
@@ -288,22 +286,6 @@ final class PolicyAbilities
         return str_contains($ability, '-')
             ? lcfirst(str_replace(' ', '', ucwords(str_replace(['-', '_'], ' ', $ability))))
             : $ability;
-    }
-
-    /** Where a function is: `Class::method()`, or a closure with its file and line. */
-    private static function site(Manifest $manifest, ReflectionFunctionAbstract $function): string
-    {
-        if ($function instanceof ReflectionMethod) {
-            return $function->getDeclaringClass()->getName().'::'.$function->getName().'()';
-        }
-        $file = $function->getFileName();
-        try {
-            $file = $file === false ? 'an unknown file' : $manifest->relativePath($file);
-        } catch (InvalidArgumentException) {
-            // A closure outside the project keeps its full path.
-        }
-
-        return "the closure at {$file}:{$function->getStartLine()}";
     }
 
     /** @param  RouteEntry<object>  $route */

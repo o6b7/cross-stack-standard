@@ -13,8 +13,9 @@ opt-out switches, team rollout and organisation-wide managed settings.
 | `.claude/settings.json`                  | Plugin enablement for the team and permission rules for gate files                |
 
 **Status.** The Standard ships the plugin, its hooks, the skills, the templates, the portable Agent
-Skill and the full rule registry. One rule is FORCED, 13 are GUARDED and 371 are REVIEW; eight
-of the gated rules are Laravel Pest tests in the kit that `adopt` does not install yet. Most rules
+Skill and the full rule registry. One rule is FORCED, 15 are GUARDED and 369 are REVIEW; ten
+of the gated rules are Laravel Pest tests and PHPStan rules in the kit that `adopt` does not install
+yet. Most rules
 have a target level of FORCED or GUARDED, and their gates arrive in later 0.x releases; the
 rest stay review rules by design. Where this page names a rule, read it as guidance, not as a
 build-failing gate, unless the [rule catalogue](rules/README.md) labels it FORCED or GUARDED. How a

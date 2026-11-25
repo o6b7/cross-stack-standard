@@ -139,6 +139,32 @@ describe("the Laravel gate package's metadata", () => {
       assert.ok(fs.existsSync(path.join(PACKAGE_DIR, name)), `.gitattributes names ${name}`);
     }
   });
+
+  // The rules' tests (tests/PHPStan/) expect the exact errors of their data files, so a class that
+  // shows an evasion passes only while the rule lets it through. Each evasion the registry lists
+  // for a rule the package's PHPStan rules gate needs such a class, marked with its words.
+  test("shows each evasion of its PHPStan rules in their test data", () => {
+    const dataDir = path.join(PACKAGE_DIR, "tests", "PHPStan", "data");
+    const shown = new Set(
+      fs
+        .readdirSync(dataDir)
+        .filter((name) => name.endsWith(".php"))
+        .flatMap((name) => [
+          ...fs.readFileSync(path.join(dataDir, name), "utf8").matchAll(/^\/\/ evades: (.+)$/gm),
+        ])
+        .map((match) => match[1]),
+    );
+    const rules = readJson(path.join(REPO_ROOT, "registry", "rules.json")).rules.filter(
+      (rule) =>
+        rule.track === "laravel" && rule.gate?.kind === "phpstan" && rule.enforcement !== "REVIEW",
+    );
+    assert.ok(rules.length > 0, "no promoted rule is gated by the package's PHPStan rules");
+    for (const rule of rules) {
+      for (const evasion of rule.evasions) {
+        assert.ok(shown.has(evasion), `${rule.id}: no test data shows the evasion: ${evasion}`);
+      }
+    }
+  });
 });
 
 describe(

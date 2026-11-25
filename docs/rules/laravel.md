@@ -4,7 +4,7 @@
 
 Rules for the Laravel track: a JSON API with its architecture, validation, authorization, persistence and tests.
 
-151 rules: 1 FORCED, 7 GUARDED, 143 REVIEW; 124 awaiting promotion to a gated level. Target levels: 46 FORCED, 86 GUARDED, 19 REVIEW. Back to the [rule index](README.md).
+151 rules: 1 FORCED, 9 GUARDED, 141 REVIEW; 122 awaiting promotion to a gated level. Target levels: 46 FORCED, 86 GUARDED, 19 REVIEW. Back to the [rule index](README.md).
 
 | ID | Title | Tier | Enforcement | Target |
 | --- | --- | --- | --- | --- |
@@ -117,7 +117,7 @@ Rules for the Laravel track: a JSON API with its architecture, validation, autho
 | [BE-107](#be-107) | Fail the test run on incomplete and risky tests | 1 | REVIEW | GUARDED |
 | [SEC-001](#sec-001) | Call no insecure PHP functions such as eval, exec, md5, sha1, unserialize or rand | 1 | GUARDED | GUARDED |
 | [SEC-002](#sec-002) | Map GET and HEAD routes only to index, show, web create or edit, or allowlisted read actions | 1 | GUARDED | GUARDED |
-| [SEC-003](#sec-003) | Declare authorize() in every FormRequest and never return a constant true from it | 1 | REVIEW | GUARDED |
+| [SEC-003](#sec-003) | Declare authorize() in every FormRequest and never return a constant true from it | 1 | GUARDED | GUARDED |
 | [SEC-004](#sec-004) | Resolve every non-public API route to a policy ability that its model's policy defines | 1 | GUARDED | GUARDED |
 | [SEC-005](#sec-005) | Require authentication on every non-public API route | 1 | GUARDED | GUARDED |
 | [SEC-006](#sec-006) | Rate-limit every unauthenticated API route with a bounded limiter | 1 | GUARDED | GUARDED |
@@ -127,7 +127,7 @@ Rules for the Laravel track: a JSON API with its architecture, validation, autho
 | [SEC-010](#sec-010) | Revoke the current access token on logout | 1 | REVIEW | FORCED |
 | [SEC-011](#sec-011) | Give access tokens a finite expiration at or below the configured bound | 1 | REVIEW | FORCED |
 | [SEC-012](#sec-012) | Expose no exception message, class or trace in error responses when debug is off | 1 | GUARDED | GUARDED |
-| [SEC-013](#sec-013) | Persist only validated input in write actions, never raw request input | 1 | REVIEW | GUARDED |
+| [SEC-013](#sec-013) | Persist only validated input in write actions, never raw request input | 1 | GUARDED | GUARDED |
 | [SEC-014](#sec-014) | Pair a key-only guarded model with the strip middleware, creating hook and validated writes | 1 | REVIEW | GUARDED |
 | [SEC-015](#sec-015) | Apply the tenant scope to every model whose table has the tenant column, with no exceptions | 1 | REVIEW | FORCED |
 | [SEC-016](#sec-016) | Give every table the tenant column unless it is a declared global table | 1 | REVIEW | FORCED |
@@ -2717,13 +2717,13 @@ Known evasions:
 
 **Declare authorize() in every FormRequest and never return a constant true from it.**
 
-A custom PHPStan rule fails a FormRequest that does not declare authorize(), which Laravel treats as authorized, and one whose inferred return type is the constant true (return true, return !false, return (bool) 1); a helper returning bool passes, so SEC-004's policy-ability meta-test does the real authorization check.
+Two custom PHPStan rules fail a FormRequest that declares no authorize(), which Laravel then treats as authorized, and an authorize() whose every return is the constant true as PHPStan infers it (return true, return !false, a helper typed true) or Response::allow(); a helper typed bool passes, so SEC-004's policy-ability test does the real authorization check.
 
 | Property | Value |
 | --- | --- |
-| Enforcement | REVIEW |
+| Enforcement | GUARDED |
 | Target enforcement | GUARDED |
-| Gate | planned — phpstan: `crossStack.noBareAuthorizeTrue` |
+| Gate | phpstan: `crossStack.noBareAuthorizeTrue` |
 | Tier | 1 — invariant 2: Server authority |
 | Module | core |
 | Profiles | n/a |
@@ -2731,13 +2731,14 @@ A custom PHPStan rule fails a FormRequest that does not declare authorize(), whi
 | Configurable | — |
 | Decision | [ADR 0043](../decisions/0043-single-authorization-site.md) |
 | Since | 0.1.0 |
-| Violation fixture | planned — `test/fixtures/laravel/violations/SEC-003/` |
+| Violation fixture | `test/fixtures/laravel/violations/SEC-003/` |
 | Adoption | Baseline: existing hits go into the shrink-only PHPStan baseline; new requests cannot add one. |
 
 Known evasions:
 
-- a helper method, property or closure that always returns true
+- a helper method, property or closure typed bool that always returns true
 - a policy ability that grants every caller
+- an authorize() inherited from a form request that a Composer package defines
 
 ## SEC-004
 
@@ -2974,13 +2975,13 @@ Known evasions:
 
 **Persist only validated input in write actions, never raw request input.**
 
-A type-aware PHPStan rule fails raw request accessors (all, input, only, except, post, json, collect and magic properties) inside controller write actions, so only validated() or safe() data reaches models.
+A route-table test reads the action of every POST, PUT, PATCH and DELETE route the app defines and fails raw request input in it: input(), all(), only(), get() and the other input methods on a typed request, on request() or on the Request facade, request('name'), magic properties and $request\['name'\], so only validated() or safe() data reaches models.
 
 | Property | Value |
 | --- | --- |
-| Enforcement | REVIEW |
+| Enforcement | GUARDED |
 | Target enforcement | GUARDED |
-| Gate | planned — phpstan: `crossStack.rawRequestInput` |
+| Gate | pest: `[SEC-013] write routes read only validated input` |
 | Tier | 1 — invariant 4: Untrusted input is hardened at the boundary |
 | Module | core |
 | Profiles | n/a |
@@ -2988,13 +2989,17 @@ A type-aware PHPStan rule fails raw request accessors (all, input, only, except,
 | Configurable | — |
 | Decision | [ADR 0047](../decisions/0047-model-conventions.md) |
 | Since | 0.1.0 |
-| Violation fixture | planned — `test/fixtures/laravel/violations/SEC-013/` |
-| Adoption | Baseline: existing hits go into the shrink-only PHPStan baseline; new write actions must use validated() or safe(). |
+| Violation fixture | `test/fixtures/laravel/violations/SEC-013/` |
+| Adoption | Allowlist: an existing write route whose action reads raw input gets a dated entry in .cross-stack/allowlists/SEC-013.json that names it by its method and its URI as route:list shows it; new write actions read validated() or safe(). |
 
 Known evasions:
 
-- raw input read in a service and merged with validated()
+- raw input read in a helper method, a service or a job that the action calls
 - query-string reads inside a write action
+- headers, cookies and uploaded files read inside a write action
+- a request property read by a computed name, such as $request->{$field}
+- a request held in an untyped variable or reached through the container, such as $input = $request or app('request')
+- a route registered only outside the testing environment or behind a setting the tests leave off
 
 ## SEC-014
 

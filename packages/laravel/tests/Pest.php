@@ -97,6 +97,18 @@ function route(
     return new RouteEntry(new TestRoute("{$method} {$uri}"), $methods, $uri, $uses, $declared, $stack, $fallback, $domain);
 }
 
+/** The closure `$key` among those the app's function `$function` returns. */
+function closureOf(string $function, string $key): Closure
+{
+    $closures = is_callable($function) ? $function() : null;
+    $closure = is_array($closures) ? ($closures[$key] ?? null) : null;
+    if (! $closure instanceof Closure) {
+        throw new LogicException("{$function}() returns no closure {$key}");
+    }
+
+    return $closure;
+}
+
 /** The stand-in for the framework's route object in the route gates' tests. */
 final class TestRoute
 {

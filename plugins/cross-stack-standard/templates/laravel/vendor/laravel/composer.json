@@ -36,6 +36,11 @@
       "CrossStackStandard\\Laravel\\": "src/"
     }
   },
+  "autoload-dev": {
+    "classmap": [
+      "tests/PHPStan/data"
+    ]
+  },
   "extra": {
     "phpstan": {
       "includes": [

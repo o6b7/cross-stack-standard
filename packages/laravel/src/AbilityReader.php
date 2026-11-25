@@ -5,29 +5,16 @@ declare(strict_types=1);
 namespace CrossStackStandard\Laravel;
 
 use BackedEnum;
-use PhpParser\Error;
 use PhpParser\Node;
 use PhpParser\Node\Arg;
 use PhpParser\Node\Expr;
-use PhpParser\Node\Expr\ArrowFunction;
-use PhpParser\Node\Expr\Closure as ClosureNode;
 use PhpParser\Node\Identifier;
 use PhpParser\Node\Name;
-use PhpParser\Node\NullableType;
 use PhpParser\Node\Scalar\String_;
-use PhpParser\Node\Stmt\ClassMethod;
 use PhpParser\NodeFinder;
-use PhpParser\NodeTraverser;
-use PhpParser\NodeVisitor\NameResolver;
-use PhpParser\ParserFactory;
-use PhpParser\PrettyPrinter\Standard;
 use ReflectionClass;
 use ReflectionException;
-use ReflectionFunction;
 use ReflectionFunctionAbstract;
-use ReflectionMethod;
-use ReflectionNamedType;
-use ReflectionProperty;
 use UnitEnum;
 
 /**
@@ -73,20 +60,8 @@ final class AbilityReader
     /** How many assignments the reader follows from a variable to the expression it holds. */
     private const DEPTH = 3;
 
-    /** @var array<string, array{string, list<Node>}> Each file's code and statements, names resolved, by path. */
-    private static array $files = [];
-
-    /** @var array<string, string> The class each parameter of the function is typed with. */
-    private array $types = [];
-
-    /** @var array<string, list<Expr>> The expressions each variable is assigned in the function. */
-    private array $assigned = [];
-
-    /** @param  list<Node>  $body */
     private function __construct(
-        private readonly string $code,
-        private readonly array $body,
-        private readonly ?string $class,
+        private readonly PhpFunction $function,
         private readonly string $site,
         private readonly bool $inRequest,
     ) {}
@@ -100,38 +75,16 @@ final class AbilityReader
      */
     public static function read(ReflectionFunctionAbstract $function, string $site, bool $inRequest = false): array
     {
-        $file = $function->getFileName();
-        $node = $file === false ? null : self::node($function, $file);
-        if ($file === false || $node === null) {
-            return [];
-        }
-        $class = match (true) {
-            $function instanceof ReflectionMethod => $function->getDeclaringClass()->getName(),
-            $function instanceof ReflectionFunction => $function->getClosureScopeClass()?->getName(),
-            default => null,
-        };
-        $body = $node instanceof ArrowFunction ? [$node->expr] : ($node->stmts ?? []);
-        $reader = new self(self::parse($file)[0], array_values($body), $class, $site, $inRequest);
-        foreach ($node->params as $param) {
-            $type = $param->type instanceof NullableType ? $param->type->type : $param->type;
-            if ($param->var instanceof Expr\Variable && is_string($param->var->name) && $type instanceof Name) {
-                $reader->types[$param->var->name] = $type->toString();
-            }
-        }
-        foreach ((new NodeFinder)->findInstanceOf($reader->body, Expr\Assign::class) as $assign) {
-            if ($assign->var instanceof Expr\Variable && is_string($assign->var->name)) {
-                $reader->assigned[$assign->var->name][] = $assign->expr;
-            }
-        }
+        $source = PhpFunction::of($function);
 
-        return $reader->abilities();
+        return $source === null ? [] : (new self($source, $site, $inRequest))->abilities();
     }
 
     /** @return list<Ability> */
     private function abilities(): array
     {
         $abilities = [];
-        $calls = (new NodeFinder)->find($this->body, fn (Node $node): bool => $node instanceof Expr\StaticCall
+        $calls = (new NodeFinder)->find($this->function->body, fn (Node $node): bool => $node instanceof Expr\StaticCall
             || $node instanceof Expr\MethodCall
             || $node instanceof Expr\NullsafeMethodCall);
         foreach ($calls as $call) {
@@ -152,7 +105,7 @@ final class AbilityReader
             foreach ($this->written($ability) as $written) {
                 $abilities[] = new Ability(
                     $written instanceof Expr ? $this->name($written) : null,
-                    $this->print($written instanceof Expr ? $written : $ability->value),
+                    $this->function->print($written instanceof Expr ? $written : $ability->value),
                     $kind,
                     $target,
                     $this->site,
@@ -244,7 +197,7 @@ final class AbilityReader
      */
     private function model(Expr $expr, int $depth): array
     {
-        $unknown = [Ability::UNKNOWN, $this->print($expr)];
+        $unknown = [Ability::UNKNOWN, $this->function->print($expr)];
         if ($depth > self::DEPTH) {
             return $unknown;
         }
@@ -265,12 +218,12 @@ final class AbilityReader
             return $this->typed($expr->class->toString(), $unknown);
         }
         if ($expr instanceof Expr\Variable && is_string($expr->name) && $expr->name !== 'this') {
-            $assigned = $this->assigned[$expr->name] ?? [];
+            $assigned = $this->function->assigned[$expr->name] ?? [];
             if (count($assigned) === 1) {
                 return $this->model($assigned[0], $depth + 1);
             }
-            if ($assigned === [] && isset($this->types[$expr->name])) {
-                return $this->typed($this->types[$expr->name], $unknown);
+            if ($assigned === [] && isset($this->function->types[$expr->name])) {
+                return $this->typed($this->function->types[$expr->name], $unknown);
             }
 
             return $unknown;
@@ -279,7 +232,7 @@ final class AbilityReader
             if ($this->inRequest) {
                 return [Ability::ROUTE, $expr->name->toString()];
             }
-            $type = self::propertyType($this->class, $expr->name->toString());
+            $type = $this->function->propertyType($expr->name->toString());
 
             return $type === null ? $unknown : $this->typed($type, $unknown);
         }
@@ -360,8 +313,8 @@ final class AbilityReader
                 && self::inherits($class->class->toString(), self::GATE_CONTRACT);
         }
         $type = match (true) {
-            $expr instanceof Expr\Variable && is_string($expr->name) => $this->types[$expr->name] ?? null,
-            $expr instanceof Expr\PropertyFetch && self::isThis($expr->var) && $expr->name instanceof Identifier => self::propertyType($this->class, $expr->name->toString()),
+            $expr instanceof Expr\Variable && is_string($expr->name) => $this->function->types[$expr->name] ?? null,
+            $expr instanceof Expr\PropertyFetch && self::isThis($expr->var) && $expr->name instanceof Identifier => $this->function->propertyType($expr->name->toString()),
             default => null,
         };
 
@@ -374,8 +327,8 @@ final class AbilityReader
         if (self::isThis($expr)) {
             return $this->inRequest;
         }
-        if ($expr instanceof Expr\Variable && is_string($expr->name) && isset($this->types[$expr->name])) {
-            return self::inherits($this->types[$expr->name], self::REQUEST);
+        if ($expr instanceof Expr\Variable && is_string($expr->name) && isset($this->function->types[$expr->name])) {
+            return self::inherits($this->function->types[$expr->name], self::REQUEST);
         }
 
         return self::isFunction($expr, 'request');
@@ -411,18 +364,6 @@ final class AbilityReader
         return is_a(ltrim($class, '\\'), $base, true);
     }
 
-    /** The class a property of `$class` is typed with, or null when it has no class type. */
-    private static function propertyType(?string $class, string $property): ?string
-    {
-        try {
-            $type = $class === null || ! class_exists($class) ? null : (new ReflectionProperty($class, $property))->getType();
-        } catch (ReflectionException) {
-            return null;
-        }
-
-        return $type instanceof ReflectionNamedType && ! $type->isBuiltin() ? $type->getName() : null;
-    }
-
     private static function isThis(Expr $expr): bool
     {
         return $expr instanceof Expr\Variable && $expr->name === 'this';
@@ -438,59 +379,5 @@ final class AbilityReader
     {
         return $expr instanceof Expr\FuncCall && $expr->name instanceof Name
             && strcasecmp($expr->name->getLast(), $name) === 0 && $expr->getArgs() === [];
-    }
-
-    /** `$expr` as the source writes it, on one line. */
-    private function print(Expr $expr): string
-    {
-        $start = $expr->getStartFilePos();
-        $end = $expr->getEndFilePos();
-        $text = $start >= 0 && $end >= $start
-            ? substr($this->code, $start, $end - $start + 1)
-            : (new Standard)->prettyPrintExpr($expr);
-
-        return (string) preg_replace('/\s+/', ' ', $text);
-    }
-
-    /** The node of `$function` in `$file`: a class method, a closure or an arrow function. */
-    private static function node(ReflectionFunctionAbstract $function, string $file): ClassMethod|ClosureNode|ArrowFunction|null
-    {
-        $start = $function->getStartLine();
-        $end = $function->getEndLine();
-        if ($start === false || $end === false) {
-            return null;
-        }
-        // The parser's lines of a function include its attributes, which reflection's leave out.
-        $nodes = (new NodeFinder)->find(self::parse($file)[1], $function instanceof ReflectionMethod
-            ? fn (Node $node): bool => $node instanceof ClassMethod
-                && $node->name->toLowerString() === strtolower($function->getName())
-                && $node->getStartLine() <= $start && $node->getEndLine() === $end
-            : fn (Node $node): bool => ($node instanceof ClosureNode || $node instanceof ArrowFunction)
-                && $node->getStartLine() <= $start && $node->getEndLine() === $end);
-        // The innermost of nested closures that end on the same line is the last one found.
-        $node = $nodes === [] ? null : $nodes[array_key_last($nodes)];
-
-        return $node instanceof ClassMethod || $node instanceof ClosureNode || $node instanceof ArrowFunction ? $node : null;
-    }
-
-    /**
-     * The code of `$file` and its statements with every name resolved, or none when it does not
-     * parse.
-     *
-     * @return array{string, list<Node>}
-     */
-    private static function parse(string $file): array
-    {
-        if (! isset(self::$files[$file])) {
-            $code = is_file($file) ? (string) file_get_contents($file) : '';
-            try {
-                $statements = (new ParserFactory)->createForHostVersion()->parse($code) ?? [];
-            } catch (Error) {
-                $statements = [];
-            }
-            self::$files[$file] = [$code, array_values((new NodeTraverser(new NameResolver))->traverse($statements))];
-        }
-
-        return self::$files[$file];
     }
 }
