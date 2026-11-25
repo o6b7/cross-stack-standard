@@ -77,7 +77,12 @@ Larastan and the gate package's PHPStan extension at level 8 over `app`, `databa
 `config/` is left out: on the Laravel 13 skeleton with the API scaffolding it reports two errors
 from level 7 up. An existing project starts at level 6 instead, with its current errors in a
 committed `phpstan-baseline.neon` that the file includes. The level never goes down, and
-`reportUnmatchedIgnoredErrors` and `reportIgnoresWithoutComments` stay on. The file includes the
+`reportUnmatchedIgnoredErrors` and `reportIgnoresWithoutComments` stay on.
+`check-phpstan-config` holds this: it reads the effective parameters with
+`phpstan dump-parameters`, so a local `phpstan.neon` counts too, and fails a level below
+`rules.BE-004.minLevel`, one of the four directories left out, an exclusion without a dated entry
+in `.cross-stack/allowlists/BE-004.json` (BE-004), either setting turned off, and a
+`@phpstan-ignore-line` or `@phpstan-ignore-next-line` in an analysed file (BE-098). The file includes the
 package's extension by path, so it does not depend on `phpstan/extension-installer`. The extension
 holds the SEC-003 rules: a form request declares `authorize()`, and its `authorize()` does not
 always return `true` (identifier `crossStack.noBareAuthorizeTrue`). A form request that grants every
@@ -107,18 +112,26 @@ and other settings are kept.
 
 The Composer scripts every Laravel project under the Standard runs, added to the project's own:
 
-| Script       | Runs                                                                                         |
-| ------------ | -------------------------------------------------------------------------------------------- |
-| `lint`       | `pint --test`: the formatting check, which changes no file                                   |
-| `format`     | `pint`: formats the code                                                                     |
-| `analyse`    | PHPStan with the settings of `phpstan.neon.dist`, which the command line never narrows       |
-| `test`       | the suite on uncached configuration; `--fail-on-incomplete` repeats the PHPUnit setting      |
-| `check`      | every check CI runs: `lint`, `analyse` and `test` so far                                     |
-| `check:fast` | what the Stop gate runs before Claude ends a turn, within its budget (90 seconds by default) |
+| Script            | Runs                                                                                           |
+| ----------------- | ---------------------------------------------------------------------------------------------- |
+| `lint`            | `pint --test`: the formatting check, which changes no file                                     |
+| `format`          | `pint`: formats the code                                                                       |
+| `analyse`         | PHPStan with the settings of `phpstan.neon.dist`, which the command line never narrows         |
+| `standard`        | the project tool's checks of the PHPStan floor, the error budget and the PHPUnit flags         |
+| `test`            | the suite on uncached configuration; `--fail-on-incomplete` repeats the PHPUnit setting        |
+| `check`           | every check CI runs: `lint`, `analyse`, `standard` and `test` so far                           |
+| `check:fast`      | what the Stop gate runs before Claude ends a turn, within its budget (90 seconds by default)   |
+| `baseline:update` | regenerates `phpstan-baseline.neon`, then fails if the error budget grew since the last commit |
 
-The kit's `test` replaces the Laravel skeleton's script of the same name, which it extends. The
-coverage floor (`test:coverage`, measured at adoption) and the baseline-growth check join `check`
-with their gates, as rule CI-001 requires; `check:fast` never runs coverage
+The kit's `test` replaces the Laravel skeleton's script of the same name, which it extends.
+`standard` runs `.cross-stack/bin/cross-stack.mjs`: `check-phpstan-config` (BE-004, BE-098),
+`check-baselines phpstan` (BE-005) and `check-security-suites runner-flags` (BE-107, which also
+fails a `--do-not-fail-on-incomplete` or `--do-not-fail-on-risky` in a Composer script or a GitHub
+Actions workflow). The error budget is the baseline's counts, the other `ignoreErrors` entries and
+the inline `@phpstan-ignore` lines; without `--base` it is compared with the last commit, so a
+budget grown in the working tree fails `check` and the Stop gate, and in a pull request CI passes
+the base branch as `--base`. The coverage floor (`test:coverage`, measured at adoption) joins
+`check` with its gate, as rule CI-001 requires; `check:fast` never runs coverage
 ([ADR 0091](../../../../docs/decisions/0091-coverage-floors.md)).
 
 ## `vendor/laravel/`

@@ -1,0 +1,10 @@
+{
+  "$schema": "../../../../../schemas/fixture.schema.json",
+  "description": "The local phpstan.neon, which PHPStan picks before phpstan.neon.dist, lowers the level to 5: check-phpstan-config reads the effective parameters and fails the floor of 8.",
+  "hosts": [
+    "laravel"
+  ],
+  "expect": {
+    "idPattern": "^check-phpstan-config:floor phpstan\\.neon:\\d+ level 5 is below the floor 8"
+  }
+}

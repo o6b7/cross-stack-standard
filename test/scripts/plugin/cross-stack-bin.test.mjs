@@ -559,6 +559,13 @@ describe("list-checks", () => {
       "check-standard-config:schema",
       "check-allowlists",
       "check-next-floor",
+      "check-phpstan-config",
+      "check-phpstan-config:floor",
+      "check-phpstan-config:ignore-comments",
+      "check-baselines",
+      "check-baselines:phpstan",
+      "check-security-suites",
+      "check-security-suites:runner-flags",
     ]);
   });
 

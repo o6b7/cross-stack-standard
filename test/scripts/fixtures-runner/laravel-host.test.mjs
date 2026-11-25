@@ -36,6 +36,7 @@ const HARNESS_DIR = path.join(REPO_ROOT, "test", "harness");
 const HOST_DIR = path.join(HARNESS_DIR, "laravel");
 const KIT_FROM = "plugins/cross-stack-standard/templates/laravel";
 const KIT_DIR = path.join(REPO_ROOT, ...KIT_FROM.split("/"));
+const KIT_BIN = "plugins/cross-stack-standard/templates/shared/cross-stack/bin/cross-stack.mjs";
 const PACKAGE = "o6b7/cross-stack-standard-laravel";
 /** Its violation layer makes the probe fail. */
 const CAUGHT = "BE-001";
@@ -206,12 +207,23 @@ describe("the laravel host", () => {
       junit: "junit.xml",
       failExitCodes: [1],
     });
+    assert.deepEqual(host.gates.script, {
+      argv: ["{node}", "{kitBin}", "{gateId}", ["{discriminator}"], "--root", "{workdir}"],
+      failExitCodes: [1],
+    });
+    assert.equal(host.vars.kitBin, `{repoRoot}/${KIT_BIN}`);
     assert.deepEqual(host.copy.hardlink, ["vendor"]);
     assert.deepEqual(
-      host.prepare,
-      [["php", "-r", "touch('.env');"]],
-      "the autoloader resolves inside each work directory, so prepare only creates .env",
+      host.prepare.map(([program, flag]) => [program, flag]),
+      [
+        ["php", "-r"],
+        ["php", "-r"],
+      ],
+      "the autoloader resolves inside each work directory, so prepare only creates .env and " +
+        "installs the project tool",
     );
+    assert.deepEqual(host.prepare[0], ["php", "-r", "touch('.env');"]);
+    assert.equal(host.prepare[1].at(-1), "{kitBin}");
     const composer = readJson(path.join(HOST_DIR, "composer.json"));
     assert.equal(composer.config["optimize-autoloader"], false);
     assert.ok(fs.existsSync(path.join(HOST_DIR, "composer.lock")), "the lockfile is committed");
@@ -335,6 +347,11 @@ describe("the laravel host", () => {
           repoRoot: REPO_ROOT,
           timeoutMs: 60_000,
         });
+        assert.equal(
+          fs.readFileSync(path.join(workdir, ".cross-stack", "bin", "cross-stack.mjs"), "utf8"),
+          fs.readFileSync(path.join(REPO_ROOT, ...KIT_BIN.split("/")), "utf8"),
+          "prepare installs the kit's project tool, which the kit's standard script runs",
+        );
         for (const script of ["check:fast", "check"]) {
           const run = spawnSync("composer", ["run-script", script], {
             cwd: workdir,

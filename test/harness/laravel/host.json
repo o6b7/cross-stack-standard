@@ -1,8 +1,16 @@
 {
   "name": "laravel",
-  "description": "A Laravel 13 JSON API in the state the Standard's kit leaves it, for pest and phpstan gates: Pest 5, Larastan, Pint and the kit's gate package, installed from the kit, and the Standard's manifest. Each work directory gets the kit's phpstan.neon.dist, pint.json and tests/ from the plugin and hard-links the installed vendor/; the autoloader is not optimized, so fixture classes load from the work directory without a dump-autoload. prepare creates an empty .env, without which Pest prints a warning naming every feature test. Pest runs only the test named after the gate id, in compact output (a passing test prints no title, so no rule id), 200 columns wide (Pest cuts a failing test's title at the terminal width, which could cut the rule id), and writes a JUnit report: exit 1 with that test failed is a violation, exit 2 is an error inside a test. PHPStan runs the kit's phpstan.neon.dist, Larastan and the gate package's rules at level 8, with raw output, one finding to a line: exit 1 with the rule id in a finding is a violation. TMPDIR is the work directory, so each run keeps its own result cache (runs in parallel corrupt a shared one).",
+  "description": "A Laravel 13 JSON API in the state the Standard's kit leaves it, for pest and phpstan gates: Pest 5, Larastan, Pint and the kit's gate package, installed from the kit, and the Standard's manifest. Each work directory gets the kit's phpstan.neon.dist, pint.json and tests/ from the plugin and hard-links the installed vendor/; the autoloader is not optimized, so fixture classes load from the work directory without a dump-autoload. prepare creates an empty .env, without which Pest prints a warning naming every feature test, and installs the kit's project tool at .cross-stack/bin/cross-stack.mjs, as adoption does, for the kit's composer scripts. Pest runs only the test named after the gate id, in compact output (a passing test prints no title, so no rule id), 200 columns wide (Pest cuts a failing test's title at the terminal width, which could cut the rule id), and writes a JUnit report: exit 1 with that test failed is a violation, exit 2 is an error inside a test. The script gate runs the kit's project tool from the plugin on the work directory: exit 1 is a finding. PHPStan runs the kit's phpstan.neon.dist, Larastan and the gate package's rules at level 8, with raw output, one finding to a line: exit 1 with the rule id in a finding is a violation. TMPDIR is the work directory, so each run keeps its own result cache (runs in parallel corrupt a shared one).",
   "setup": [["composer", "install", "--no-interaction", "--no-progress"]],
-  "prepare": [["php", "-r", "touch('.env');"]],
+  "prepare": [
+    ["php", "-r", "touch('.env');"],
+    [
+      "php",
+      "-r",
+      "@mkdir('.cross-stack/bin', 0777, true); copy($argv[1], '.cross-stack/bin/cross-stack.mjs') || exit(1);",
+      "{kitBin}"
+    ]
+  ],
   "copy": {
     "hardlink": ["vendor"],
     "detach": ["vendor/pestphp/pest/.temp"],
@@ -12,7 +20,14 @@
     "from": "plugins/cross-stack-standard/templates/laravel",
     "paths": ["phpstan.neon.dist", "pint.json", "tests"]
   },
+  "vars": {
+    "kitBin": "{repoRoot}/plugins/cross-stack-standard/templates/shared/cross-stack/bin/cross-stack.mjs"
+  },
   "gates": {
+    "script": {
+      "argv": ["{node}", "{kitBin}", "{gateId}", ["{discriminator}"], "--root", "{workdir}"],
+      "failExitCodes": [1]
+    },
     "pest": {
       "argv": [
         "php",

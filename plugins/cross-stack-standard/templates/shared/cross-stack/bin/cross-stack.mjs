@@ -1939,6 +1939,1163 @@ export function checkNextFloor({ root, floors = GENERATED.securityFloors.next })
 }
 
 // ---------------------------------------------------------------------------------------------
+// Laravel configuration checks
+// ---------------------------------------------------------------------------------------------
+//
+// The checks that keep the Laravel analysis and test floor from being lowered by configuration:
+// the PHPStan floor and inline ignores (BE-004, BE-098), the PHPStan error budget (BE-005) and the
+// test runner's failure flags (BE-107). Each runs in every Laravel app of the project: the
+// manifest's laravel track roots, or the apps detection finds when the manifest names none.
+
+/** PHPStan's configuration files, in the order PHPStan picks the first that exists. */
+export const PHPSTAN_CONFIG_FILES = Object.freeze([
+  "phpstan.neon",
+  "phpstan.neon.dist",
+  "phpstan.dist.neon",
+]);
+
+/** PHPUnit's configuration files, in the order PHPUnit picks the first that exists. */
+export const PHPUNIT_CONFIG_FILES = Object.freeze([
+  "phpunit.xml",
+  "phpunit.xml.dist",
+  "phpunit.dist.xml",
+]);
+
+/** Directories of a Laravel app that PHPStan analyses at every level (ADR 0038). */
+export const PHPSTAN_REQUIRED_DIRS = Object.freeze(["app", "database", "routes", "tests"]);
+
+/** Directories a scan of an app's PHP files never enters. */
+const PHP_SCAN_PRUNED = new Set(["vendor", "node_modules", "storage", ".git"]);
+
+/** Most PHP files a scan of one analysed path reads; a longer scan fails instead of passing. */
+const MAX_PHP_SCAN_FILES = 200_000;
+
+/** Largest PHP file a scan reads; a larger one fails the scan instead of being skipped. */
+const MAX_PHP_SCAN_BYTES = 16 * 1024 * 1024;
+
+/** Time limit of a PHPStan or git run, in milliseconds. */
+const LARAVEL_TOOL_TIMEOUT_MS = 120_000;
+
+/** Sub-checks of check-phpstan-config, each run on its own with `check-phpstan-config <name>`. */
+export const PHPSTAN_CONFIG_SUB_CHECKS = Object.freeze({
+  floor:
+    "The effective PHPStan level meets rules.BE-004.minLevel, app, database, routes and tests are analysed, every exclusion has a dated allowlist entry, unmatched ignores are reported, and the composer analyse script does not narrow the run.",
+  "ignore-comments":
+    "The effective configuration rejects an inline ignore without a reason, and no analysed file uses @phpstan-ignore-line or @phpstan-ignore-next-line.",
+});
+
+/** Sub-checks of check-baselines, one per tool whose ignores form an error budget. */
+export const BASELINE_SUB_CHECKS = Object.freeze({
+  phpstan:
+    "The PHPStan error budget (baseline counts, other ignoreErrors entries and inline ignores) has a count for every baseline entry and, with --base, did not grow.",
+});
+
+/** Sub-checks of check-security-suites. */
+export const SECURITY_SUITES_SUB_CHECKS = Object.freeze({
+  "runner-flags":
+    "PHPUnit's configuration fails on incomplete and risky tests, the composer test script passes --fail-on-incomplete, and no composer script or workflow passes a --do-not-fail-on flag.",
+});
+
+function selectSubChecks(check, table, subCheck) {
+  if (subCheck === null) return Object.keys(table);
+  if (!Object.hasOwn(table, subCheck)) {
+    throw new UsageError(
+      `${check} has no sub-check "${subCheck}"; it has ${Object.keys(table).join(", ")}`,
+    );
+  }
+  return [subCheck];
+}
+
+/** The manifest's value, or null when it is missing or not JSON (check-standard-config says why). */
+function readManifestQuietly(root) {
+  const text = readSmallText(path.join(root, ...MANIFEST_PATH.split("/")), 1024 * 1024);
+  if (text === null) return null;
+  const parsed = parseJsonWithLines(text);
+  return parsed.ok && isPlainObject(parsed.value) ? parsed.value : null;
+}
+
+/**
+ * A rule option from the manifest's `rules.<RULE-ID>.<option>`, or the schema's default when the
+ * manifest does not set it or sets a value the schema rejects (check-standard-config reports it).
+ */
+function manifestRuleOption(root, ruleId, option) {
+  const schema = GENERATED.standardSchema.properties.rules.properties[ruleId].properties[option];
+  const manifest = readManifestQuietly(root);
+  const rules = isPlainObject(manifest?.rules) ? manifest.rules : {};
+  const options = isPlainObject(rules[ruleId]) ? rules[ruleId] : {};
+  const value = options[option];
+  if (value !== undefined && validateAgainstSchema(schema, value).length === 0) return value;
+  return schema.default;
+}
+
+/**
+ * The project's Laravel apps, as root-relative directories (`.` for the root): the manifest's
+ * laravel track roots when it declares the track, otherwise the directories of the Laravel
+ * composer.json files detection finds. A directory without a composer.json is left out.
+ *
+ * @param {string} root
+ * @returns {string[]}
+ */
+export function laravelAppDirs(root) {
+  const manifest = readManifestQuietly(root);
+  const declared = Array.isArray(manifest?.tracks) && manifest.tracks.includes("laravel");
+  const dirs = declared
+    ? trackRootDirs(manifest, "laravel")
+    : detectTracks(root).sources.laravel.map((source) => path.posix.dirname(source));
+  return [...new Set(dirs)]
+    .filter((dir) => isSafeProjectDir(dir))
+    .filter((dir) => fs.existsSync(path.join(root, ...dir.split("/"), "composer.json")))
+    .sort();
+}
+
+/** `dir/name` for a root-relative directory, without a leading `./`. */
+function inDir(dir, name) {
+  return dir === "." ? name : `${dir}/${name}`;
+}
+
+/** The first of `names` that exists as a file in `dir` (root-relative), or null. */
+function firstFile(root, dir, names) {
+  for (const name of names) {
+    const rel = inDir(dir, name);
+    try {
+      if (fs.statSync(path.join(root, ...rel.split("/"))).isFile()) return rel;
+    } catch {
+      // Not there; try the next name.
+    }
+  }
+  return null;
+}
+
+/** 1-based line of the first line of `text` that `pattern` matches, or 1. */
+function lineMatching(text, pattern) {
+  const index = text.split("\n").findIndex((line) => pattern.test(line));
+  return index === -1 ? 1 : index + 1;
+}
+
+/**
+ * Splits a command line into words the way a POSIX shell does for plain words and quoted strings;
+ * expansions and operators are kept as text.
+ *
+ * @param {string} command
+ * @returns {string[]}
+ */
+export function splitCommandWords(command) {
+  const words = [];
+  let word = "";
+  let started = false;
+  let quote = null;
+  for (const char of command) {
+    if (quote !== null) {
+      if (char === quote) quote = null;
+      else word += char;
+    } else if (char === "'" || char === '"') {
+      quote = char;
+      started = true;
+    } else if (/\s/.test(char)) {
+      if (started) words.push(word);
+      word = "";
+      started = false;
+    } else {
+      word += char;
+      started = true;
+    }
+  }
+  if (started) words.push(word);
+  return words;
+}
+
+/**
+ * The commands a composer script runs, with the JSON pointer of each: script references
+ * (`@name`) are followed once each; `@php` and `@composer` become `php` and `composer`.
+ *
+ * @param {Record<string, unknown>} scripts composer.json's `scripts`
+ * @param {string} name
+ * @returns {Array<{ command: string, pointer: string }>}
+ */
+export function composerScriptCommands(scripts, name, seen = new Set()) {
+  if (!Object.hasOwn(scripts, name) || seen.has(name)) return [];
+  seen.add(name);
+  const value = scripts[name];
+  const list = Array.isArray(value) ? value : [value];
+  const commands = [];
+  list.forEach((entry, index) => {
+    if (typeof entry !== "string") return;
+    const pointer = `/scripts/${pointerToken(name)}${Array.isArray(value) ? `/${index}` : ""}`;
+    const reference = /^@([^\s]+)(?:\s|$)/.exec(entry.trim());
+    if (reference && !["php", "composer", "putenv"].includes(reference[1])) {
+      commands.push(...composerScriptCommands(scripts, reference[1], seen));
+      return;
+    }
+    commands.push({ command: entry.trim().replace(/^@(php|composer)\b/, "$1"), pointer });
+  });
+  return commands;
+}
+
+/** PHPStan options that take their value as the next word. */
+const PHPSTAN_VALUE_OPTIONS = new Set([
+  "--memory-limit",
+  "--error-format",
+  "--autoload-file",
+  "-a",
+  "--tmp-file",
+  "--instead-of",
+]);
+
+/**
+ * What in a command narrows a PHPStan analysis: `--level`, `-l`, `-c` and `--configuration`, and
+ * paths after `analyse`. An empty list for a command that does not run `phpstan analyse`.
+ *
+ * @param {string} command
+ * @returns {string[]}
+ */
+export function phpstanNarrowing(command) {
+  const words = splitCommandWords(command);
+  const binary = words.findIndex((word) => /(?:^|[\\/])phpstan(?:\.phar)?$/.test(word));
+  if (binary === -1) return [];
+  const verb = words.findIndex(
+    (word, index) => index > binary && (word === "analyse" || word === "analyze"),
+  );
+  if (verb === -1) return [];
+  const problems = [];
+  for (let index = verb + 1; index < words.length; index += 1) {
+    const word = words[index];
+    if (word === "--") {
+      problems.push(...words.slice(index + 1).map((rest) => `the path ${rest}`));
+      break;
+    }
+    if (word === "--level" || word.startsWith("--level=") || /^-l/.test(word)) {
+      problems.push(`${word.split("=")[0].replace(/^-l.+$/, "-l")}`);
+      if (word === "--level" || word === "-l") index += 1;
+    } else if (word === "--configuration" || word.startsWith("--configuration=")) {
+      problems.push("--configuration");
+      if (word === "--configuration") index += 1;
+    } else if (/^-c/.test(word)) {
+      problems.push("-c");
+      if (word === "-c") index += 1;
+    } else if (PHPSTAN_VALUE_OPTIONS.has(word)) {
+      index += 1;
+    } else if (word.startsWith("-") || /^@(?:no_)?additional_args$/.test(word)) {
+      continue;
+    } else if (/^(?:&&|\|\||;|\||>|2>|<)$/.test(word)) {
+      break;
+    } else {
+      problems.push(`the path ${word}`);
+    }
+  }
+  return problems;
+}
+
+/**
+ * Runs PHPStan's `dump-parameters` in an app and returns the effective, merged parameters, or
+ * the reason it could not.
+ *
+ * @param {string} appAbs
+ * @returns {{ parameters: Record<string, unknown>, config: string | null } | { error: string }}
+ */
+function phpstanParameters(appAbs) {
+  if (!fs.existsSync(path.join(appAbs, "vendor", "bin", "phpstan"))) {
+    return {
+      error:
+        "PHPStan is not installed (vendor/bin/phpstan is missing); run composer install so " +
+        "the effective configuration can be read",
+    };
+  }
+  const php = process.env.PHP_BINARY || "php";
+  const result = spawnSync(
+    php,
+    ["vendor/bin/phpstan", "dump-parameters", "--json", "--no-interaction"],
+    {
+      cwd: appAbs,
+      encoding: "utf8",
+      timeout: LARAVEL_TOOL_TIMEOUT_MS,
+      windowsHide: true,
+      maxBuffer: 64 * 1024 * 1024,
+      stdio: ["ignore", "pipe", "pipe"],
+    },
+  );
+  if (result.error) {
+    return {
+      error: `could not run ${php} vendor/bin/phpstan dump-parameters (${result.error.code})`,
+    };
+  }
+  const note = /Using configuration file (.+?)\.?\s*$/m.exec(result.stderr ?? "");
+  if (result.status !== 0) {
+    const reason = (result.stderr ?? "")
+      .split("\n")
+      .map((line) => line.trim())
+      .filter((line) => line !== "" && !line.startsWith("Note: "));
+    return {
+      error: `PHPStan could not read its configuration: ${reason.slice(0, 3).join(" ") || `exit ${result.status}`}`,
+    };
+  }
+  try {
+    const parameters = JSON.parse(result.stdout);
+    if (!isPlainObject(parameters)) throw new Error("not an object");
+    return { parameters, config: note ? note[1] : null };
+  } catch {
+    return { error: "PHPStan's dump-parameters did not print JSON" };
+  }
+}
+
+/** The rule's allowlist entries that are in force today, each with its line. */
+function activeAllowlistEntries(root, ruleId, today) {
+  const rel = `${allowlistsDirOf(root)}/${ruleId}.json`;
+  const read = readProjectJson(root, rel, "allowlist");
+  const value = read.document?.value;
+  if (!isPlainObject(value) || !Array.isArray(value.entries)) return { path: rel, entries: [] };
+  const entries = [];
+  value.entries.forEach((entry, index) => {
+    if (!isPlainObject(entry) || typeof entry.match !== "string") return;
+    if (typeof entry.expires !== "string" || !isCalendarDate(entry.expires)) return;
+    if (entry.expires < today) return;
+    entries.push({ match: entry.match, line: lineOf(read.document.lines, `/entries/${index}`) });
+  });
+  return { path: rel, entries };
+}
+
+/** A path PHPStan reports (absolute, maybe a glob) relative to the project root, with `/`. */
+function projectPath(root, absolute) {
+  const rel = path.relative(root, absolute).split(path.sep).join("/");
+  return rel === "" ? "." : rel;
+}
+
+function phpstanLevelValue(level) {
+  if (level === "max") return Number.POSITIVE_INFINITY;
+  if (typeof level === "number") return level;
+  if (typeof level === "string" && /^\d+$/.test(level)) return Number(level);
+  return null;
+}
+
+/** Every exclusion of PHPStan's excludePaths, in its list or its analyse/analyseAndScan form. */
+function excludedPaths(exclude) {
+  const excluded = [];
+  if (Array.isArray(exclude)) excluded.push(...exclude);
+  else if (isPlainObject(exclude)) {
+    for (const list of Object.values(exclude)) if (Array.isArray(list)) excluded.push(...list);
+  }
+  return [...new Set(excluded.filter((item) => typeof item === "string"))];
+}
+
+/** The directories Symfony Finder's ignoreVCS() leaves out besides the dot directories. */
+const PHPSTAN_VCS_DIRECTORIES = new Set(["_svn", "CVS", "_darcs"]);
+
+/**
+ * PHP's fnmatch() as PHPStan calls it on an exclusion: no flags on POSIX, so `*` and `?` also
+ * match `/` and a backslash escapes; FNM_NOESCAPE and FNM_CASEFOLD on Windows.
+ */
+function fnmatchRegExp(pattern, windows) {
+  const literal = (char) => char.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
+  let source = "";
+  for (let index = 0; index < pattern.length; index += 1) {
+    const char = pattern[index];
+    if (char === "*") source += "[\\s\\S]*";
+    else if (char === "?") source += "[\\s\\S]";
+    else if (char === "\\" && !windows && index + 1 < pattern.length) {
+      index += 1;
+      source += literal(pattern[index]);
+    } else if (char === "[") {
+      let start = index + 1;
+      if (pattern[start] === "!" || pattern[start] === "^") start += 1;
+      if (pattern[start] === "]") start += 1;
+      const close = pattern.indexOf("]", start);
+      if (close === -1) {
+        source += "\\[";
+        continue;
+      }
+      let body = pattern.slice(index + 1, close);
+      const negate = body.startsWith("!") || body.startsWith("^");
+      if (negate) body = body.slice(1);
+      source += `[${negate ? "^" : ""}${body.replace(/[\\\]^]/g, "\\$&")}]`;
+      index = close;
+    } else source += literal(char);
+  }
+  return new RegExp(`^${source}$`, windows ? "i" : "");
+}
+
+/**
+ * PHPStan's FileExcluder: an exclusion with `*`, `?`, `[` or `]` is an fnmatch() pattern, an
+ * existing file excludes itself, an existing directory every file under it, and anything else
+ * nothing. Returns the test for a file and the directories a walk can skip.
+ */
+function phpstanExcluder(excludes) {
+  const windows = process.platform === "win32";
+  const normalize = (entry) => (windows ? entry.replaceAll("\\", "/") : entry);
+  const files = new Set();
+  const dirs = [];
+  const patterns = [];
+  for (const entry of excludes) {
+    const trailing = /[\\/]$/.test(entry);
+    let resolved = normalize(path.resolve(entry));
+    if (trailing && !resolved.endsWith("/")) resolved += "/";
+    if (/[*?[\]]/.test(resolved)) {
+      patterns.push(fnmatchRegExp(resolved, windows));
+      continue;
+    }
+    let stat = null;
+    try {
+      stat = fs.statSync(resolved);
+    } catch {
+      continue;
+    }
+    if (stat.isFile()) files.add(resolved);
+    else if (stat.isDirectory()) dirs.push(resolved.endsWith("/") ? resolved : `${resolved}/`);
+  }
+  return {
+    file(fileAbs) {
+      const file = normalize(fileAbs);
+      return (
+        files.has(file) ||
+        dirs.some((dir) => file.startsWith(dir)) ||
+        patterns.some((pattern) => pattern.test(file))
+      );
+    },
+    dir(dirAbs) {
+      const dir = `${normalize(dirAbs)}/`;
+      return dirs.some((prefix) => dir.startsWith(prefix));
+    },
+  };
+}
+
+/**
+ * The files PHPStan analyses, found the way its FileFinder finds them: a path that is a file
+ * counts whatever its extension; a directory is walked for the configured file extensions,
+ * following symbolic links (a link back into its own walk ends there) and leaving out dot files and
+ * VCS directories; then the analyse exclusions apply. A directory it cannot list is returned, so
+ * the caller can fail on it.
+ */
+function phpstanAnalysedFiles(paths, excludes, extensions) {
+  const excluder = phpstanExcluder(excludes);
+  const suffixes = extensions.map((extension) => `.${extension}`);
+  const files = new Set();
+  const unreadable = [];
+  let truncated = false;
+  const add = (file) => {
+    if (excluder.file(file) || files.has(file)) return;
+    if (files.size >= MAX_PHP_SCAN_FILES) truncated = true;
+    else files.add(file);
+  };
+  for (const entry of paths) {
+    const start = path.resolve(entry);
+    let stat;
+    try {
+      stat = fs.statSync(start);
+    } catch {
+      continue;
+    }
+    if (stat.isFile()) {
+      add(start);
+      continue;
+    }
+    const stack = [{ dir: start, ancestors: new Set() }];
+    while (stack.length > 0 && !truncated) {
+      const { dir, ancestors } = stack.pop();
+      let real;
+      let listing;
+      try {
+        real = fs.realpathSync(dir);
+        if (ancestors.has(real)) continue;
+        listing = fs.readdirSync(dir, { withFileTypes: true });
+      } catch {
+        unreadable.push(dir);
+        continue;
+      }
+      const within = new Set(ancestors).add(real);
+      for (const item of listing) {
+        if (item.name.startsWith(".") || PHPSTAN_VCS_DIRECTORIES.has(item.name)) continue;
+        const full = path.join(dir, item.name);
+        let kind = item;
+        if (item.isSymbolicLink()) {
+          try {
+            kind = fs.statSync(full);
+          } catch {
+            continue;
+          }
+        }
+        if (kind.isDirectory()) {
+          if (!excluder.dir(full)) stack.push({ dir: full, ancestors: within });
+        } else if (suffixes.some((suffix) => item.name.endsWith(suffix))) {
+          add(full);
+        }
+      }
+    }
+  }
+  return { files: [...files].sort(), truncated, unreadable: unreadable.sort() };
+}
+
+/** Root-relative PHP files under `dirAbs`, skipping vendor and generated directories. */
+function phpFilesUnder(root, dirAbs) {
+  const files = [];
+  let truncated = false;
+  const stack = [dirAbs];
+  while (stack.length > 0) {
+    const dir = stack.pop();
+    let listing;
+    try {
+      listing = fs.readdirSync(dir, { withFileTypes: true });
+    } catch {
+      continue;
+    }
+    for (const entry of listing) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        const rel = projectPath(root, full);
+        if (!PHP_SCAN_PRUNED.has(entry.name) && !rel.endsWith("bootstrap/cache")) stack.push(full);
+      } else if (entry.isFile() && entry.name.endsWith(".php")) {
+        if (files.length >= MAX_PHP_SCAN_FILES) {
+          truncated = true;
+          break;
+        }
+        files.push(full);
+      }
+    }
+  }
+  return { files: files.sort(), truncated };
+}
+
+/**
+ * check-phpstan-config (BE-004, BE-098): reads each Laravel app's effective PHPStan parameters
+ * with `phpstan dump-parameters`, so a local phpstan.neon that overrides phpstan.neon.dist is
+ * read too. `floor` fails when the level is below `rules.BE-004.minLevel` (8 by default), when
+ * app, database, routes or tests is not analysed, when an exclusion has no allowlist entry in
+ * force (an entry that excuses no exclusion fails too), when reportUnmatchedIgnoredErrors is off,
+ * and when the composer analyse script passes --level, -l, -c, --configuration or paths.
+ * `ignore-comments` fails when reportIgnoresWithoutComments is off and on each
+ * `@phpstan-ignore-line` or `@phpstan-ignore-next-line` in an analysed PHP file; a scan it cannot
+ * finish fails too. Tests pass their own `dump` in place of PHPStan.
+ *
+ * @param {{ root: string, subCheck?: string | null, today?: string,
+ *   dump?: (appAbs: string) => ReturnType<typeof phpstanParameters> }} options
+ * @returns {CheckResult}
+ */
+export function checkPhpstanConfig({
+  root,
+  subCheck = null,
+  today = todayUtc(),
+  dump = phpstanParameters,
+}) {
+  const check = "check-phpstan-config";
+  const subChecks = selectSubChecks(check, PHPSTAN_CONFIG_SUB_CHECKS, subCheck);
+  const findings = [];
+  const apps = laravelAppDirs(root);
+  const minLevel = manifestRuleOption(root, "BE-004", "minLevel");
+  const details = { minLevel, apps: [] };
+  const allowlist = activeAllowlistEntries(root, "BE-004", today);
+  const used = new Set();
+  for (const app of apps) {
+    const appAbs = path.join(root, ...app.split("/"));
+    const composerJson = inDir(app, "composer.json");
+    const read = dump(appAbs);
+    if ("error" in read) {
+      for (const sub of subChecks) {
+        findings.push({ id: `${check}:${sub}`, path: composerJson, line: 1, message: read.error });
+      }
+      continue;
+    }
+    const { parameters } = read;
+    const config = read.config
+      ? projectPath(root, read.config)
+      : firstFile(root, app, PHPSTAN_CONFIG_FILES);
+    const configText = config
+      ? (readSmallText(path.join(root, ...config.split("/")), MAX_TEXT_BYTES) ?? "")
+      : "";
+    const where = config ?? composerJson;
+    const lineOfKey = (key) => lineMatching(configText, new RegExp(`^\\s*${key}\\s*:`));
+    const paths = Array.isArray(parameters.paths)
+      ? parameters.paths.filter((entry) => typeof entry === "string")
+      : [];
+    details.apps.push({ app, config, level: parameters.level ?? null, paths: paths.length });
+
+    if (subChecks.includes("floor")) {
+      const id = `${check}:floor`;
+      const level = phpstanLevelValue(parameters.level);
+      if (level === null) {
+        findings.push({
+          id,
+          path: where,
+          line: lineOfKey("level"),
+          message: `sets no PHPStan level; set level ${minLevel} or higher (rules.BE-004.minLevel)`,
+        });
+      } else if (level < minLevel) {
+        findings.push({
+          id,
+          path: where,
+          line: lineOfKey("level"),
+          message:
+            `level ${parameters.level} is below the floor ${minLevel} (rules.BE-004.minLevel); ` +
+            "the level only rises: fix the errors, or move them into the baseline",
+        });
+      }
+      for (const dir of PHPSTAN_REQUIRED_DIRS) {
+        const dirAbs = path.join(appAbs, dir);
+        if (!fs.existsSync(dirAbs)) continue;
+        const covered = paths.some((entry) => {
+          const relative = path.relative(path.resolve(entry), dirAbs);
+          return relative === "" || (!relative.startsWith("..") && !path.isAbsolute(relative));
+        });
+        if (!covered) {
+          findings.push({
+            id,
+            path: where,
+            line: lineOfKey("paths"),
+            message: `does not analyse ${inDir(app, dir)}; list ${dir} under paths`,
+          });
+        }
+      }
+      for (const entry of excludedPaths(parameters.excludePaths)) {
+        const match = projectPath(root, path.resolve(entry));
+        const excuse = allowlist.entries.find((candidate) => candidate.match === match);
+        if (excuse) {
+          used.add(excuse.match);
+          continue;
+        }
+        findings.push({
+          id,
+          path: where,
+          line: lineOfKey("excludePaths"),
+          message:
+            `excludes ${match} from the analysis without an allowlist entry in force; add a ` +
+            `dated entry whose match is "${match}" to ${allowlist.path}, or analyse it`,
+        });
+      }
+      if (parameters.reportUnmatchedIgnoredErrors !== true) {
+        findings.push({
+          id,
+          path: where,
+          line: lineOfKey("reportUnmatchedIgnoredErrors"),
+          message:
+            "turns reportUnmatchedIgnoredErrors off, so a baseline entry that no longer matches " +
+            "stays; set it to true",
+        });
+      }
+      const composer = readProjectJson(root, composerJson, id);
+      findings.push(...composer.findings);
+      const scripts = isPlainObject(composer.document?.value?.scripts)
+        ? composer.document.value.scripts
+        : {};
+      for (const { command, pointer } of composerScriptCommands(scripts, "analyse")) {
+        const narrowing = phpstanNarrowing(command);
+        if (narrowing.length === 0) continue;
+        findings.push({
+          id,
+          path: composerJson,
+          line: lineOf(composer.document.lines, pointer),
+          message:
+            `the analyse script passes ${narrowing.join(", ")} to PHPStan, which overrides the ` +
+            `configuration the floor reads; set them in ${config ?? "phpstan.neon.dist"} instead`,
+        });
+      }
+    }
+
+    if (subChecks.includes("ignore-comments")) {
+      const id = `${check}:ignore-comments`;
+      if (parameters.reportIgnoresWithoutComments !== true) {
+        findings.push({
+          id,
+          path: where,
+          line: lineOfKey("reportIgnoresWithoutComments"),
+          message:
+            "turns reportIgnoresWithoutComments off, so an inline ignore needs no reason; set it " +
+            "to true",
+        });
+      }
+      const extensions = Array.isArray(parameters.fileExtensions)
+        ? parameters.fileExtensions.filter((item) => typeof item === "string" && item !== "")
+        : [];
+      const scan = phpstanAnalysedFiles(
+        paths,
+        excludedPaths(parameters.excludePaths),
+        extensions.length > 0 ? extensions : ["php"],
+      );
+      if (scan.truncated) {
+        findings.push({
+          id,
+          path: where,
+          line: lineOfKey("paths"),
+          message: `analyses more than ${MAX_PHP_SCAN_FILES} files, so the scan for ignore comments stopped`,
+        });
+      }
+      for (const dir of scan.unreadable) {
+        findings.push({
+          id,
+          path: projectPath(root, dir),
+          line: 1,
+          message: "cannot be listed, so it was not scanned for ignore comments",
+        });
+      }
+      for (const file of scan.files) {
+        const text = readSmallText(file, MAX_PHP_SCAN_BYTES);
+        if (text === null) {
+          findings.push({
+            id,
+            path: projectPath(root, file),
+            line: 1,
+            message: "cannot be read, so it was not scanned for ignore comments",
+          });
+          continue;
+        }
+        text.split("\n").forEach((line, index) => {
+          const legacy = /@phpstan-ignore-(?:next-)?line\b/.exec(line);
+          if (!legacy) return;
+          findings.push({
+            id,
+            path: projectPath(root, file),
+            line: index + 1,
+            message:
+              `${legacy[0]} ignores every error on the line without naming one; write ` +
+              "@phpstan-ignore <identifier> (<reason>) instead",
+          });
+        });
+      }
+    }
+  }
+  if (subChecks.includes("floor")) {
+    for (const entry of allowlist.entries) {
+      if (used.has(entry.match)) continue;
+      findings.push({
+        id: `${check}:floor`,
+        path: allowlist.path,
+        line: entry.line,
+        message: `the entry for "${entry.match}" excuses no exclusion; remove it`,
+      });
+    }
+  }
+  const sorted = sortFindings(findings);
+  const scope = subCheck === null ? check : `${check}:${subCheck}`;
+  let summary;
+  if (apps.length === 0) summary = `${scope}: no Laravel app; nothing to check`;
+  else if (sorted.length > 0) summary = `${scope}: ${plural(sorted.length, "problem")}`;
+  else summary = `${scope}: the PHPStan floor holds in ${plural(apps.length, "Laravel app")}`;
+  return { findings: sorted, summary, details };
+}
+
+// ----- check-baselines -----------------------------------------------------------------------
+
+/** Width of a line's leading whitespace, a tab counting four. */
+function indentWidth(line) {
+  let width = 0;
+  for (const char of line) {
+    if (char === " ") width += 1;
+    else if (char === "\t") width += 4;
+    else break;
+  }
+  return width;
+}
+
+/**
+ * The items of a NEON list under `key:` (block form `- item`, or an inline `[a, b]`), each with
+ * its text and 1-based line. Enough of NEON for `includes` and `ignoreErrors`.
+ *
+ * @param {string} text
+ * @param {string} key
+ * @returns {Array<{ text: string, line: number }>}
+ */
+export function neonListItems(text, key) {
+  const lines = text.split(/\r?\n/);
+  const items = [];
+  const keyPattern = new RegExp(`^[ \\t]*${key}:[ \\t]*(.*?)[ \\t]*(?:#.*)?$`);
+  for (let index = 0; index < lines.length; index += 1) {
+    const match = keyPattern.exec(lines[index]);
+    if (!match) continue;
+    const inline = /^\[(.*)\]$/.exec(match[1]);
+    if (inline) {
+      for (const part of inline[1].split(",")) {
+        if (part.trim() !== "") items.push({ text: part.trim(), line: index + 1 });
+      }
+      continue;
+    }
+    if (match[1] !== "") continue;
+    const indent = indentWidth(lines[index]);
+    let itemIndent = null;
+    let current = null;
+    for (let next = index + 1; next < lines.length; next += 1) {
+      const line = lines[next];
+      if (/^\s*(?:#.*)?$/.test(line)) continue;
+      const width = indentWidth(line);
+      if (width <= indent) break;
+      const trimmed = line.trim();
+      if (/^-(?:\s|$)/.test(trimmed) && (itemIndent === null || width === itemIndent)) {
+        itemIndent = width;
+        current = { text: trimmed.slice(1).trim(), line: next + 1 };
+        items.push(current);
+      } else if (current !== null) {
+        current.text += `\n${trimmed}`;
+      }
+    }
+  }
+  return items;
+}
+
+/** The errors an ignoreErrors item ignores: its `count`, or null when it has none. */
+function ignoreItemCount(text) {
+  const match = /(?:^|[\n{,]\s*)count\s*:\s*(\d+)/.exec(text);
+  return match ? Number(match[1]) : null;
+}
+
+/** A NEON include path without quotes and comments. */
+function neonIncludePath(text) {
+  return text
+    .replace(/\s+#.*$/, "")
+    .trim()
+    .replace(/^(['"])(.*)\1$/, "$2");
+}
+
+function gitRun(root, args) {
+  const result = spawnSync("git", args, {
+    cwd: root,
+    encoding: "utf8",
+    timeout: LARAVEL_TOOL_TIMEOUT_MS,
+    windowsHide: true,
+    maxBuffer: 256 * 1024 * 1024,
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  return {
+    ok: !result.error && result.status === 0,
+    status: result.error ? null : result.status,
+    stdout: result.stdout ?? "",
+    stderr: result.stderr ?? "",
+  };
+}
+
+/**
+ * Where the budget is read: the working tree, or a commit (`rev`). In a git work tree the inline
+ * ignores are counted with `git grep`, so files .gitignore keeps out are not counted.
+ */
+function budgetSource(root, rev, useGit) {
+  return {
+    rev,
+    read(rel) {
+      if (rev === null) return readSmallText(path.join(root, ...rel.split("/")), MAX_TEXT_BYTES);
+      const shown = gitRun(root, ["show", `${rev}:./${rel}`]);
+      return shown.ok ? shown.stdout : null;
+    },
+    /** Lines with an inline ignore, per root-relative PHP file under `app`. */
+    inlineIgnores(app) {
+      const counts = new Map();
+      const keep = (rel) =>
+        rel.endsWith(".php") &&
+        !rel.split("/").some((part) => PHP_SCAN_PRUNED.has(part)) &&
+        !rel.includes("bootstrap/cache/");
+      if (rev === null && !useGit) {
+        const appAbs = path.join(root, ...app.split("/"));
+        for (const file of phpFilesUnder(root, appAbs).files) {
+          const text = readSmallText(file, MAX_TEXT_BYTES) ?? "";
+          const lines = text.split("\n").filter((line) => line.includes("@phpstan-ignore")).length;
+          if (lines > 0) counts.set(projectPath(root, file), lines);
+        }
+        return counts;
+      }
+      const args = ["grep", "-c", "-I", "--no-color", "-F", "-e", "@phpstan-ignore"];
+      if (rev === null) args.push("--untracked");
+      else args.push(rev);
+      args.push("--", app === "." ? "." : app);
+      const run = gitRun(root, args);
+      if (run.status !== 0 && run.status !== 1) {
+        throw new UsageError(`git grep failed: ${run.stderr.trim().split("\n")[0]}`);
+      }
+      for (const line of run.stdout.split("\n")) {
+        const text = rev === null ? line : line.slice(rev.length + 1);
+        const split = text.lastIndexOf(":");
+        if (split === -1) continue;
+        const rel = text.slice(0, split);
+        if (keep(rel)) counts.set(rel, Number(text.slice(split + 1)));
+      }
+      return counts;
+    },
+  };
+}
+
+/**
+ * An app's PHPStan error budget at a source: the configuration PHPStan picks and the files it
+ * includes from inside the app (not vendor), each `ignoreErrors` item counting its `count` (or one
+ * without), and every line of an app PHP file with `@phpstan-ignore`.
+ */
+function phpstanBudget(root, app, source) {
+  const config = PHPSTAN_CONFIG_FILES.map((name) => inDir(app, name)).find(
+    (rel) => source.read(rel) !== null,
+  );
+  if (config === undefined) return null;
+  const budget = { config, baseline: 0, ignoreErrors: 0, inline: 0, uncounted: [], files: [] };
+  const queue = [config];
+  const seen = new Set();
+  const appAbs = path.join(root, ...app.split("/"));
+  while (queue.length > 0) {
+    const rel = queue.shift();
+    if (seen.has(rel)) continue;
+    seen.add(rel);
+    const text = source.read(rel);
+    if (text === null) continue;
+    budget.files.push(rel);
+    const isBaseline = /baseline/i.test(path.posix.basename(rel));
+    if (rel.endsWith(".php")) {
+      const entries = text.split(/\$ignoreErrors\[\]\s*=/).slice(1);
+      for (const entry of entries) {
+        const count = /'count'\s*=>\s*(\d+)/.exec(entry);
+        budget[isBaseline ? "baseline" : "ignoreErrors"] += count ? Number(count[1]) : 1;
+      }
+      continue;
+    }
+    for (const item of neonListItems(text, "ignoreErrors")) {
+      const count = ignoreItemCount(item.text);
+      budget[isBaseline ? "baseline" : "ignoreErrors"] += count ?? 1;
+      if (count === null && isBaseline) budget.uncounted.push({ path: rel, line: item.line });
+    }
+    for (const item of neonListItems(text, "includes")) {
+      const include = neonIncludePath(item.text);
+      // A %parameter% path resolves to no file here, so what it includes is not counted.
+      if (include === "") continue;
+      const target = path.resolve(path.dirname(path.join(root, ...rel.split("/"))), include);
+      const fromApp = path.relative(appAbs, target);
+      if (fromApp.startsWith("..") || path.isAbsolute(fromApp)) continue;
+      if (fromApp.split(path.sep).includes("vendor")) continue;
+      queue.push(projectPath(root, target));
+    }
+  }
+  for (const lines of source.inlineIgnores(app).values()) budget.inline += lines;
+  budget.total = budget.baseline + budget.ignoreErrors + budget.inline;
+  return budget;
+}
+
+function describeBudget(budget) {
+  return (
+    `${budget.total} (baseline ${budget.baseline}, other ignoreErrors ${budget.ignoreErrors}, ` +
+    `inline ignores ${budget.inline})`
+  );
+}
+
+/**
+ * check-baselines (BE-005): the `phpstan` sub-check counts each Laravel app's PHPStan error
+ * budget, the sum of the baseline's `count` entries, the other `ignoreErrors` entries and the
+ * lines with an inline `@phpstan-ignore`, and fails on a baseline entry without a count. It also
+ * fails when the budget grew since `base` (a commit, such as the pull request's base branch), or
+ * without one since the last commit, so `composer check` and the Stop gate catch a baseline grown
+ * in the working tree; outside git it compares nothing. An app with no PHPStan configuration at the
+ * base starts its budget here. `head` reads a commit instead of the working tree.
+ *
+ * @param {{ root: string, subCheck?: string | null, base?: string | null, head?: string | null }} options
+ * @returns {CheckResult}
+ */
+export function checkBaselines({ root, subCheck = null, base = null, head = null }) {
+  const check = "check-baselines";
+  selectSubChecks(check, BASELINE_SUB_CHECKS, subCheck);
+  const id = `${check}:phpstan`;
+  if (head !== null && base === null) throw new UsageError(`${check}: --head needs --base`);
+  for (const rev of [base, head]) {
+    if (rev === null) continue;
+    if (!gitRun(root, ["rev-parse", "--verify", "--quiet", `${rev}^{commit}`]).ok) {
+      throw new UsageError(`${check}: ${rev} is not a commit of the git repository at --root`);
+    }
+  }
+  const since =
+    base ??
+    (gitRun(root, ["rev-parse", "--verify", "--quiet", "HEAD^{commit}"]).ok ? "HEAD" : null);
+  const comparing = since !== null;
+  const headSource = budgetSource(root, head, comparing);
+  const baseSource = comparing ? budgetSource(root, since, true) : null;
+  const findings = [];
+  const apps = laravelAppDirs(root);
+  const details = { base: since, head, apps: [] };
+  for (const app of apps) {
+    const current = phpstanBudget(root, app, headSource);
+    if (current === null) continue;
+    for (const entry of current.uncounted) {
+      findings.push({
+        id,
+        path: entry.path,
+        line: entry.line,
+        message:
+          "this baseline entry has no count, so it ignores the error any number of times; " +
+          "regenerate the baseline with composer baseline:update",
+      });
+    }
+    const previous = baseSource === null ? null : phpstanBudget(root, app, baseSource);
+    details.apps.push({
+      app,
+      head: describeBudget(current),
+      base: previous === null ? null : describeBudget(previous),
+    });
+    if (previous !== null && current.total > previous.total) {
+      findings.push({
+        id,
+        path: current.config,
+        line: 1,
+        message:
+          `the PHPStan error budget grew from ${describeBudget(previous)} at ${since} to ` +
+          `${describeBudget(current)}; fix the new errors instead of ignoring them (the ` +
+          "baseline only shrinks)",
+      });
+    }
+  }
+  const sorted = sortFindings(findings);
+  const scope = subCheck === null ? check : id;
+  let summary;
+  if (details.apps.length === 0) {
+    summary = `${scope}: no Laravel app with a PHPStan configuration; nothing to check`;
+  } else if (sorted.length > 0) {
+    summary = `${scope}: ${plural(sorted.length, "problem")}`;
+  } else {
+    const budgets = details.apps
+      .map((entry) => (entry.app === "." ? entry.head : `${entry.app} ${entry.head}`))
+      .join("; ");
+    const verdict =
+      base !== null
+        ? "no growth since the base"
+        : comparing
+          ? "no growth since the last commit"
+          : "every baseline entry is counted";
+    summary = `${scope}: ${verdict}: ${budgets}`;
+  }
+  return { findings: sorted, summary, details };
+}
+
+// ----- check-security-suites -----------------------------------------------------------------
+
+const PHPUNIT_DISABLE_FLAG = /--do-not-fail-on-(?:incomplete|risky)\b/;
+
+/** The attributes of a PHPUnit configuration's root element, and its line. */
+export function phpunitRootAttributes(text) {
+  const masked = text.replace(/<!--[\s\S]*?-->/g, (comment) => comment.replace(/[^\n]/g, " "));
+  const element = /<phpunit\b([^>]*)>/.exec(masked);
+  if (!element) return null;
+  const attributes = {};
+  for (const match of element[1].matchAll(/([\w:.-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) {
+    attributes[match[1]] = match[2] ?? match[3];
+  }
+  return { attributes, line: lineAt(masked, element.index) };
+}
+
+/** The configuration file a PHPUnit or Pest command names with -c or --configuration, if any. */
+function namedPhpunitConfig(command) {
+  const words = splitCommandWords(command);
+  for (let index = 0; index < words.length; index += 1) {
+    const word = words[index];
+    if (word === "-c" || word === "--configuration") return words[index + 1] ?? null;
+    if (word.startsWith("--configuration=")) return word.slice("--configuration=".length);
+    if (/^-c./.test(word)) return word.slice(2);
+  }
+  return null;
+}
+
+/**
+ * check-security-suites (BE-107): the `runner-flags` sub-check fails unless each Laravel app's
+ * PHPUnit configuration (the one the composer test script names, else phpunit.xml,
+ * phpunit.xml.dist or phpunit.dist.xml) sets failOnIncomplete and failOnRisky on its root
+ * element and the test script passes --fail-on-incomplete, and it fails on --do-not-fail-on-
+ * incomplete or --do-not-fail-on-risky in any composer script or GitHub Actions workflow.
+ *
+ * @param {{ root: string, subCheck?: string | null }} options
+ * @returns {CheckResult}
+ */
+export function checkSecuritySuites({ root, subCheck = null }) {
+  const check = "check-security-suites";
+  selectSubChecks(check, SECURITY_SUITES_SUB_CHECKS, subCheck);
+  const id = `${check}:runner-flags`;
+  const findings = [];
+  const apps = laravelAppDirs(root);
+  for (const app of apps) {
+    const composerJson = inDir(app, "composer.json");
+    const composer = readProjectJson(root, composerJson, id);
+    findings.push(...composer.findings);
+    const scripts = isPlainObject(composer.document?.value?.scripts)
+      ? composer.document.value.scripts
+      : {};
+    const testCommands = composerScriptCommands(scripts, "test");
+    if (!testCommands.some(({ command }) => /(?:^|\s)--fail-on-incomplete\b/.test(command))) {
+      findings.push({
+        id,
+        path: composerJson,
+        line: composer.document ? lineOf(composer.document.lines, "/scripts/test") : 1,
+        message:
+          testCommands.length === 0
+            ? "has no test script; add one that runs the suite with --fail-on-incomplete"
+            : "the test script does not pass --fail-on-incomplete to the test runner",
+      });
+    }
+    for (const [name, value] of Object.entries(scripts)) {
+      const list = Array.isArray(value) ? value : [value];
+      list.forEach((entry, index) => {
+        if (typeof entry !== "string") return;
+        const flag = PHPUNIT_DISABLE_FLAG.exec(entry);
+        if (!flag) return;
+        const pointer = `/scripts/${pointerToken(name)}${Array.isArray(value) ? `/${index}` : ""}`;
+        findings.push({
+          id,
+          path: composerJson,
+          line: lineOf(composer.document.lines, pointer),
+          message: `the ${name} script passes ${flag[0]}, so such a test passes the run`,
+        });
+      });
+    }
+    const named = testCommands.map(({ command }) => namedPhpunitConfig(command)).find(Boolean);
+    const config = named ? inDir(app, named) : firstFile(root, app, PHPUNIT_CONFIG_FILES);
+    if (config === null) {
+      findings.push({
+        id,
+        path: composerJson,
+        line: 1,
+        message: "the app has no phpunit.xml, phpunit.xml.dist or phpunit.dist.xml",
+      });
+      continue;
+    }
+    const text = readSmallText(path.join(root, ...config.split("/")), MAX_TEXT_BYTES);
+    const phpunit = text === null ? null : phpunitRootAttributes(text);
+    if (phpunit === null) {
+      findings.push({
+        id,
+        path: config,
+        line: 1,
+        message: text === null ? "cannot be read" : "has no <phpunit> root element",
+      });
+      continue;
+    }
+    for (const attribute of ["failOnIncomplete", "failOnRisky"]) {
+      const value = phpunit.attributes[attribute];
+      if (typeof value === "string" && value.trim().toLowerCase() === "true") continue;
+      findings.push({
+        id,
+        path: config,
+        line: phpunit.line,
+        message:
+          `the <phpunit> element ${value === undefined ? "does not set" : `sets ${attribute}="${value}" instead of`} ` +
+          `${attribute}="true", so such a test passes the run`,
+      });
+    }
+  }
+  const workflowsDir = path.join(root, ".github", "workflows");
+  let workflows = [];
+  try {
+    workflows = fs
+      .readdirSync(workflowsDir, { withFileTypes: true })
+      .filter((entry) => entry.isFile() && /\.ya?ml$/.test(entry.name))
+      .map((entry) => entry.name)
+      .sort();
+  } catch {
+    // No workflows.
+  }
+  for (const name of workflows) {
+    const rel = `.github/workflows/${name}`;
+    const text = readSmallText(path.join(workflowsDir, name), MAX_TEXT_BYTES) ?? "";
+    text.split("\n").forEach((line, index) => {
+      const flag = PHPUNIT_DISABLE_FLAG.exec(line);
+      if (!flag || /^\s*#/.test(line)) return;
+      findings.push({
+        id,
+        path: rel,
+        line: index + 1,
+        message: `passes ${flag[0]}, so such a test passes the run`,
+      });
+    });
+  }
+  const sorted = sortFindings(findings);
+  const scope = subCheck === null ? check : id;
+  let summary;
+  if (apps.length === 0) summary = `${scope}: no Laravel app; nothing to check`;
+  else if (sorted.length > 0) summary = `${scope}: ${plural(sorted.length, "problem")}`;
+  else
+    summary = `${scope}: incomplete and risky tests fail the run in ${plural(apps.length, "Laravel app")}`;
+  return { findings: sorted, summary, details: { apps, workflows: workflows.length } };
+}
+
+// ---------------------------------------------------------------------------------------------
 // Doctor
 // ---------------------------------------------------------------------------------------------
 
@@ -2686,6 +3843,9 @@ const ROOT_HELP =
   "  --root <dir>    Project root (default: the project that contains .cross-stack/bin/).";
 const JSON_HELP = "  --json          Print a machine-readable report on stdout.";
 const TODAY_HELP = "  --today <date>  Treat <date> (YYYY-MM-DD, UTC) as today.";
+const BASE_HELP =
+  "  --base <rev>    Compare with this commit, such as the pull request's base branch.";
+const HEAD_HELP = "  --head <rev>    Read this commit instead of the working tree (needs --base).";
 
 /**
  * @typedef {object} Command
@@ -2752,6 +3912,74 @@ export const COMMANDS = Object.freeze([
     options: { root: { type: "string" }, json: { type: "boolean" } },
     help: [ROOT_HELP, JSON_HELP],
     run: (values) => checkNextFloor({ root: resolveRoot(values.root) }),
+  },
+  {
+    name: "check-phpstan-config",
+    kind: "check",
+    summary:
+      "Read each Laravel app's effective PHPStan parameters: the level floor, the analysed paths, and the ignore settings.",
+    options: { root: { type: "string" }, json: { type: "boolean" }, today: { type: "string" } },
+    help: [ROOT_HELP, JSON_HELP, TODAY_HELP],
+    positionals: "[sub-check]",
+    subChecks: PHPSTAN_CONFIG_SUB_CHECKS,
+    run: (values, positionals) => {
+      if (positionals.length > 1) {
+        throw new UsageError("check-phpstan-config takes at most one sub-check");
+      }
+      if (values.today !== undefined && !isCalendarDate(values.today)) {
+        throw new UsageError(
+          `--today must be a date in the form YYYY-MM-DD, got "${values.today}"`,
+        );
+      }
+      return checkPhpstanConfig({
+        root: resolveRoot(values.root),
+        subCheck: positionals[0] ?? null,
+        today: values.today,
+      });
+    },
+  },
+  {
+    name: "check-baselines",
+    kind: "check",
+    summary:
+      "Count each tool's error budget (baselines, ignore lists and inline ignores); with --base, fail when it grew.",
+    options: {
+      root: { type: "string" },
+      json: { type: "boolean" },
+      base: { type: "string" },
+      head: { type: "string" },
+    },
+    help: [ROOT_HELP, JSON_HELP, BASE_HELP, HEAD_HELP],
+    positionals: "[sub-check]",
+    subChecks: BASELINE_SUB_CHECKS,
+    run: (values, positionals) => {
+      if (positionals.length > 1)
+        throw new UsageError("check-baselines takes at most one sub-check");
+      return checkBaselines({
+        root: resolveRoot(values.root),
+        subCheck: positionals[0] ?? null,
+        base: values.base ?? null,
+        head: values.head ?? null,
+      });
+    },
+  },
+  {
+    name: "check-security-suites",
+    kind: "check",
+    summary: "Check that the test runners fail the run on the tests that prove nothing.",
+    options: { root: { type: "string" }, json: { type: "boolean" } },
+    help: [ROOT_HELP, JSON_HELP],
+    positionals: "[sub-check]",
+    subChecks: SECURITY_SUITES_SUB_CHECKS,
+    run: (values, positionals) => {
+      if (positionals.length > 1) {
+        throw new UsageError("check-security-suites takes at most one sub-check");
+      }
+      return checkSecuritySuites({
+        root: resolveRoot(values.root),
+        subCheck: positionals[0] ?? null,
+      });
+    },
   },
   {
     name: "detect",
@@ -3269,6 +4497,20 @@ const GENERATED = {
         "type": "object",
         "additionalProperties": false,
         "properties": {
+          "BE-004": {
+            "description": "Options of the PHPStan configuration floor.",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "minLevel": {
+                "description": "The lowest PHPStan level the effective configuration may set: 8, the default, for a project that starts under the Standard, and 6 for an existing project that adopts it with a baseline. Raise it as the project's level rises; it never goes down. level max always meets it.",
+                "type": "integer",
+                "minimum": 6,
+                "maximum": 10,
+                "default": 8
+              }
+            }
+          },
           "SEC-005": {
             "description": "Options of the API authentication rule, which the rate-limit and policy rules also read.",
             "type": "object",

@@ -74,7 +74,7 @@
       "tier": 1,
       "invariant": 7,
       "module": null,
-      "enforcement": "REVIEW",
+      "enforcement": "GUARDED",
       "targetEnforcement": "GUARDED",
       "gate": {
         "kind": "script",
@@ -89,8 +89,8 @@
       "defaultEnabled": true,
       "since": "0.1.0",
       "configurable": ["rules.BE-004.minLevel"],
-      "summary": "The check reads the merged parameters and the composer analyse script, and fails when the level is below the floor for the project type, app, database, routes or tests is not analysed, an exclusion has no dated allowlist entry, reportUnmatchedIgnoredErrors is off, or the script passes --level, -l, -c, --configuration or narrowed paths.",
-      "adoption": "Nothing needed: adopt writes the floor for the project type and keeps an existing configuration that is stricter."
+      "summary": "The check reads the effective parameters with phpstan dump-parameters, a local phpstan.neon included, and the composer analyse script, and fails when the level is below rules.BE-004.minLevel, app, database, routes or tests is not analysed, an exclusion has no dated allowlist entry in force, reportUnmatchedIgnoredErrors is off, or the script passes --level, -l, -c, --configuration or paths.",
+      "adoption": "Allowlist: an existing exclusion gets a dated entry whose match is its path from the project root; adopt sets rules.BE-004.minLevel to 6 for a project adopted with a baseline and keeps an existing configuration that is stricter."
     },
     {
       "id": "BE-005",
@@ -99,7 +99,7 @@
       "tier": 1,
       "invariant": 8,
       "module": null,
-      "enforcement": "REVIEW",
+      "enforcement": "GUARDED",
       "targetEnforcement": "GUARDED",
       "gate": {
         "kind": "script",
@@ -107,14 +107,15 @@
         "discriminator": "phpstan"
       },
       "evasions": [
-        "a change pushed without a pull request, where no base-branch comparison runs",
-        "an existing ignoreErrors pattern broad enough to absorb a new error with the same message"
+        "growth committed before the check runs and pushed without a pull request, since without --base the check compares the working tree only with the last commit",
+        "an existing ignoreErrors pattern broad enough to absorb a new error with the same message",
+        "an ignoreErrors entry in a file the configuration includes from outside the app's directory, or through a %parameter% path"
       ],
       "decision": "0038",
       "defaultEnabled": true,
       "since": "0.1.0",
       "configurable": [],
-      "summary": "The check counts every baseline entry, failing on one without a count, every ignoreErrors entry in the effective configuration and every inline ignore, and fails when the total exceeds the base branch's in pull-request CI; the sanctioned baseline:update script regenerates the baseline and fails if the total grew.",
+      "summary": "The check sums the baseline's counts, failing on an entry without one, the other ignoreErrors entries of the configuration and the files it includes from the app, and the lines with an inline @phpstan-ignore; with --base in pull-request CI it fails when the total exceeds the base's, and baseline:update regenerates the baseline and fails if the total grew since the last commit.",
       "adoption": "Baseline: adopt generates the baseline with --allow-empty-baseline, and only baseline:update rewrites it afterwards."
     },
     {
@@ -2018,7 +2019,7 @@
       "tier": 1,
       "invariant": 8,
       "module": null,
-      "enforcement": "REVIEW",
+      "enforcement": "FORCED",
       "targetEnforcement": "FORCED",
       "gate": {
         "kind": "script",
@@ -2030,7 +2031,7 @@
       "defaultEnabled": true,
       "since": "0.1.0",
       "configurable": [],
-      "summary": "The check fails when the effective configuration does not set reportIgnoresWithoutComments: true, so PHPStan rejects an ignore without a reason, and when a @phpstan-ignore-line or @phpstan-ignore-next-line comment without an identifier appears.",
+      "summary": "The check reads the effective parameters and fails when reportIgnoresWithoutComments is not true, so PHPStan rejects an ignore without a reason, and on every @phpstan-ignore-line or @phpstan-ignore-next-line, which names no identifier, in a file PHPStan analyses, found as PHPStan finds it; a scan it cannot finish fails too.",
       "adoption": "Baseline: existing undescribed ignores become baseline entries that only shrink."
     },
     {
@@ -2223,7 +2224,7 @@
       "tier": 1,
       "invariant": 8,
       "module": null,
-      "enforcement": "REVIEW",
+      "enforcement": "GUARDED",
       "targetEnforcement": "GUARDED",
       "gate": {
         "kind": "script",
@@ -2238,7 +2239,7 @@
       "defaultEnabled": true,
       "since": "0.1.0",
       "configurable": [],
-      "summary": "The check fails unless the root phpunit element sets failOnIncomplete=\"true\" and failOnRisky=\"true\" and the test script passes --fail-on-incomplete, and it fails on --do-not-fail-on-incomplete or --do-not-fail-on-risky in the composer scripts and shipped workflows, while failOnSkipped stays off for legitimate environment skips.",
+      "summary": "The check fails unless the PHPUnit configuration the test script names (else phpunit.xml, .xml.dist or .dist.xml) sets failOnIncomplete=\"true\" and failOnRisky=\"true\" and the test script passes --fail-on-incomplete, and on --do-not-fail-on-incomplete or --do-not-fail-on-risky in a composer script or GitHub Actions workflow; failOnSkipped stays off for environment skips.",
       "adoption": "Nothing needed: adopt merges both attributes into phpunit.xml and the flag into the test script."
     },
     {

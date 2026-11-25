@@ -190,6 +190,28 @@ Security. A release renames that section to the version and its date.
 - A `kit` field in a fixture host's `host.json`: kit files that the fixture runner copies into
   every work directory after the host's own, so fixture runs use the files the kit ships. The
   fingerprint of each result covers the whole kit directory the host copies from.
+- Three Laravel checks in the project tool, which the Laravel kit's new `composer standard` script
+  runs inside `check` and `check:fast` (not installed by `adopt` yet):
+  - `check-phpstan-config` reads PHPStan's effective parameters with `phpstan dump-parameters`, so
+    a local `phpstan.neon` counts. Its `floor` sub-check (BE-004) fails a level below
+    `rules.BE-004.minLevel`, an unanalysed `app`, `database`, `routes` or `tests`, an exclusion
+    without a dated entry in `.cross-stack/allowlists/BE-004.json`, `reportUnmatchedIgnoredErrors`
+    off, and an analyse script that passes a level, a configuration or paths. Its
+    `ignore-comments` sub-check (BE-098) fails `reportIgnoresWithoutComments` off and each
+    `@phpstan-ignore-line` or `@phpstan-ignore-next-line` in an analysed file.
+  - `check-baselines phpstan` (BE-005) counts the error budget: the baseline's counts, the other
+    `ignoreErrors` entries and the inline `@phpstan-ignore` lines. It fails a baseline entry
+    without a count, and a budget that grew since `--base` or, without it, since the last commit.
+    The kit's `composer baseline:update` regenerates the baseline and runs it.
+  - `check-security-suites runner-flags` (BE-107) fails a PHPUnit configuration without
+    `failOnIncomplete="true"` and `failOnRisky="true"`, a test script without
+    `--fail-on-incomplete`, and a `--do-not-fail-on-incomplete` or `--do-not-fail-on-risky` flag in
+    a Composer script or a GitHub Actions workflow.
+
+  The manifest schema gains `rules.BE-004.minLevel` (6 to 10, default 8). Gate presence reads a
+  kit's `composer.merge.json` as a check chain, and the laravel fixture host runs `script` gates
+  with its PHP and `vendor/`.
+
 - `.gitleaks.toml`, which the pre-commit hook and CI load: gitleaks' default rules, with one
   allowlist for the SHA-256 values in the generated template-hash manifests, which the generic
   API-key rule reads as keys when a template's name contains a word like auth. A value there that
@@ -240,6 +262,13 @@ Security. A release renames that section to the version and its date.
   whose table the test database lacks, a nested server-owned field, and routes that the tests do not
   register. An existing project names its server-owned columns, or gives a route or a model a dated
   entry in `.cross-stack/allowlists/SEC-014.json`.
+- Promoted: `BE-098` (FORCED), `BE-004`, `BE-005` and `BE-107` (GUARDED). An existing project
+  starts at level 6 with its errors in a counted baseline (`rules.BE-004.minLevel` 6), gives each
+  PHPStan exclusion it keeps a dated entry in `.cross-stack/allowlists/BE-004.json`, rewrites each
+  `@phpstan-ignore-line` and `@phpstan-ignore-next-line` as `@phpstan-ignore <identifier>
+(<reason>)`, and fixes or marks the tests that were incomplete or risky. BE-005 lists a third
+  evasion: an `ignoreErrors` entry in a file included from outside the app, or through a
+  `%parameter%` path, is not counted.
 - SEC-005 (authentication on API routes) now targets GUARDED instead of FORCED: no route-table test
   sees a route registered only outside the tests or an API route outside both the api group and
   `api/`, and its 401 check sends one request. Its summary and adoption note describe the gate that

@@ -354,12 +354,19 @@ and any-format answers. It raises no HTTP exception, so it misses the two leaks 
 
 ## Status
 
-Eleven rules in this file have gates, Pest tests and PHPStan rules that the Laravel kit ships: BE-001
-is FORCED, and SEC-001, SEC-002, SEC-003, SEC-004, SEC-005, SEC-006, SEC-012, SEC-013, SEC-014 and
-I18N-009 are GUARDED, with the known
-evasions that `node "${CLAUDE_PLUGIN_ROOT}/scripts/rules.mjs" show <ID>` lists. A gate enforces its rule only in
-a project that has its test or PHPStan rule, and `adopt` does not install the Laravel kit yet: check
-for the gate before calling a rule enforced, and review the evasions by hand. The other rules here are REVIEW
+Fifteen rules in this file have gates that the Laravel kit ships, as Pest tests, PHPStan rules and
+project-tool checks: BE-001 and BE-098 are FORCED, and SEC-001, SEC-002, SEC-003, SEC-004, SEC-005,
+SEC-006, SEC-012, SEC-013, SEC-014, I18N-009, BE-004, BE-005 and BE-107 are GUARDED, with the known
+evasions that `node "${CLAUDE_PLUGIN_ROOT}/scripts/rules.mjs" show <ID>` lists. BE-004, BE-005,
+BE-098 and BE-107 are checks of `.cross-stack/bin/cross-stack.mjs`, which the kit's `composer
+standard` script runs inside `composer check`: `check-phpstan-config` (the level floor, the analysed
+paths and exclusions, and ignore comments), `check-baselines phpstan` (the error budget, baseline and
+inline ignores together, never grows since the last commit, or since the base branch when CI passes
+`--base`) and `check-security-suites runner-flags` (incomplete and risky tests
+fail the run). Regenerate a baseline with `composer baseline:update`, never by hand. A gate enforces
+its rule only in a project that has its test, PHPStan rule or check, and `adopt` does not install
+the Laravel kit yet: check for the gate before calling a rule enforced, and review the evasions by
+hand. The other rules here are REVIEW
 guidance: apply them when writing and reviewing code, and do not describe them as enforced by a
 gate. Their Pest tests, custom PHPStan rules, reflection meta-tests and CI steps arrive in later
 0.x releases; until then the hooks and the project's own Pint, Larastan and Pest runs are the only

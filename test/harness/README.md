@@ -180,9 +180,9 @@ that way: run Node tools as `{node} node_modules/<pkg>/<bin>.js` and PHP tools a
 | `repo`    | A scratch git repository with an initial commit, for repository-level gates: workflows, CODEOWNERS, hook configuration, commit ranges (`base`/`head`). |
 | `node`    | A plain Node.js project with no dependencies, for `script` gates.                                                                                      |
 | `hook`    | An empty project for `hook` gates: the plugin's real hook entry point runs on the work directory with the fixture's hook input.                        |
-| `laravel` | A Laravel 13 JSON API with Pest 5, Larastan and Pint, for `pest` gates (see [the Laravel host](#the-laravel-host)).                                    |
+| `laravel` | A Laravel 13 JSON API with Pest 5, Larastan and Pint, for `pest` and `script` gates (see [the Laravel host](#the-laravel-host)).                       |
 
-`repo` and `node` run `script` gates through the kit's dependency-free binary, named by the `kitBin`
+`repo`, `node` and `laravel` run `script` gates through the kit's dependency-free binary, named by the `kitBin`
 variable (default: `plugins/cross-stack-standard/templates/shared/cross-stack/bin/cross-stack.mjs`,
 the file `adopt` copies to `.cross-stack/bin/` in a project). Point it at another build with
 `--var kitBin=/abs/path/cross-stack.mjs`. The calling convention the binary must accept:
@@ -282,8 +282,9 @@ Faker. `composer.lock` is committed, and its versions are recorded in
 - **Copy.** Every work directory hard-links `vendor/`. The autoloader is not optimized
   (`"optimize-autoloader": false`), so Composer finds `App\` and `Tests\` classes through
   `__DIR__`, inside the work directory: a fixture can add classes and tests without a
-  `composer dump-autoload`. `prepare` only creates an empty `.env`: without one, Pest prints a
-  warning that names every feature test, and so the rule id of every feature gate. Pest rewrites
+  `composer dump-autoload`. `prepare` creates an empty `.env` (without one, Pest prints a warning
+  that names every feature test, and so the rule id of every feature gate) and copies the kit's
+  project tool to `.cross-stack/bin/cross-stack.mjs`, which the kit's `standard` script runs. Pest rewrites
   `vendor/pestphp/pest/.temp/test-run-history` on every run, so that directory is detached. A
   `.phpunit.cache/` or `junit.xml` left in the host by a run by hand is never copied.
 - **Gate.** `php vendor/bin/pest --compact --filter '{gateIdPattern}' --log-junit junit.xml`, with
@@ -298,6 +299,11 @@ Faker. `composer.lock` is committed, and its versions are recorded in
 | fails an assertion                         | 1          | violation: the `FAILED` line names the test, and the JUnit report shows it failed |
 | throws an exception                        | 2          | none: 2 is not in `failExitCodes`                                                 |
 | does not exist, or its file does not parse | 1          | none: the JUnit report has no test named after the gate id                        |
+
+A `script` gate runs the kit's binary as on the other hosts, with the host's PHP and `vendor/`, so
+`check-phpstan-config` reads PHPStan's effective parameters (`phpstan dump-parameters`) in the
+work directory. `check-baselines phpstan`, which compares commits, runs on the `repo` host
+instead, whose fixtures carry their own Laravel app.
 
 A Pest gate is a test whose description is exactly the registry gate's `id`, such as
 `arch('[SEC-001] application code uses no insecure PHP functions')`:

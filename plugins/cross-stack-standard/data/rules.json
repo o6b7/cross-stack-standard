@@ -56,7 +56,7 @@
       "tier": 1,
       "invariant": 7,
       "module": null,
-      "enforcement": "REVIEW",
+      "enforcement": "GUARDED",
       "gate": {
         "kind": "script",
         "id": "check-phpstan-config",
@@ -72,7 +72,7 @@
       "tier": 1,
       "invariant": 8,
       "module": null,
-      "enforcement": "REVIEW",
+      "enforcement": "GUARDED",
       "gate": {
         "kind": "script",
         "id": "check-baselines",
@@ -1428,7 +1428,7 @@
       "tier": 1,
       "invariant": 8,
       "module": null,
-      "enforcement": "REVIEW",
+      "enforcement": "FORCED",
       "gate": {
         "kind": "script",
         "id": "check-phpstan-config",
@@ -1565,7 +1565,7 @@
       "tier": 1,
       "invariant": 8,
       "module": null,
-      "enforcement": "REVIEW",
+      "enforcement": "GUARDED",
       "gate": {
         "kind": "script",
         "id": "check-security-suites",

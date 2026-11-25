@@ -13,9 +13,9 @@ opt-out switches, team rollout and organisation-wide managed settings.
 | `.claude/settings.json`                  | Plugin enablement for the team and permission rules for gate files                |
 
 **Status.** The Standard ships the plugin, its hooks, the skills, the templates, the portable Agent
-Skill and the full rule registry. One rule is FORCED, 15 are GUARDED and 369 are REVIEW; ten
-of the gated rules are Laravel Pest tests and PHPStan rules in the kit that `adopt` does not install
-yet. Most rules
+Skill and the full rule registry. Two rules are FORCED, 19 are GUARDED and 364 are REVIEW;
+fifteen of the gated rules are Laravel Pest tests, PHPStan rules and project-tool checks in the kit
+that `adopt` does not install yet. Most rules
 have a target level of FORCED or GUARDED, and their gates arrive in later 0.x releases; the
 rest stay review rules by design. Where this page names a rule, read it as guidance, not as a
 build-failing gate, unless the [rule catalogue](rules/README.md) labels it FORCED or GUARDED. How a
@@ -90,9 +90,15 @@ itself. It prints one finding per line and exits `1` on a problem (PROC-001, sti
   without a separate switch. Required when the `i18n` module is on.
 - **`allowlistsDir`**: no leading `/`, no `..` segment and no glob characters.
 - **`rules`**: options of individual rules, each added to the schema with the gate that reads it.
-  Today SEC-005, authentication on API routes, has options, which SEC-006, rate limits on
-  unauthenticated API routes, reads too ([ADR 0112](decisions/0112-route-gates.md)), and so has
-  SEC-014, models that guard only their key ([ADR 0115](decisions/0115-key-only-guarded-models.md)):
+  Today BE-004, the PHPStan floor
+  ([ADR 0038](decisions/0038-larastan-levels-shrink-only-baseline.md)), has an option; so has
+  SEC-005, authentication on API routes, which SEC-006, rate limits on unauthenticated API routes,
+  reads too ([ADR 0112](decisions/0112-route-gates.md)), and SEC-014, models that guard only their
+  key ([ADR 0115](decisions/0115-key-only-guarded-models.md)):
+  - `rules.BE-004.minLevel`: the lowest PHPStan level `check-phpstan-config` accepts, 6 to 10,
+    8 by default; `adopt` will set 6 for an existing project that starts with a baseline. `max`
+    meets any floor. The level only rises: raise this value with the configuration, never lower
+    it.
   - `rules.SEC-005.publicRoutes`: the API routes that are public by design, such as login, each as
     an HTTP method and the route's URI as `php artisan route:list` shows it (`"POST api/v1/login"`;
     a GET also covers its HEAD, and a route with a domain is named with it, as in

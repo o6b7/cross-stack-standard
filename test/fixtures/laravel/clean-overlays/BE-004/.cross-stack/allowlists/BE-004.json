@@ -1,0 +1,11 @@
+{
+  "rule": "BE-004",
+  "entries": [
+    {
+      "match": "app/Legacy",
+      "reason": "The legacy report exporter is replaced by the reporting module; it is deleted with that change.",
+      "expires": "2999-12-31",
+      "owner": "maintainers"
+    }
+  ]
+}

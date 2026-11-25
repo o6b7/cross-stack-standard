@@ -22,18 +22,18 @@ rule-ID citations, not the fixture results.
 
 ## Counts
 
-385 rules: 1 FORCED, 16 GUARDED, 368 REVIEW; 310 awaiting promotion to a gated level. Target levels: 98 FORCED, 229 GUARDED, 58 REVIEW.
+385 rules: 2 FORCED, 19 GUARDED, 364 REVIEW; 306 awaiting promotion to a gated level. Target levels: 98 FORCED, 229 GUARDED, 58 REVIEW.
 
 | Level | Enforcement | Target |
 | --- | --- | --- |
-| FORCED | 1 | 98 |
-| GUARDED | 16 | 229 |
-| REVIEW | 368 | 58 |
+| FORCED | 2 | 98 |
+| GUARDED | 19 | 229 |
+| REVIEW | 364 | 58 |
 | Total | 385 | 385 |
 
 | Track | FORCED | GUARDED | REVIEW | Target FORCED | Target GUARDED | Target REVIEW | Total |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| [Laravel](laravel.md) | 1 | 10 | 140 | 46 | 86 | 19 | 151 |
+| [Laravel](laravel.md) | 2 | 13 | 136 | 46 | 86 | 19 | 151 |
 | [Web](web.md) | 0 | 0 | 88 | 19 | 56 | 13 | 88 |
 | [Mobile](mobile.md) | 0 | 0 | 52 | 13 | 32 | 7 | 52 |
 | [Web and mobile](client.md) | 0 | 0 | 44 | 18 | 21 | 5 | 44 |
@@ -130,7 +130,7 @@ once the project declares Tier 2.
 | [BE-001](laravel.md#be-001) | Declare strict_types=1 in every namespaced PHP file | Laravel | core | FORCED | FORCED |
 | [BE-002](laravel.md#be-002) | Format PHP with Pint against a committed configuration that names its preset | Laravel | core | REVIEW | FORCED |
 | [BE-003](laravel.md#be-003) | Pass Larastan at the project's level, with every parameter, return and property typed | Laravel | core | REVIEW | FORCED |
-| [BE-004](laravel.md#be-004) | Keep the effective Larastan level, analysed paths and unmatched-ignore reporting at the floor | Laravel | core | REVIEW | GUARDED |
+| [BE-004](laravel.md#be-004) | Keep the effective Larastan level, analysed paths and unmatched-ignore reporting at the floor | Laravel | core | GUARDED | GUARDED |
 | [BE-013](laravel.md#be-013) | Meet the configured backend test-coverage floor | Laravel | core | REVIEW | GUARDED |
 | [WEB-021](client.md#web-021) | Write no explicit any, form edit state and view-model bridges included | Web and mobile | core | REVIEW | FORCED |
 | [WEB-022](client.md#web-022) | Lint with the framework preset plus the strict and stylistic type-checked TypeScript configs | Web and mobile | core | REVIEW | FORCED |
@@ -158,9 +158,9 @@ once the project declares Tier 2.
 
 | ID | Title | Track | Module | Enforcement | Target |
 | --- | --- | --- | --- | --- | --- |
-| [BE-005](laravel.md#be-005) | Never let the PHPStan baseline grow | Laravel | core | REVIEW | GUARDED |
-| [BE-098](laravel.md#be-098) | Write every inline PHPStan suppression as @phpstan-ignore with an identifier and a reason | Laravel | core | REVIEW | FORCED |
-| [BE-107](laravel.md#be-107) | Fail the test run on incomplete and risky tests | Laravel | core | REVIEW | GUARDED |
+| [BE-005](laravel.md#be-005) | Never let the PHPStan baseline grow | Laravel | core | GUARDED | GUARDED |
+| [BE-098](laravel.md#be-098) | Write every inline PHPStan suppression as @phpstan-ignore with an identifier and a reason | Laravel | core | FORCED | FORCED |
+| [BE-107](laravel.md#be-107) | Fail the test run on incomplete and risky tests | Laravel | core | GUARDED | GUARDED |
 | [MOB-027](client.md#mob-027) | Ban TypeScript suppression comments except a described @ts-expect-error | Web and mobile | core | REVIEW | FORCED |
 | [PROC-011](shared.md#proc-011) | Keep copied gate files equal to the adopted templates, except inside declared configuration regions | Shared | core | REVIEW | GUARDED |
 | [PROC-012](shared.md#proc-012) | Never delete or weaken a gate to get green; fix the code, record a dated exception or a waiver | Shared | core | REVIEW | REVIEW |
@@ -230,8 +230,8 @@ once the project declares Tier 2.
 | [BE-001](laravel.md#be-001) | Declare strict_types=1 in every namespaced PHP file | Laravel | 1 | core | FORCED | FORCED |
 | [BE-002](laravel.md#be-002) | Format PHP with Pint against a committed configuration that names its preset | Laravel | 1 | core | REVIEW | FORCED |
 | [BE-003](laravel.md#be-003) | Pass Larastan at the project's level, with every parameter, return and property typed | Laravel | 1 | core | REVIEW | FORCED |
-| [BE-004](laravel.md#be-004) | Keep the effective Larastan level, analysed paths and unmatched-ignore reporting at the floor | Laravel | 1 | core | REVIEW | GUARDED |
-| [BE-005](laravel.md#be-005) | Never let the PHPStan baseline grow | Laravel | 1 | core | REVIEW | GUARDED |
+| [BE-004](laravel.md#be-004) | Keep the effective Larastan level, analysed paths and unmatched-ignore reporting at the floor | Laravel | 1 | core | GUARDED | GUARDED |
+| [BE-005](laravel.md#be-005) | Never let the PHPStan baseline grow | Laravel | 1 | core | GUARDED | GUARDED |
 | [BE-006](laravel.md#be-006) | Never lower the PHPStan level, and raise it by the recorded due date | Laravel | 2 | core | REVIEW | GUARDED |
 | [BE-007](laravel.md#be-007) | Pass the Pest php preset: no debug, diagnostic or raw output calls such as var_dump, dump or echo | Laravel | 2 | core | REVIEW | GUARDED |
 | [BE-008](laravel.md#be-008) | Leave no untracked TODO, FIXME, HACK or XXX marker: each one carries a ticket reference | Laravel | 2 | core | REVIEW | GUARDED |
@@ -324,7 +324,7 @@ once the project declares Tier 2.
 | [BE-095](laravel.md#be-095) | Poll for live surfaces; add server broadcasting packages only with a recorded decision | Laravel | 2 | core | REVIEW | GUARDED |
 | [BE-096](laravel.md#be-096) | Record audit events only through the audit-trail mechanism declared in the stack table | Laravel | 2 | core | REVIEW | REVIEW |
 | [BE-097](laravel.md#be-097) | Name regression tests after the invariant they protect | Laravel | 2 | core | REVIEW | REVIEW |
-| [BE-098](laravel.md#be-098) | Write every inline PHPStan suppression as @phpstan-ignore with an identifier and a reason | Laravel | 1 | core | REVIEW | FORCED |
+| [BE-098](laravel.md#be-098) | Write every inline PHPStan suppression as @phpstan-ignore with an identifier and a reason | Laravel | 1 | core | FORCED | FORCED |
 | [BE-099](laravel.md#be-099) | Export the OpenAPI document with scramble:export --fail-on-unknown on every CI run | Laravel | 1 | `api-contract` | REVIEW | GUARDED |
 | [BE-100](laravel.md#be-100) | Strip server-owned fields from body, query and JSON input, nested keys included | Laravel | 1 | `tenancy` | REVIEW | GUARDED |
 | [BE-101](laravel.md#be-101) | Stamp the tenant on create from the acting user, else the pinned context; refuse neither | Laravel | 1 | `tenancy` | REVIEW | GUARDED |
@@ -333,7 +333,7 @@ once the project declares Tier 2.
 | [BE-104](laravel.md#be-104) | Apply tenant feature gates to every tenant user, admins included; exempt only the platform bypass | Laravel | 2 | `tenancy` | REVIEW | GUARDED |
 | [BE-105](laravel.md#be-105) | Let the authenticated user's tenant take precedence over a pinned tenant context | Laravel | 2 | `tenancy` | REVIEW | GUARDED |
 | [BE-106](laravel.md#be-106) | Reference tenants with restrict-on-delete foreign keys and non-nullable business tenant columns | Laravel | 2 | `tenancy` | REVIEW | FORCED |
-| [BE-107](laravel.md#be-107) | Fail the test run on incomplete and risky tests | Laravel | 1 | core | REVIEW | GUARDED |
+| [BE-107](laravel.md#be-107) | Fail the test run on incomplete and risky tests | Laravel | 1 | core | GUARDED | GUARDED |
 | [WEB-001](web.md#web-001) | Name files and directories under the source root in kebab-case | Web | 2 | core | REVIEW | FORCED |
 | [WEB-002](web.md#web-002) | Colocate every test file beside the source file it tests; no aggregate test folders | Web | 2 | core | REVIEW | FORCED |
 | [WEB-003](web.md#web-003) | Give feature folders only hooks/, components/ and lib/, always hooks/, with use-\* hook files | Web | 2 | core | REVIEW | FORCED |

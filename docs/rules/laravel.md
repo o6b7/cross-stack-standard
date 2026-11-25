@@ -4,15 +4,15 @@
 
 Rules for the Laravel track: a JSON API with its architecture, validation, authorization, persistence and tests.
 
-151 rules: 1 FORCED, 10 GUARDED, 140 REVIEW; 121 awaiting promotion to a gated level. Target levels: 46 FORCED, 86 GUARDED, 19 REVIEW. Back to the [rule index](README.md).
+151 rules: 2 FORCED, 13 GUARDED, 136 REVIEW; 117 awaiting promotion to a gated level. Target levels: 46 FORCED, 86 GUARDED, 19 REVIEW. Back to the [rule index](README.md).
 
 | ID | Title | Tier | Enforcement | Target |
 | --- | --- | --- | --- | --- |
 | [BE-001](#be-001) | Declare strict_types=1 in every namespaced PHP file | 1 | FORCED | FORCED |
 | [BE-002](#be-002) | Format PHP with Pint against a committed configuration that names its preset | 1 | REVIEW | FORCED |
 | [BE-003](#be-003) | Pass Larastan at the project's level, with every parameter, return and property typed | 1 | REVIEW | FORCED |
-| [BE-004](#be-004) | Keep the effective Larastan level, analysed paths and unmatched-ignore reporting at the floor | 1 | REVIEW | GUARDED |
-| [BE-005](#be-005) | Never let the PHPStan baseline grow | 1 | REVIEW | GUARDED |
+| [BE-004](#be-004) | Keep the effective Larastan level, analysed paths and unmatched-ignore reporting at the floor | 1 | GUARDED | GUARDED |
+| [BE-005](#be-005) | Never let the PHPStan baseline grow | 1 | GUARDED | GUARDED |
 | [BE-006](#be-006) | Never lower the PHPStan level, and raise it by the recorded due date | 2 | REVIEW | GUARDED |
 | [BE-007](#be-007) | Pass the Pest php preset: no debug, diagnostic or raw output calls such as var_dump, dump or echo | 2 | REVIEW | GUARDED |
 | [BE-008](#be-008) | Leave no untracked TODO, FIXME, HACK or XXX marker: each one carries a ticket reference | 2 | REVIEW | GUARDED |
@@ -105,7 +105,7 @@ Rules for the Laravel track: a JSON API with its architecture, validation, autho
 | [BE-095](#be-095) | Poll for live surfaces; add server broadcasting packages only with a recorded decision | 2 | REVIEW | GUARDED |
 | [BE-096](#be-096) | Record audit events only through the audit-trail mechanism declared in the stack table | 2 | REVIEW | REVIEW |
 | [BE-097](#be-097) | Name regression tests after the invariant they protect | 2 | REVIEW | REVIEW |
-| [BE-098](#be-098) | Write every inline PHPStan suppression as @phpstan-ignore with an identifier and a reason | 1 | REVIEW | FORCED |
+| [BE-098](#be-098) | Write every inline PHPStan suppression as @phpstan-ignore with an identifier and a reason | 1 | FORCED | FORCED |
 | [BE-099](#be-099) | Export the OpenAPI document with scramble:export --fail-on-unknown on every CI run | 1 | REVIEW | GUARDED |
 | [BE-100](#be-100) | Strip server-owned fields from body, query and JSON input, nested keys included | 1 | REVIEW | GUARDED |
 | [BE-101](#be-101) | Stamp the tenant on create from the acting user, else the pinned context; refuse neither | 1 | REVIEW | GUARDED |
@@ -114,7 +114,7 @@ Rules for the Laravel track: a JSON API with its architecture, validation, autho
 | [BE-104](#be-104) | Apply tenant feature gates to every tenant user, admins included; exempt only the platform bypass | 2 | REVIEW | GUARDED |
 | [BE-105](#be-105) | Let the authenticated user's tenant take precedence over a pinned tenant context | 2 | REVIEW | GUARDED |
 | [BE-106](#be-106) | Reference tenants with restrict-on-delete foreign keys and non-nullable business tenant columns | 2 | REVIEW | FORCED |
-| [BE-107](#be-107) | Fail the test run on incomplete and risky tests | 1 | REVIEW | GUARDED |
+| [BE-107](#be-107) | Fail the test run on incomplete and risky tests | 1 | GUARDED | GUARDED |
 | [SEC-001](#sec-001) | Call no insecure PHP functions such as eval, exec, md5, sha1, unserialize or rand | 1 | GUARDED | GUARDED |
 | [SEC-002](#sec-002) | Map GET and HEAD routes only to index, show, web create or edit, or allowlisted read actions | 1 | GUARDED | GUARDED |
 | [SEC-003](#sec-003) | Declare authorize() in every FormRequest and never return a constant true from it | 1 | GUARDED | GUARDED |
@@ -227,22 +227,22 @@ phpstan analyse with the Larastan extension passes at the project's level (8 for
 
 **Keep the effective Larastan level, analysed paths and unmatched-ignore reporting at the floor.**
 
-The check reads the merged parameters and the composer analyse script, and fails when the level is below the floor for the project type, app, database, routes or tests is not analysed, an exclusion has no dated allowlist entry, reportUnmatchedIgnoredErrors is off, or the script passes --level, -l, -c, --configuration or narrowed paths.
+The check reads the effective parameters with phpstan dump-parameters, a local phpstan.neon included, and the composer analyse script, and fails when the level is below rules.BE-004.minLevel, app, database, routes or tests is not analysed, an exclusion has no dated allowlist entry in force, reportUnmatchedIgnoredErrors is off, or the script passes --level, -l, -c, --configuration or paths.
 
 | Property | Value |
 | --- | --- |
-| Enforcement | REVIEW |
+| Enforcement | GUARDED |
 | Target enforcement | GUARDED |
-| Gate | planned — script: `check-phpstan-config` / `floor` |
+| Gate | script: `check-phpstan-config` / `floor` |
 | Tier | 1 — invariant 7: The project is declared and green |
 | Module | core |
 | Profiles | n/a |
 | Enabled by default | yes |
-| Configurable | `rules.BE-004.minLevel` (planned) |
+| Configurable | `rules.BE-004.minLevel` |
 | Decision | [ADR 0038](../decisions/0038-larastan-levels-shrink-only-baseline.md) |
 | Since | 0.1.0 |
-| Violation fixture | planned — `test/fixtures/laravel/violations/BE-004/` |
-| Adoption | Nothing needed: adopt writes the floor for the project type and keeps an existing configuration that is stricter. |
+| Violation fixture | `test/fixtures/laravel/violations/BE-004/` |
+| Adoption | Allowlist: an existing exclusion gets a dated entry whose match is its path from the project root; adopt sets rules.BE-004.minLevel to 6 for a project adopted with a baseline and keeps an existing configuration that is stricter. |
 
 Known evasions:
 
@@ -253,13 +253,13 @@ Known evasions:
 
 **Never let the PHPStan baseline grow.**
 
-The check counts every baseline entry, failing on one without a count, every ignoreErrors entry in the effective configuration and every inline ignore, and fails when the total exceeds the base branch's in pull-request CI; the sanctioned baseline:update script regenerates the baseline and fails if the total grew.
+The check sums the baseline's counts, failing on an entry without one, the other ignoreErrors entries of the configuration and the files it includes from the app, and the lines with an inline @phpstan-ignore; with --base in pull-request CI it fails when the total exceeds the base's, and baseline:update regenerates the baseline and fails if the total grew since the last commit.
 
 | Property | Value |
 | --- | --- |
-| Enforcement | REVIEW |
+| Enforcement | GUARDED |
 | Target enforcement | GUARDED |
-| Gate | planned — script: `check-baselines` / `phpstan` |
+| Gate | script: `check-baselines` / `phpstan` |
 | Tier | 1 — invariant 8: Gates are never weakened |
 | Module | core |
 | Profiles | n/a |
@@ -267,13 +267,14 @@ The check counts every baseline entry, failing on one without a count, every ign
 | Configurable | — |
 | Decision | [ADR 0038](../decisions/0038-larastan-levels-shrink-only-baseline.md) |
 | Since | 0.1.0 |
-| Violation fixture | planned — `test/fixtures/laravel/violations/BE-005/` |
+| Violation fixture | `test/fixtures/laravel/violations/BE-005/` |
 | Adoption | Baseline: adopt generates the baseline with --allow-empty-baseline, and only baseline:update rewrites it afterwards. |
 
 Known evasions:
 
-- a change pushed without a pull request, where no base-branch comparison runs
+- growth committed before the check runs and pushed without a pull request, since without --base the check compares the working tree only with the last commit
 - an existing ignoreErrors pattern broad enough to absorb a new error with the same message
+- an ignoreErrors entry in a file the configuration includes from outside the app's directory, or through a %parameter% path
 
 ## BE-006
 
@@ -2411,13 +2412,13 @@ Reviewers check that scenario and regression tests are named after the invariant
 
 **Write every inline PHPStan suppression as @phpstan-ignore with an identifier and a reason.**
 
-The check fails when the effective configuration does not set reportIgnoresWithoutComments: true, so PHPStan rejects an ignore without a reason, and when a @phpstan-ignore-line or @phpstan-ignore-next-line comment without an identifier appears.
+The check reads the effective parameters and fails when reportIgnoresWithoutComments is not true, so PHPStan rejects an ignore without a reason, and on every @phpstan-ignore-line or @phpstan-ignore-next-line, which names no identifier, in a file PHPStan analyses, found as PHPStan finds it; a scan it cannot finish fails too.
 
 | Property | Value |
 | --- | --- |
-| Enforcement | REVIEW |
+| Enforcement | FORCED |
 | Target enforcement | FORCED |
-| Gate | planned — script: `check-phpstan-config` / `ignore-comments` |
+| Gate | script: `check-phpstan-config` / `ignore-comments` |
 | Tier | 1 — invariant 8: Gates are never weakened |
 | Module | core |
 | Profiles | n/a |
@@ -2425,7 +2426,7 @@ The check fails when the effective configuration does not set reportIgnoresWitho
 | Configurable | — |
 | Decision | [ADR 0005](../decisions/0005-explicit-exceptions.md) |
 | Since | 0.1.0 |
-| Violation fixture | planned — `test/fixtures/laravel/violations/BE-098/` |
+| Violation fixture | `test/fixtures/laravel/violations/BE-098/` |
 | Adoption | Baseline: existing undescribed ignores become baseline entries that only shrink. |
 
 ## BE-099
@@ -2632,13 +2633,13 @@ A test reads the migrated schema and fails when the users table or a business ta
 
 **Fail the test run on incomplete and risky tests.**
 
-The check fails unless the root phpunit element sets failOnIncomplete="true" and failOnRisky="true" and the test script passes --fail-on-incomplete, and it fails on --do-not-fail-on-incomplete or --do-not-fail-on-risky in the composer scripts and shipped workflows, while failOnSkipped stays off for legitimate environment skips.
+The check fails unless the PHPUnit configuration the test script names (else phpunit.xml, .xml.dist or .dist.xml) sets failOnIncomplete="true" and failOnRisky="true" and the test script passes --fail-on-incomplete, and on --do-not-fail-on-incomplete or --do-not-fail-on-risky in a composer script or GitHub Actions workflow; failOnSkipped stays off for environment skips.
 
 | Property | Value |
 | --- | --- |
-| Enforcement | REVIEW |
+| Enforcement | GUARDED |
 | Target enforcement | GUARDED |
-| Gate | planned — script: `check-security-suites` / `runner-flags` |
+| Gate | script: `check-security-suites` / `runner-flags` |
 | Tier | 1 — invariant 8: Gates are never weakened |
 | Module | core |
 | Profiles | n/a |
@@ -2646,7 +2647,7 @@ The check fails unless the root phpunit element sets failOnIncomplete="true" and
 | Configurable | — |
 | Decision | [ADR 0039](../decisions/0039-backend-testing-floor.md) |
 | Since | 0.1.0 |
-| Violation fixture | planned — `test/fixtures/laravel/violations/BE-107/` |
+| Violation fixture | `test/fixtures/laravel/violations/BE-107/` |
 | Adoption | Nothing needed: adopt merges both attributes into phpunit.xml and the flag into the test script. |
 
 Known evasions:

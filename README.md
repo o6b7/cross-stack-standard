@@ -299,8 +299,9 @@ adopt; the [FAQ](docs/faq.md#does-this-send-my-code-anywhere) lists every endpoi
 and the switches that turn each one off.
 
 **Is anything enforced today?** Not in your application code yet. The hooks run, and the project
-tool validates the manifest and allowlists. Six rules are GUARDED by those hooks. The first eleven
-Laravel gates are Pest tests and PHPStan rules in the Laravel kit, which `adopt` does not install yet; the gates for
+tool validates the manifest and allowlists. Six rules are GUARDED by those hooks. The first fifteen
+Laravel gates are Pest tests, PHPStan rules and project-tool checks in the Laravel kit, which `adopt`
+does not install yet; the gates for
 your Laravel, Next.js and Expo code arrive track by track in 0.x releases ([ROADMAP](ROADMAP.md)).
 
 **Does it work on Windows?** It is built for it: hooks run `node` directly with no shell, and the

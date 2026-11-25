@@ -226,6 +226,20 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
+        "BE-004": {
+          "description": "Options of the PHPStan configuration floor.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "minLevel": {
+              "description": "The lowest PHPStan level the effective configuration may set: 8, the default, for a project that starts under the Standard, and 6 for an existing project that adopts it with a baseline. Raise it as the project's level rises; it never goes down. level max always meets it.",
+              "type": "integer",
+              "minimum": 6,
+              "maximum": 10,
+              "default": 8
+            }
+          }
+        },
         "SEC-005": {
           "description": "Options of the API authentication rule, which the rate-limit and policy rules also read.",
           "type": "object",

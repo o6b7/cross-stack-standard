@@ -1,6 +1,6 @@
 ---
 status: accepted
-gates: planned
+gates: partial
 date: 2026-09-25
 decision-makers: Qusai Abdullah
 ---
@@ -69,9 +69,21 @@ checked in both cases.
 
 ### Confirmation
 
-> **Gates: planned.** The rules this record governs stay REVIEW until their gates ship. A FORCED
-> or GUARDED label below is the level a rule reaches when its gate ships with its fixtures
-> ([0004](0004-fail-then-pass.md)).
+> **Gates: partial.** The gates of BE-004 and BE-005 have shipped; the other rules this record governs stay
+> REVIEW until theirs ship. A FORCED or GUARDED label below is the level a rule reaches when its
+> gate ships with its fixtures ([0004](0004-fail-then-pass.md)); the
+> [rule catalog](../rules/README.md) gives each rule's current label.
+
+The shipped checks read the configuration as follows. `check-phpstan-config` reads the effective
+parameters with `phpstan dump-parameters`, so a local `phpstan.neon` that overrides
+`phpstan.neon.dist` is read too, and the floor is `rules.BE-004.minLevel` (8, or 6 for a project
+adopted with a baseline). `check-baselines phpstan` counts the budget the same way at the base and at the
+head: the baseline's counts, the other `ignoreErrors` entries of the configuration and of the files
+it includes from the app, and the lines with an inline `@phpstan-ignore`. It compares with the
+commit `--base` names, which CI sets to the base branch, and without it with the last commit, so
+`composer check` and the Stop gate fail a budget grown in the working tree. An app with no PHPStan
+configuration at the base starts its budget at the head, so the pull request that adopts the
+Standard with a baseline passes.
 
 The floor check fails when the effective level is below the floor for the project type, when
 either report parameter is off, or when a required path is missing. The baseline growth check runs
