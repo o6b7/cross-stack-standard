@@ -22,13 +22,13 @@ rule-ID citations, not the fixture results.
 
 ## Counts
 
-385 rules: 3 FORCED, 22 GUARDED, 360 REVIEW; 302 awaiting promotion to a gated level. Target levels: 95 FORCED, 232 GUARDED, 58 REVIEW.
+385 rules: 3 FORCED, 23 GUARDED, 359 REVIEW; 301 awaiting promotion to a gated level. Target levels: 95 FORCED, 232 GUARDED, 58 REVIEW.
 
 | Level | Enforcement | Target |
 | --- | --- | --- |
 | FORCED | 3 | 95 |
-| GUARDED | 22 | 232 |
-| REVIEW | 360 | 58 |
+| GUARDED | 23 | 232 |
+| REVIEW | 359 | 58 |
 | Total | 385 | 385 |
 
 | Track | FORCED | GUARDED | REVIEW | Target FORCED | Target GUARDED | Target REVIEW | Total |
@@ -37,7 +37,7 @@ rule-ID citations, not the fixture results.
 | [Web](web.md) | 0 | 0 | 88 | 19 | 56 | 13 | 88 |
 | [Mobile](mobile.md) | 0 | 0 | 52 | 13 | 32 | 7 | 52 |
 | [Web and mobile](client.md) | 0 | 0 | 44 | 18 | 21 | 5 | 44 |
-| [Shared](shared.md) | 1 | 7 | 42 | 1 | 35 | 14 | 50 |
+| [Shared](shared.md) | 1 | 8 | 41 | 1 | 35 | 14 | 50 |
 
 ## Tier-1 invariants
 
@@ -121,7 +121,7 @@ once the project declares Tier 2.
 | [SEC-063](shared.md#sec-063) | Commit no secret: run a pinned secret scanner over every commit range in CI | Shared | core | REVIEW | GUARDED |
 | [SEC-064](shared.md#sec-064) | Keep env example files to keys and placeholders, never secret values | Shared | core | REVIEW | GUARDED |
 | [SEC-065](shared.md#sec-065) | Pin third-party tooling: actions to full commit SHAs, MCP servers and CLI tools to exact versions | Shared | core | REVIEW | GUARDED |
-| [CI-008](shared.md#ci-008) | Audit production dependencies for known vulnerabilities in every quality job | Shared | core | REVIEW | GUARDED |
+| [CI-008](shared.md#ci-008) | Audit production dependencies for known vulnerabilities in every quality job | Shared | core | GUARDED | GUARDED |
 
 ### 7. The project is declared and green
 
@@ -601,7 +601,7 @@ once the project declares Tier 2.
 | [CI-005](mobile.md#ci-005) | Bundle the app with expo export in the mobile quality job | Mobile | 1 | core | REVIEW | GUARDED |
 | [CI-006](shared.md#ci-006) | Regenerate the client API types from the exported contract in CI and fail on any diff | Shared | 1 | `api-contract` | REVIEW | GUARDED |
 | [CI-007](shared.md#ci-007) | Pin the backend's published OpenAPI artifact in a standalone client and fail CI on type drift | Shared | 1 | `api-contract` | REVIEW | GUARDED |
-| [CI-008](shared.md#ci-008) | Audit production dependencies for known vulnerabilities in every quality job | Shared | 1 | core | REVIEW | GUARDED |
+| [CI-008](shared.md#ci-008) | Audit production dependencies for known vulnerabilities in every quality job | Shared | 1 | core | GUARDED | GUARDED |
 | [CI-009](shared.md#ci-009) | Run every member of each track's check script as its own named CI step | Shared | 1 | core | REVIEW | GUARDED |
 | [CI-010](client.md#ci-010) | Run ESLint at zero warnings in every JavaScript check chain | Web and mobile | 1 | core | REVIEW | GUARDED |
 | [CI-011](shared.md#ci-011) | Make every build, deploy or release job depend on the quality job | Shared | 1 | core | REVIEW | GUARDED |

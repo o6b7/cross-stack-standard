@@ -107,7 +107,12 @@ describe("the kit's Laravel templates", () => {
         "the test suite",
       );
       for (const line of [...check, ...commands("check:fast")]) {
-        assert.doesNotMatch(line, /\baudit\b/, "audits need the network and run in CI only");
+        // check-workflows quality-audit only reads the workflow that runs the audit.
+        assert.doesNotMatch(
+          line,
+          /(?:^|\s)(?:composer|npm|pnpm|yarn|bun)(?:\s+npm)?\s+audit\b/,
+          "audits need the network and run in CI only",
+        );
       }
     });
 

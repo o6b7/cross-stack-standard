@@ -1,0 +1,82 @@
+# The Standard's quality job for a Laravel app, a reusable workflow that quality.yml calls. Its
+# steps are the members of the app's `composer check`, each a step of its own so that a failure
+# names its check, and a developer repeats any step with the same command locally. The dependency
+# audit runs only here, because it needs the network.
+#
+# Security: read-only token, no secrets, credentials not persisted after checkout, every action
+# pinned to a full commit SHA, and event data reaches scripts through `env:` only.
+name: Laravel
+
+on:
+  workflow_call:
+    inputs:
+      working-directory:
+        description: The Laravel app's directory, relative to the repository root.
+        type: string
+        default: "."
+      php-version:
+        description: The PHP version the app runs on.
+        type: string
+        default: "8.4"
+
+permissions:
+  contents: read
+
+jobs:
+  laravel-quality:
+    name: laravel-quality
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+        working-directory: ${{ inputs.working-directory }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The standard step compares the PHPStan error budget with the pull request's base.
+          fetch-depth: 0
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
+        with:
+          php-version: ${{ inputs.php-version }}
+          tools: composer:v2
+          coverage: none
+
+      - name: Set up Node.js for the project tool
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: "24"
+
+      - name: Install dependencies
+        run: composer install --no-interaction --no-progress --prefer-dist
+
+      - name: Prepare the environment
+        run: |
+          if [ ! -f .env ]; then cp .env.example .env 2>/dev/null || touch .env; fi
+          php artisan key:generate --no-interaction
+
+      - id: format
+        name: format
+        run: composer lint
+
+      - id: analyse
+        name: analyse
+        run: composer analyse
+
+      - id: standard
+        name: standard
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          composer standard
+          if [ -n "$BASE_SHA" ]; then
+            node .cross-stack/bin/cross-stack.mjs check-baselines phpstan --base "$BASE_SHA"
+          fi
+
+      - id: test
+        name: test
+        run: composer test

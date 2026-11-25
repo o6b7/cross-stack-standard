@@ -197,6 +197,12 @@ Security. A release renames that section to the version and its date.
   commit) and `test`. Read-only token, no secrets, no persisted credentials, actions pinned to
   commits. The Laravel kit's `composer standard` also runs `check-standard-config` and
   `check-allowlists`.
+- `check-workflows` in the project tool, with the `quality-audit` sub-check: it reads the GitHub
+  Actions workflows with a dependency-free reader of the YAML workflows are written in (it refuses
+  anchors, tags and merge keys instead of guessing) and requires the Laravel quality job to run
+  `composer audit --locked` as a step of its own, with no `continue-on-error`, `if:`, custom shell,
+  working directory or `COMPOSER` override, in a workflow every pull request reaches. The Laravel
+  workflow gains that `audit` step, and the Laravel kit's `composer standard` runs the check.
 - A `ci` gate for fixture hosts, `scripts/lib/fixtures/ci-gate.mjs`: it runs the step of a kit
   workflow named after the gate id with bash, as GitHub Actions does, in the work directory, and
   prints a verdict line naming the job and the step. The laravel host runs the Laravel workflow's
@@ -273,6 +279,9 @@ Security. A release renames that section to the version and its date.
   whose table the test database lacks, a nested server-owned field, and routes that the tests do not
   register. An existing project names its server-owned columns, or gives a route or a model a dated
   entry in `.cross-stack/allowlists/SEC-014.json`.
+- Promoted: `CI-008` (GUARDED), on `check-workflows quality-audit` in the Laravel kit's
+  `composer standard`; the web and mobile quality jobs join the check when their kits ship
+  workflows.
 - Promoted: `PROC-014` (FORCED), `BE-002`, `BE-003` and `PROC-001` (GUARDED), on the Laravel
   workflow's `format` and `analyse` steps and the Laravel kit's `composer standard`. BE-002, BE-003
   and PROC-001 now target GUARDED instead of FORCED: whether each Pint rule beyond the preset is

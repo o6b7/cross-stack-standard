@@ -126,9 +126,10 @@ The Composer scripts every Laravel project under the Standard runs, added to the
 The kit's `test` replaces the Laravel skeleton's script of the same name, which it extends.
 `standard` runs `.cross-stack/bin/cross-stack.mjs`: `check-standard-config` (PROC-001),
 `check-allowlists` (PROC-014), `check-phpstan-config` (BE-004, BE-098),
-`check-baselines phpstan` (BE-005) and `check-security-suites runner-flags` (BE-107, which also
+`check-baselines phpstan` (BE-005), `check-security-suites runner-flags` (BE-107, which also
 fails a `--do-not-fail-on-incomplete` or `--do-not-fail-on-risky` in a Composer script or a GitHub
-Actions workflow). The error budget is the baseline's counts, the other `ignoreErrors` entries and
+Actions workflow) and `check-workflows quality-audit` (CI-008, which reads the CI workflows, not the
+network, and requires the Laravel job's blocking `composer audit --locked` step). The error budget is the baseline's counts, the other `ignoreErrors` entries and
 the inline `@phpstan-ignore` lines; without `--base` it is compared with the last commit, so a
 budget grown in the working tree fails `check` and the Stop gate, and in a pull request CI passes
 the base branch as `--base`. The coverage floor (`test:coverage`, measured at adoption) joins

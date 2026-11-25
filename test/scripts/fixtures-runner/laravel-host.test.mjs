@@ -218,12 +218,23 @@ describe("the laravel host", () => {
       [
         ["php", "-r"],
         ["php", "-r"],
+        ["php", "-r"],
       ],
-      "the autoloader resolves inside each work directory, so prepare only creates .env and " +
-        "installs the project tool",
+      "the autoloader resolves inside each work directory, so prepare only creates .env, " +
+        "installs the project tool and copies the CI workflows",
     );
     assert.deepEqual(host.prepare[0], ["php", "-r", "touch('.env');"]);
     assert.equal(host.prepare[1].at(-1), "{kitBin}");
+    assert.deepEqual(host.prepare[2].slice(3), [
+      "{kitCiDir}/laravel.yml",
+      "{kitCiDir}/quality.yml",
+    ]);
+    assert.match(
+      host.prepare[2][2],
+      /! file_exists\(\$to\)/,
+      "a fixture layer's own workflow stays",
+    );
+    assert.equal(host.vars.kitCiDir, "{repoRoot}/plugins/cross-stack-standard/templates/ci");
     const composer = readJson(path.join(HOST_DIR, "composer.json"));
     assert.equal(composer.config["optimize-autoloader"], false);
     assert.ok(fs.existsSync(path.join(HOST_DIR, "composer.lock")), "the lockfile is committed");

@@ -4,7 +4,7 @@
 
 Rules that apply to every project, whatever its tracks: the project configuration, stack choices, exceptions, the agent hooks and CI.
 
-50 rules: 1 FORCED, 7 GUARDED, 42 REVIEW; 28 awaiting promotion to a gated level. Target levels: 1 FORCED, 35 GUARDED, 14 REVIEW. Back to the [rule index](README.md).
+50 rules: 1 FORCED, 8 GUARDED, 41 REVIEW; 27 awaiting promotion to a gated level. Target levels: 1 FORCED, 35 GUARDED, 14 REVIEW. Back to the [rule index](README.md).
 
 One page per rule, `shared/<ID>.md`, holds its summary, gate, adoption note and known evasions.
 
@@ -51,7 +51,7 @@ One page per rule, `shared/<ID>.md`, holds its summary, gate, adoption note and 
 | [PROC-034](shared/PROC-034.md) | Never let the jscpd duplication baseline grow | 1 | REVIEW | GUARDED |
 | [CI-006](shared/CI-006.md) | Regenerate the client API types from the exported contract in CI and fail on any diff | 1 | REVIEW | GUARDED |
 | [CI-007](shared/CI-007.md) | Pin the backend's published OpenAPI artifact in a standalone client and fail CI on type drift | 1 | REVIEW | GUARDED |
-| [CI-008](shared/CI-008.md) | Audit production dependencies for known vulnerabilities in every quality job | 1 | REVIEW | GUARDED |
+| [CI-008](shared/CI-008.md) | Audit production dependencies for known vulnerabilities in every quality job | 1 | GUARDED | GUARDED |
 | [CI-009](shared/CI-009.md) | Run every member of each track's check script as its own named CI step | 1 | REVIEW | GUARDED |
 | [CI-011](shared/CI-011.md) | Make every build, deploy or release job depend on the quality job | 1 | REVIEW | GUARDED |
 | [CI-012](shared/CI-012.md) | Reuse one quality workflow per track instead of copying its steps | 2 | REVIEW | GUARDED |

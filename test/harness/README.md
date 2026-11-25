@@ -284,7 +284,9 @@ Faker. `composer.lock` is committed, and its versions are recorded in
   `__DIR__`, inside the work directory: a fixture can add classes and tests without a
   `composer dump-autoload`. `prepare` creates an empty `.env` (without one, Pest prints a warning
   that names every feature test, and so the rule id of every feature gate) and copies the kit's
-  project tool to `.cross-stack/bin/cross-stack.mjs`, which the kit's `standard` script runs. Pest rewrites
+  project tool to `.cross-stack/bin/cross-stack.mjs`, which the kit's `standard` script runs, and
+  the kit's CI workflows (`templates/ci/laravel.yml` and `quality.yml`) to `.github/workflows/`,
+  where `check-workflows` reads them; a workflow a fixture layer wrote stays. Pest rewrites
   `vendor/pestphp/pest/.temp/test-run-history` on every run, so that directory is detached. A
   `.phpunit.cache/` or `junit.xml` left in the host by a run by hand is never copied.
 - **Gate.** `php vendor/bin/pest --compact --filter '{gateIdPattern}' --log-junit junit.xml`, with

@@ -137,7 +137,15 @@ describe("the kit's Laravel workflow", () => {
 
   test("runs each member of the kit's composer check as a step of its own, in order", () => {
     const { scripts } = readJson(path.join(TEMPLATES, "laravel", "composer.merge.json"));
-    const checks = steps.filter((step) => step.id !== undefined);
+    // The audit needs the network, so it runs in CI only, after the check members (ADR 0084).
+    assert.equal(steps.at(-1).id, "audit");
+    assert.equal(steps.at(-1).run, "composer audit --locked --no-dev");
+    assert.ok(
+      !Object.values(scripts)
+        .flat()
+        .some((command) => /composer audit/.test(command)),
+    );
+    const checks = steps.filter((step) => step.id !== undefined && step.id !== "audit");
     const stepOf = { lint: "format", analyse: "analyse", standard: "standard", test: "test" };
     assert.deepEqual(
       checks.map((step) => step.id),

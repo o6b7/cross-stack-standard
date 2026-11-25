@@ -1691,7 +1691,7 @@
       "tier": 1,
       "invariant": 6,
       "module": null,
-      "enforcement": "REVIEW",
+      "enforcement": "GUARDED",
       "gate": {
         "kind": "script",
         "id": "check-workflows",

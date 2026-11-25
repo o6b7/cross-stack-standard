@@ -1,6 +1,6 @@
 {
   "name": "laravel",
-  "description": "A Laravel 13 JSON API in the state the Standard's kit leaves it, for pest, phpstan, script and ci gates: Pest 5, Larastan, Pint and the kit's gate package, installed from the kit, and the Standard's manifest. Each work directory gets the kit's phpstan.neon.dist, pint.json and tests/ from the plugin and hard-links the installed vendor/; the autoloader is not optimized, so fixture classes load from the work directory without a dump-autoload. prepare creates an empty .env, without which Pest prints a warning naming every feature test, and installs the kit's project tool at .cross-stack/bin/cross-stack.mjs, as adoption does, for the kit's composer scripts. Pest runs only the test named after the gate id, in compact output (a passing test prints no title, so no rule id), 200 columns wide (Pest cuts a failing test's title at the terminal width, which could cut the rule id), and writes a JUnit report: exit 1 with that test failed is a violation, exit 2 is an error inside a test. The script gate runs the kit's project tool from the plugin on the work directory: exit 1 is a finding. PHPStan runs the kit's phpstan.neon.dist, Larastan and the gate package's rules at level 8, with raw output, one finding to a line: exit 1 with the rule id in a finding is a violation. TMPDIR is the work directory, so each run keeps its own result cache (runs in parallel corrupt a shared one). The ci gate runs the step of the kit's Laravel workflow named after the gate id, in the job the discriminator names, with bash in the work directory: exit 1 is the step's check failing.",
+  "description": "A Laravel 13 JSON API in the state the Standard's kit leaves it, for pest, phpstan, script and ci gates: Pest 5, Larastan, Pint and the kit's gate package, installed from the kit, and the Standard's manifest. Each work directory gets the kit's phpstan.neon.dist, pint.json and tests/ from the plugin and hard-links the installed vendor/; the autoloader is not optimized, so fixture classes load from the work directory without a dump-autoload. prepare creates an empty .env, without which Pest prints a warning naming every feature test, installs the kit's project tool at .cross-stack/bin/cross-stack.mjs, and copies the kit's CI workflows into .github/workflows/ (a fixture layer's own workflow stays), as adoption does, for the kit's composer scripts. Pest runs only the test named after the gate id, in compact output (a passing test prints no title, so no rule id), 200 columns wide (Pest cuts a failing test's title at the terminal width, which could cut the rule id), and writes a JUnit report: exit 1 with that test failed is a violation, exit 2 is an error inside a test. The script gate runs the kit's project tool from the plugin on the work directory: exit 1 is a finding. PHPStan runs the kit's phpstan.neon.dist, Larastan and the gate package's rules at level 8, with raw output, one finding to a line: exit 1 with the rule id in a finding is a violation. TMPDIR is the work directory, so each run keeps its own result cache (runs in parallel corrupt a shared one). The ci gate runs the step of the kit's Laravel workflow named after the gate id, in the job the discriminator names, with bash in the work directory: exit 1 is the step's check failing.",
   "setup": [
     [
       "composer",
@@ -20,6 +20,13 @@
       "-r",
       "@mkdir('.cross-stack/bin', 0777, true); copy($argv[1], '.cross-stack/bin/cross-stack.mjs') || exit(1);",
       "{kitBin}"
+    ],
+    [
+      "php",
+      "-r",
+      "@mkdir('.github/workflows', 0777, true); foreach (array_slice($argv, 1) as $file) { $to = '.github/workflows/'.basename($file); if (! file_exists($to) && ! copy($file, $to)) { exit(1); } }",
+      "{kitCiDir}/laravel.yml",
+      "{kitCiDir}/quality.yml"
     ]
   ],
   "copy": {
@@ -44,6 +51,7 @@
   },
   "vars": {
     "kitBin": "{repoRoot}/plugins/cross-stack-standard/templates/shared/cross-stack/bin/cross-stack.mjs",
+    "kitCiDir": "{repoRoot}/plugins/cross-stack-standard/templates/ci",
     "kitCi": "{repoRoot}/plugins/cross-stack-standard/templates/ci/laravel.yml",
     "ciGate": "{repoRoot}/scripts/lib/fixtures/ci-gate.mjs"
   },

@@ -3,8 +3,8 @@
   "version": "0.2.0-dev.0",
   "algorithm": "sha256",
   "files": {
-    "ci/README.md": "97c27e9a77805060a9f9b42e3999a4136a5b74800383433c12ebc3f73ff6c025",
-    "ci/laravel.yml": "cd8c04478fac113fe1d0b22a68186caa77e930b815ddc59326e6dc2719772e7e",
+    "ci/README.md": "f1b7bf6d5b10eac609df686a82c72142a5281556dccde9954cd0bb9e41cb6406",
+    "ci/laravel.yml": "198d7bf774b8375141d82542123c0cd27f6d42d38fe20a3bfc7175e584211f0e",
     "ci/quality.yml": "7479b063d4bc22c82953fc61242806a25be10aa34236f83c9116ff08a83b1efb",
     "claude/README.md": "a053b7728321a93921924d565bedda0881dd717fdda63e1499aebe8b6b821934",
     "claude/claude-md-block.md": "66af65a0791726adf317d60d3179fed19a4669e6ad31ed214a083aa6d8fe78f0",
@@ -13,10 +13,10 @@
     "claude/rules/web.md": "9fbf648610815fcf6e2fa1efa1684311a90ff7f4035f428c296464a67789a14c",
     "claude/settings.team.json": "72142c5bf315bc81c929e5fdcc2e51fa6ef324815bd154132f032e9b8d991aaf",
     "claude/standard.example.json": "2a8c8d04e7ecd705759937b3691860a265a934a6d11421974f57f8ffccb92473",
-    "laravel/README.md": "9a6f0d13c6cd612c4763b38b2b55b9987c81b35853bab5a9757f89b848c70674",
+    "laravel/README.md": "2f349229eaecf8312c7f13a1fe3f28eaa4fec5730e75e0e3ae72c8434b0eadec",
     "laravel/app/Http/Middleware/StripServerOwnedFields.php": "341b4e05abc93427df957f689d11b18a757671c5a8349f5a2549938388b86252",
     "laravel/app/Models/Concerns/StampsServerOwnedFields.php": "7c34ca7285faae81304fc9af1aa67a646242e3777223fc5d70a45b5b140eb620",
-    "laravel/composer.merge.json": "2b504dcc61c67915375883d609760bc1cddf8c9cb2f0524415a7cd60b4aa4d3e",
+    "laravel/composer.merge.json": "1b16bb207d72309a9de2e1dd50d1c2d9279fcc0fcb9c6cb43a37f09d35f20d19",
     "laravel/phpstan.neon.dist": "cce86ad28b6363e0acda6904418222637ed384ab2e67ff6ad96dc1d9536875cc",
     "laravel/phpunit.merge.xml": "17cf6bfb53e53fcab1e35f5036b367847bed22449a474083a54e57acdc8598a5",
     "laravel/pint.json": "b11659fcf6f4935fee387338b312e3bc22622957d3f65f63445eecbfed467e87",
@@ -55,6 +55,6 @@
     "laravel/vendor/laravel/src/ServerOwnedFields.php": "12616a4869471284a5989a5c5c7f8a54c3f912c2e3f38ff1594accf6f9d46808",
     "laravel/vendor/laravel/src/StrictTypes.php": "7be96c61e55d0bdcf640c30f48dda5e00d1d277b96e8e20f571950d71005153e",
     "laravel/vendor/laravel/src/ValidatedInput.php": "5c3c92c57325ddf8d01c53f5647778125aaabf0e3ecf566d7b7ff3104ccd9328",
-    "shared/cross-stack/bin/cross-stack.mjs": "dea7b200000d2fb7141de5ef77928783b2a9c9ac566b729e57cb5f910dd5eb3c"
+    "shared/cross-stack/bin/cross-stack.mjs": "90abcf25d1f1d7d537449c5227c35c80d56e7e4f6f60df48d98a3027615432f3"
   }
 }

@@ -4,7 +4,7 @@
 
 Rules that apply to every project, whatever its tracks: the project configuration, stack choices, exceptions, the agent hooks and CI.
 
-50 rules: 1 FORCED, 7 GUARDED, 42 REVIEW; 28 awaiting promotion to a gated level. Target levels: 1 FORCED, 35 GUARDED, 14 REVIEW. Back to the [rule index](README.md).
+50 rules: 1 FORCED, 8 GUARDED, 41 REVIEW; 27 awaiting promotion to a gated level. Target levels: 1 FORCED, 35 GUARDED, 14 REVIEW. Back to the [rule index](README.md).
 
 | ID | Title | Tier | Enforcement | Target |
 | --- | --- | --- | --- | --- |
@@ -49,7 +49,7 @@ Rules that apply to every project, whatever its tracks: the project configuratio
 | [PROC-034](#proc-034) | Never let the jscpd duplication baseline grow | 1 | REVIEW | GUARDED |
 | [CI-006](#ci-006) | Regenerate the client API types from the exported contract in CI and fail on any diff | 1 | REVIEW | GUARDED |
 | [CI-007](#ci-007) | Pin the backend's published OpenAPI artifact in a standalone client and fail CI on type drift | 1 | REVIEW | GUARDED |
-| [CI-008](#ci-008) | Audit production dependencies for known vulnerabilities in every quality job | 1 | REVIEW | GUARDED |
+| [CI-008](#ci-008) | Audit production dependencies for known vulnerabilities in every quality job | 1 | GUARDED | GUARDED |
 | [CI-009](#ci-009) | Run every member of each track's check script as its own named CI step | 1 | REVIEW | GUARDED |
 | [CI-011](#ci-011) | Make every build, deploy or release job depend on the quality job | 1 | REVIEW | GUARDED |
 | [CI-012](#ci-012) | Reuse one quality workflow per track instead of copying its steps | 2 | REVIEW | GUARDED |
@@ -1065,27 +1065,29 @@ Known evasions:
 
 **Audit production dependencies for known vulnerabilities in every quality job.**
 
-A workflow check requires each declared track's quality job to run a blocking production-only audit at high severity (composer audit --locked --no-dev, npm audit --omit=dev --audit-level=high or the lockfile's equivalent) without continue-on-error, in CI only because audits need the network.
+A workflow check requires the Laravel quality job to run composer audit --locked as a step of its own, with nothing that changes its exit code, lockfile or whether it runs, in a workflow every pull request reaches; web and mobile quality jobs join when their kits ship workflows. The audit runs in CI only, because it needs the network.
 
 | Property | Value |
 | --- | --- |
-| Enforcement | REVIEW |
+| Enforcement | GUARDED |
 | Target enforcement | GUARDED |
-| Gate | planned — script: `check-workflows` / `quality-audit` |
+| Gate | script: `check-workflows` / `quality-audit` |
 | Tier | 1 — invariant 6: Secrets and the supply chain are protected |
 | Module | core |
 | Profiles | n/a |
 | Enabled by default | yes |
-| Configurable | `rules.CI-009.qualityJob` (planned) |
+| Configurable | — |
 | Decision | [ADR 0084](../decisions/0084-secret-scanning-and-dependency-audits.md) |
 | Since | 0.1.0 |
-| Violation fixture | planned — `test/fixtures/shared/violations/CI-008/` |
+| Violation fixture | `test/fixtures/shared/violations/CI-008/` |
 | Adoption | Allowlist: a finding that cannot be fixed yet becomes a dated, reasoned exception, never a lowered threshold. |
 
 Known evasions:
 
 - the threshold lowered through package-manager configuration the check does not read, such as an audit level in .npmrc
 - a finding silenced through the package manager's own ignore settings instead of a dated exception
+- an earlier step of the quality job, or its default working directory, that changes which lockfile the audit reads or the environment it runs in
+- a branches or paths filter on the pull request trigger that leaves a change out
 
 ## CI-009
 

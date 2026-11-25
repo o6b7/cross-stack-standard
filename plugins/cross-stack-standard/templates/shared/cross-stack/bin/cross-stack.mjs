@@ -3106,6 +3106,668 @@ export function checkSecuritySuites({ root, subCheck = null }) {
   return { findings: sorted, summary, details: { apps, workflows: workflows.length } };
 }
 
+// ----- check-workflows -----------------------------------------------------------------------
+
+/** Sub-checks of check-workflows. */
+export const WORKFLOWS_SUB_CHECKS = Object.freeze({
+  "quality-audit":
+    "The Laravel quality job runs composer audit --locked as a blocking step of its own, in a workflow that every pull request reaches.",
+});
+
+/**
+ * The quality job of each track whose kit ships a reusable workflow: the job id that workflow
+ * defines. Web and mobile join when their kits ship theirs.
+ */
+const QUALITY_JOBS = Object.freeze({ laravel: "laravel-quality" });
+
+/** Flags the audit step may pass besides --locked: the production scope and output only. */
+const COMPOSER_AUDIT_FLAGS = new Set([
+  "--locked",
+  "--no-dev",
+  "--no-interaction",
+  "-n",
+  "--ansi",
+  "--no-ansi",
+  "--no-plugins",
+  "-v",
+  "-vv",
+  "-vvv",
+  "--verbose",
+  "--format=table",
+  "--format=plain",
+  "--format=json",
+  "--format=summary",
+  "--abandoned=ignore",
+  "--abandoned=report",
+  "--abandoned=fail",
+]);
+
+/** The shells GitHub Actions provides, by keyword; anything else is a custom command template. */
+const BUILTIN_SHELL = /^(?:bash|sh|pwsh|powershell|cmd)$/;
+
+/** A workflow line the reader does not follow; checks report it instead of guessing. */
+export class WorkflowSyntaxError extends Error {
+  /**
+   * @param {string} message
+   * @param {number} line  1-based line.
+   */
+  constructor(message, line) {
+    super(message);
+    this.name = "WorkflowSyntaxError";
+    this.line = line;
+  }
+}
+
+/** Line of each key or item of every mapping and sequence readWorkflowYaml returned. */
+const YAML_LINES = new WeakMap();
+
+/**
+ * The 1-based line of a key (or a sequence index) in a mapping or sequence that readWorkflowYaml
+ * returned, or `fallback` when it has none.
+ */
+export function yamlLine(container, key, fallback = 1) {
+  return YAML_LINES.get(container)?.get(key) ?? fallback;
+}
+
+const YAML_ITEM = /^-(?:\s|$)/;
+
+/** A `key: rest` line, with a plain or quoted key, or null. */
+function yamlKey(content) {
+  const quoted = /^(?:"((?:[^"\\]|\\.)*)"|'((?:[^']|'')*)')\s*:(?:\s+(.*))?$/.exec(content);
+  if (quoted) {
+    let key = quoted[2]?.replace(/''/g, "'");
+    if (quoted[1] !== undefined) {
+      try {
+        key = JSON.parse(`"${quoted[1]}"`);
+      } catch {
+        return null;
+      }
+    }
+    return { key, rest: quoted[3] ?? "" };
+  }
+  const plain = /^([^\s#'"[\]{},&*!|>%@`?-][^#]*?|-[^\s#][^#]*?)\s*:(?:\s+(.*))?$/.exec(content);
+  return plain ? { key: plain[1], rest: plain[2] ?? "" } : null;
+}
+
+/**
+ * Reads the block-style YAML that GitHub Actions workflows are written in: mappings, sequences
+ * (indented or not under their key), plain and quoted scalars, `|` and `>` block scalars and
+ * one-line flow collections. Anchors, aliases, tags, merge keys, explicit keys, multi-line quoted
+ * values and second documents raise WorkflowSyntaxError: a check must not pass what it could not
+ * read. Every scalar stays a string, and an empty value is null; {@link yamlLine} gives each
+ * key's line.
+ *
+ * @param {string} text
+ * @returns {unknown}
+ * @throws {WorkflowSyntaxError}
+ */
+export function readWorkflowYaml(text) {
+  const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/);
+  let index = 0;
+  const fail = (message, at = index) => {
+    throw new WorkflowSyntaxError(message, at + 1);
+  };
+  const indentOf = (line) => line.length - line.replace(/^ +/, "").length;
+  const skip = () => {
+    while (index < lines.length && /^\s*(?:#.*)?$/.test(lines[index])) index += 1;
+    if (index < lines.length && /^ *\t/.test(lines[index])) fail("indents with a tab");
+  };
+
+  const quotedAt = (text, start, at) => {
+    let end = start + 1;
+    if (text[start] === "'") {
+      let value = "";
+      while (end < text.length) {
+        if (text[end] === "'" && text[end + 1] === "'") {
+          value += "'";
+          end += 2;
+        } else if (text[end] === "'") {
+          return { value, end: end + 1 };
+        } else {
+          value += text[end];
+          end += 1;
+        }
+      }
+    } else {
+      while (end < text.length) {
+        if (text[end] === "\\") end += 2;
+        else if (text[end] === '"') {
+          try {
+            return { value: JSON.parse(text.slice(start, end + 1)), end: end + 1 };
+          } catch {
+            fail("has a double-quoted value with an escape the reader does not follow", at);
+          }
+        } else end += 1;
+      }
+    }
+    return fail("has a quoted value that continues on the next line", at);
+  };
+
+  const flow = (text, at) => {
+    let pos = 0;
+    const bad = (why) => fail(`has a flow collection the reader does not follow (${why})`, at);
+    const space = () => {
+      while (pos < text.length && /\s/.test(text[pos])) pos += 1;
+    };
+    const scalar = (stops, key) => {
+      space();
+      if (text[pos] === '"' || text[pos] === "'") {
+        const quoted = quotedAt(text, pos, at);
+        pos = quoted.end;
+        return quoted.value;
+      }
+      const begin = pos;
+      while (pos < text.length && !stops.includes(text[pos])) {
+        if (key && text[pos] === ":" && /^(?:[\s,}\]]|$)/.test(text.slice(pos + 1, pos + 2))) break;
+        if (text[pos] === "#" && /\s/.test(text[pos - 1])) bad("a comment inside it");
+        if ("[]{}".includes(text[pos])) bad("a bracket inside a value");
+        pos += 1;
+      }
+      const value = text.slice(begin, pos).trim();
+      if (/^[&*!]/.test(value)) bad("an anchor, alias or tag");
+      return value;
+    };
+    const node = (stops) => {
+      space();
+      const open = text[pos];
+      if (open !== "[" && open !== "{") return scalar(stops, false);
+      const close = open === "[" ? "]" : "}";
+      const collection = open === "[" ? [] : {};
+      pos += 1;
+      space();
+      while (text[pos] !== close) {
+        if (Array.isArray(collection)) collection.push(node([",", "]"]));
+        else {
+          const key = scalar([",", "}"], true);
+          space();
+          if (text[pos] !== ":") bad("a key without a value");
+          pos += 1;
+          if (key === "__proto__" || Object.hasOwn(collection, key)) bad(`the key ${key} twice`);
+          collection[key] = node([",", "}"]);
+        }
+        space();
+        if (text[pos] === ",") {
+          pos += 1;
+          space();
+        } else if (text[pos] !== close) bad(`an unclosed ${open}`);
+      }
+      pos += 1;
+      return collection;
+    };
+    const value = node([]);
+    space();
+    if (pos < text.length && text[pos] !== "#") bad("text after it");
+    return value;
+  };
+
+  const blockScalar = (indent, header, at) => {
+    const match = /^([|>])(?:([+-])([1-9])?|([1-9])([+-])?)?\s*(?:#.*)?$/.exec(header);
+    if (!match) fail("has a block scalar header the reader does not follow", at);
+    const chomp = match[2] ?? match[5] ?? "";
+    const digit = match[3] ?? match[4];
+    let content = digit ? indent + Number(digit) : null;
+    const body = [];
+    while (index < lines.length) {
+      const line = lines[index];
+      // A blank line keeps the spaces beyond the block's indentation, as YAML does.
+      if (line.trim() === "")
+        body.push(content !== null && line.length > content ? line.slice(content) : "");
+      else {
+        const own = indentOf(line);
+        if (own <= indent) break;
+        content ??= own;
+        if (own < content) fail("is indented less than the block scalar it belongs to");
+        body.push(line.slice(content));
+      }
+      index += 1;
+    }
+    let trailing = 0;
+    while (body.length > 0 && body.at(-1) === "") {
+      body.pop();
+      trailing += 1;
+    }
+    if (body.length === 0) return chomp === "+" ? "\n".repeat(trailing) : "";
+    let value = body[0];
+    for (let at = 1; at < body.length; at += 1) {
+      const line = body[at];
+      const previous = body[at - 1];
+      if (match[1] === "|") value += `\n${line}`;
+      else if (line === "") value += "\n";
+      else if (previous === "") value += line;
+      else if (line.startsWith(" ") || previous.startsWith(" ")) value += `\n${line}`;
+      else value += ` ${line}`;
+    }
+    if (chomp === "-") return value;
+    return chomp === "+" ? `${value}\n${"\n".repeat(trailing)}` : `${value}\n`;
+  };
+
+  // A flow collection from `first` on, through the more indented lines until its brackets
+  // close, as formatters write long lists; comments are dropped before the lines are joined.
+  const flowFrom = (first, indent, at) => {
+    let text = "";
+    let depth = 0;
+    let quote = null;
+    for (let line = first; ;) {
+      let end = line.length;
+      for (let k = 0; k < line.length; k += 1) {
+        const char = line[k];
+        if (quote === "'" && char === "'" && line[k + 1] === "'") k += 1;
+        else if (quote === '"' && char === "\\") k += 1;
+        else if (quote !== null) quote = char === quote ? null : quote;
+        else if (char === '"' || char === "'") quote = char;
+        else if (char === "#" && (k === 0 || /\s/.test(line[k - 1]))) {
+          end = k;
+          break;
+        } else if (char === "[" || char === "{") depth += 1;
+        else if (char === "]" || char === "}") depth -= 1;
+      }
+      text += ` ${line.slice(0, end)}`;
+      if (depth <= 0 || quote !== null) break;
+      if (
+        index >= lines.length ||
+        (lines[index].trim() !== "" && indentOf(lines[index]) <= indent)
+      ) {
+        fail("has a flow collection that is not closed", at);
+      }
+      line = lines[index];
+      index += 1;
+    }
+    return flow(text.trim(), at);
+  };
+
+  // A key's or item's value: on its own line (`rest`) or in the more indented lines after it.
+  const value = (indent, rest, at) => {
+    const text = rest.trim();
+    if (text === "" || text.startsWith("#")) {
+      skip();
+      if (index < lines.length) {
+        const own = indentOf(lines[index]);
+        if (own > indent && /^[[{]/.test(lines[index].slice(own))) {
+          index += 1;
+          return flowFrom(lines[index - 1].slice(own), indent, index - 1);
+        }
+        if (own > indent) return node(own);
+        if (own === indent && YAML_ITEM.test(lines[index].slice(own))) return sequence(own);
+      }
+      return null;
+    }
+    if (/^[&*!]/.test(text))
+      fail("uses an anchor, alias or tag, which the reader does not follow", at);
+    if (/^[|>]/.test(text)) return blockScalar(indent, text, at);
+    if (text.startsWith("[") || text.startsWith("{")) return flowFrom(text, indent, at);
+    if (text.startsWith('"') || text.startsWith("'")) {
+      const quoted = quotedAt(text, 0, at);
+      if (!/^(?:\s+#.*|\s*)$/.test(text.slice(quoted.end)))
+        fail("has text after a quoted value", at);
+      return quoted.value;
+    }
+    let plain = text.replace(/\s+#.*$/, "");
+    while (index < lines.length && lines[index].trim() !== "" && indentOf(lines[index]) > indent) {
+      const next = lines[index].trim();
+      if (next.startsWith("#")) break;
+      if (/:(?:\s|$)/.test(next)) fail("continues a value on a line that reads as a key");
+      plain += ` ${next.replace(/\s+#.*$/, "")}`;
+      index += 1;
+    }
+    return plain;
+  };
+
+  const mapping = (indent) => {
+    const map = {};
+    const at = new Map();
+    YAML_LINES.set(map, at);
+    for (skip(); index < lines.length; skip()) {
+      const own = indentOf(lines[index]);
+      if (own < indent) break;
+      if (own > indent) fail("is indented more than the keys before it");
+      const content = lines[index].slice(indent);
+      if (/^(?:---|\.\.\.)(?:\s|$)/.test(content)) fail("starts a second YAML document");
+      if (YAML_ITEM.test(content)) fail("is a list item where a key was expected");
+      const entry = yamlKey(content);
+      if (!entry) fail("is neither a key nor a list item");
+      if (entry.key === "<<") fail("uses a merge key (<<), which the reader does not follow");
+      if (entry.key === "__proto__" || Object.hasOwn(map, entry.key)) {
+        fail(`repeats the key ${entry.key}`);
+      }
+      at.set(entry.key, index + 1);
+      const line = index;
+      index += 1;
+      map[entry.key] = value(indent, entry.rest, line);
+    }
+    return map;
+  };
+
+  const sequence = (indent) => {
+    const list = [];
+    const at = new Map();
+    YAML_LINES.set(list, at);
+    for (skip(); index < lines.length; skip()) {
+      const own = indentOf(lines[index]);
+      if (own < indent) break;
+      if (own > indent) fail("is indented more than the list items before it");
+      const content = lines[index].slice(indent);
+      if (!YAML_ITEM.test(content)) break;
+      at.set(list.length, index + 1);
+      const after = content.slice(1);
+      const rest = after.trim();
+      if (YAML_ITEM.test(rest) || yamlKey(rest)) {
+        // The item's first key, or nested item, sits on the dash line: read it at its column.
+        const column = indent + 1 + (after.length - after.trimStart().length);
+        lines[index] = " ".repeat(column) + after.trimStart();
+        list.push(node(column));
+      } else {
+        const line = index;
+        index += 1;
+        list.push(value(indent, rest, line));
+      }
+    }
+    return list;
+  };
+
+  const node = (indent) =>
+    YAML_ITEM.test(lines[index].slice(indent)) ? sequence(indent) : mapping(indent);
+
+  skip();
+  if (index < lines.length && lines[index].startsWith("%")) fail("starts with a YAML directive");
+  if (index < lines.length && /^---(?:\s|$)/.test(lines[index])) {
+    if (!/^---\s*(?:#.*)?$/.test(lines[index])) fail("has a value on the document marker line");
+    index += 1;
+    skip();
+  }
+  if (index >= lines.length) return null;
+  const document = node(indentOf(lines[index]));
+  skip();
+  if (index < lines.length) {
+    fail(
+      /^(?:---|\.\.\.)(?:\s|$)/.test(lines[index])
+        ? "starts a second YAML document"
+        : "is indented less than the first line",
+    );
+  }
+  return document;
+}
+
+/** Whether a workflow value is absent or false, as continue-on-error must be. */
+function unsetOrFalse(value) {
+  return value === undefined || value === null || /^(?:false|\$\{\{\s*false\s*\}\})$/.test(value);
+}
+
+/** Whether an `if:` is absent or the default success(). */
+function runsOnSuccess(value) {
+  return (
+    value === undefined || value === null || /^(?:\$\{\{\s*)?success\(\)(?:\s*\}\})?$/.test(value)
+  );
+}
+
+/** The events a workflow's `on:` names. */
+function workflowEvents(document) {
+  const on = document.on;
+  if (typeof on === "string") return [on];
+  if (Array.isArray(on)) return on.filter((event) => typeof event === "string");
+  return isPlainObject(on) ? Object.keys(on) : [];
+}
+
+/**
+ * The workflows under .github/workflows that the reader can follow. A file it cannot read or
+ * follow is a finding when its text names one of `jobs` or calls a local workflow, since it may
+ * define or reach a quality job; any other such file is left to the checks it concerns.
+ */
+function readWorkflows(root, id, jobs, findings) {
+  const dir = path.join(root, ".github", "workflows");
+  let names = [];
+  try {
+    names = fs
+      .readdirSync(dir, { withFileTypes: true })
+      .filter((entry) => entry.isFile() && /\.ya?ml$/.test(entry.name))
+      .map((entry) => entry.name)
+      .sort();
+  } catch {
+    // No workflows.
+  }
+  const workflows = [];
+  for (const name of names) {
+    const rel = `.github/workflows/${name}`;
+    const text = readSmallText(path.join(dir, name), MAX_TEXT_BYTES);
+    if (text === null) {
+      findings.push({
+        id,
+        path: rel,
+        line: 1,
+        message:
+          "cannot be read, so the check cannot tell whether it defines or calls a quality job",
+      });
+      continue;
+    }
+    const relevant =
+      jobs.some((job) => text.includes(job)) || text.includes("./.github/workflows/");
+    try {
+      const document = readWorkflowYaml(text);
+      if (isPlainObject(document)) workflows.push({ name, rel, document });
+      else if (relevant) {
+        findings.push({ id, path: rel, line: 1, message: "is not a mapping of workflow keys" });
+      }
+    } catch (error) {
+      if (!(error instanceof WorkflowSyntaxError)) throw error;
+      if (relevant) {
+        findings.push({
+          id,
+          path: rel,
+          line: error.line,
+          message: `${error.message}, so the check cannot read the quality job it defines or calls`,
+        });
+      }
+    }
+  }
+  return workflows;
+}
+
+/** What keeps one step that runs composer audit from being the blocking audit. */
+function auditStepProblems(step, line) {
+  const problems = [];
+  const at = (key) => yamlLine(step, key, line);
+  const command = step.run.trim();
+  const words = command.split(/ +/);
+  if (!/^[\w =.,-]+$/.test(command) || words[0] !== "composer" || words[1] !== "audit") {
+    problems.push({
+      line: at("run"),
+      message:
+        "a step runs composer audit inside a longer command; the audit step must run composer audit --locked --no-dev and nothing else, so nothing can change its exit code",
+    });
+  } else {
+    if (!words.includes("--locked")) {
+      problems.push({
+        line: at("run"),
+        message:
+          "the audit step does not pass --locked, so it audits the installed packages, which can be none, instead of composer.lock",
+      });
+    }
+    const other = words.slice(2).filter((word) => !COMPOSER_AUDIT_FLAGS.has(word));
+    if (other.length > 0) {
+      problems.push({
+        line: at("run"),
+        message: `the audit step passes ${other.join(" ")}; it takes only --locked, --no-dev and output flags, and an exception is a dated allowlist entry, never a narrower audit`,
+      });
+    }
+  }
+  if (!unsetOrFalse(step["continue-on-error"])) {
+    problems.push({
+      line: at("continue-on-error"),
+      message:
+        "the audit step sets continue-on-error, so a vulnerable dependency does not fail the run",
+    });
+  }
+  if (!runsOnSuccess(step.if)) {
+    problems.push({
+      line: at("if"),
+      message: "the audit step has an if: condition, so a run can skip it",
+    });
+  }
+  if (step.shell !== undefined && step.shell !== null && !BUILTIN_SHELL.test(step.shell)) {
+    problems.push({
+      line: at("shell"),
+      message: "the audit step runs in a custom shell, which decides its exit code",
+    });
+  }
+  if (step["working-directory"] !== undefined) {
+    problems.push({
+      line: at("working-directory"),
+      message:
+        "the audit step sets its own working-directory, so it can audit another lockfile than the app's",
+    });
+  }
+  if (isPlainObject(step.env) && Object.hasOwn(step.env, "COMPOSER")) {
+    problems.push({
+      line: yamlLine(step.env, "COMPOSER", at("env")),
+      message: "the audit step sets COMPOSER, so it audits another composer.json than the app's",
+    });
+  }
+  return problems;
+}
+
+/** The findings for one track's quality job across the workflows. */
+function qualityAuditFindings(id, jobId, workflows) {
+  const defining = workflows.filter(
+    ({ document }) => isPlainObject(document.jobs) && Object.hasOwn(document.jobs, jobId),
+  );
+  if (defining.length === 0) {
+    return [
+      {
+        id,
+        path: ".github/workflows",
+        line: 1,
+        message: `has no ${jobId} job, so nothing runs composer audit --locked --no-dev; add the kit's quality workflows, laravel.yml and quality.yml`,
+      },
+    ];
+  }
+  const findings = [];
+  for (const workflow of defining) {
+    const { document, rel } = workflow;
+    const job = document.jobs[jobId];
+    const jobLine = yamlLine(document.jobs, jobId);
+    const add = (line, message) => findings.push({ id, path: rel, line, message });
+    if (!isPlainObject(job)) {
+      add(jobLine, `the ${jobId} job is not a mapping`);
+      continue;
+    }
+    if (job.uses !== undefined) {
+      add(
+        yamlLine(job, "uses", jobLine),
+        `the ${jobId} job calls another workflow, so the check cannot see whether it runs composer audit`,
+      );
+      continue;
+    }
+    if (!unsetOrFalse(job["continue-on-error"])) {
+      add(
+        yamlLine(job, "continue-on-error", jobLine),
+        `the ${jobId} job sets continue-on-error, so a vulnerable dependency does not fail the run`,
+      );
+    }
+    if (!runsOnSuccess(job.if)) {
+      add(
+        yamlLine(job, "if", jobLine),
+        `the ${jobId} job has an if: condition, so a run can skip it`,
+      );
+    }
+    for (const [scope, owner] of [
+      ["the workflow", document],
+      [`the ${jobId} job`, job],
+    ]) {
+      if (isPlainObject(owner.env) && Object.hasOwn(owner.env, "COMPOSER")) {
+        add(
+          yamlLine(owner.env, "COMPOSER"),
+          `${scope} sets COMPOSER, so composer audit reads another composer.json than the app's`,
+        );
+      }
+      const shell =
+        isPlainObject(owner.defaults) && isPlainObject(owner.defaults.run)
+          ? owner.defaults.run.shell
+          : undefined;
+      if (typeof shell === "string" && !BUILTIN_SHELL.test(shell)) {
+        add(
+          yamlLine(owner.defaults.run, "shell"),
+          `${scope} runs its steps in a custom shell, which decides the audit's exit code`,
+        );
+      }
+    }
+    const steps = Array.isArray(job.steps) ? job.steps : [];
+    const audits = steps.flatMap((step, index) =>
+      isPlainObject(step) &&
+      typeof step.run === "string" &&
+      /\bcomposer\b[\s\S]*\baudit\b/.test(step.run)
+        ? [auditStepProblems(step, yamlLine(job.steps, index, jobLine))]
+        : [],
+    );
+    if (audits.length === 0) {
+      add(
+        yamlLine(job, "steps", jobLine),
+        `the ${jobId} job has no step that runs composer audit --locked --no-dev`,
+      );
+    } else if (audits.every((problems) => problems.length > 0)) {
+      for (const problem of audits.flat()) add(problem.line, problem.message);
+    }
+    const events = workflowEvents(document);
+    if (events.includes("pull_request")) continue;
+    const reached =
+      events.includes("workflow_call") &&
+      workflows.some(
+        (caller) =>
+          workflowEvents(caller.document).includes("pull_request") &&
+          isPlainObject(caller.document.jobs) &&
+          Object.values(caller.document.jobs).some(
+            (call) =>
+              isPlainObject(call) &&
+              typeof call.uses === "string" &&
+              call.uses.trim() === `./.github/workflows/${workflow.name}` &&
+              unsetOrFalse(call["continue-on-error"]) &&
+              runsOnSuccess(call.if),
+          ),
+      );
+    if (!reached) {
+      add(
+        yamlLine(document, "on"),
+        `no pull request runs the ${jobId} job: this workflow does not run on pull_request, and no workflow that does calls it without an if: condition or continue-on-error`,
+      );
+    }
+  }
+  return findings;
+}
+
+/**
+ * check-workflows (CI-008): the `quality-audit` sub-check fails unless the quality job of each
+ * declared track whose kit ships a workflow (Laravel today) runs `composer audit --locked` as a
+ * step of its own, with nothing around it that can change its exit code, its lockfile or whether
+ * it runs, in a workflow that every pull request reaches directly or through a local
+ * workflow_call.
+ *
+ * @param {{ root: string, subCheck?: string | null }} options
+ * @returns {CheckResult}
+ */
+export function checkWorkflows({ root, subCheck = null }) {
+  const check = "check-workflows";
+  selectSubChecks(check, WORKFLOWS_SUB_CHECKS, subCheck);
+  const id = `${check}:quality-audit`;
+  const findings = [];
+  const manifest = readManifestQuietly(root);
+  const tracks = Array.isArray(manifest?.tracks)
+    ? manifest.tracks.filter((track) => typeof track === "string")
+    : detectTracks(root).tracks;
+  const jobs = tracks
+    .filter((track) => Object.hasOwn(QUALITY_JOBS, track))
+    .map((track) => QUALITY_JOBS[track]);
+  const workflows = jobs.length === 0 ? [] : readWorkflows(root, id, jobs, findings);
+  for (const jobId of jobs) findings.push(...qualityAuditFindings(id, jobId, workflows));
+  const sorted = sortFindings(findings);
+  const scope = subCheck === null ? check : id;
+  let summary;
+  if (jobs.length === 0)
+    summary = `${scope}: no track with a kit quality workflow; nothing to check`;
+  else if (sorted.length > 0) summary = `${scope}: ${plural(sorted.length, "problem")}`;
+  else {
+    summary = `${scope}: ${jobs.join(", ")} runs a blocking audit of composer.lock on every pull request`;
+  }
+  return { findings: sorted, summary, details: { tracks, jobs, workflows: workflows.length } };
+}
+
 // ---------------------------------------------------------------------------------------------
 // Doctor
 // ---------------------------------------------------------------------------------------------
@@ -3990,6 +4652,21 @@ export const COMMANDS = Object.freeze([
         root: resolveRoot(values.root),
         subCheck: positionals[0] ?? null,
       });
+    },
+  },
+  {
+    name: "check-workflows",
+    kind: "check",
+    summary: "Check the GitHub Actions workflows against the CI contract.",
+    options: { root: { type: "string" }, json: { type: "boolean" } },
+    help: [ROOT_HELP, JSON_HELP],
+    positionals: "[sub-check]",
+    subChecks: WORKFLOWS_SUB_CHECKS,
+    run: (values, positionals) => {
+      if (positionals.length > 1) {
+        throw new UsageError("check-workflows takes at most one sub-check");
+      }
+      return checkWorkflows({ root: resolveRoot(values.root), subCheck: positionals[0] ?? null });
     },
   },
   {

@@ -17,7 +17,7 @@ React Native apps, available as a Claude Code plugin and a portable Agent Skill.
 | How Claude works in your repository: the plugin's hooks         | Yes                | 6 GUARDED: asking before gate files or gate-weakening commands change (PROC-013, PROC-026), the Stop gate that runs your `check:fast` script (PROC-022), lint feedback after each edit (PROC-030), and asking before risky browser or Figma companion actions (SEC-074, SEC-075)                                                                                                                                   |
 | The project tool: manifest and allowlist validation             | In the Laravel kit | 2, which the Laravel kit's `check` runs: PROC-014 (FORCED) and PROC-001 (GUARDED); a web or mobile `check` chain will run them too                                                                                                                                                                                                                                                                                 |
 | Your application code: Laravel, Next.js and Expo                | Not yet            | 17 with gates in the Laravel kit, which `adopt` does not install yet (Pest tests, PHPStan rules, project-tool checks and CI workflow steps): BE-001 and BE-098 (FORCED); SEC-001, SEC-002, SEC-003, SEC-004, SEC-005, SEC-006, SEC-012, SEC-013, SEC-014, I18N-009, BE-002, BE-003, BE-004, BE-005 and BE-107 (GUARDED). 318 REVIEW (Laravel 134, web 88, mobile 52, web and mobile 44); gates land track by track |
-| Everything else every project shares: secrets, supply chain, CI | Not yet            | 42 REVIEW                                                                                                                                                                                                                                                                                                                                                                                                          |
+| Everything else every project shares: secrets, supply chain, CI | In the Laravel kit | 1, which the Laravel kit's `check` runs: CI-008 (GUARDED), the Laravel workflow's blocking dependency audit; 41 REVIEW                                                                                                                                                                                                                                                                                             |
 
 The Stop gate runs your project's own `check:fast` script. Until the kit ships its gate
 configurations, that script holds only the checks your project already has.
@@ -300,8 +300,9 @@ and the switches that turn each one off.
 
 **Is anything enforced today?** Not in your application code yet. The hooks run, and the project
 tool validates the manifest and allowlists. Six rules are GUARDED by those hooks. The first
-seventeen Laravel gates, and the manifest and allowlist checks, are Pest tests, PHPStan rules,
-project-tool checks and CI workflow steps in the Laravel kit, which `adopt` does not install yet; the gates for
+seventeen Laravel gates, the manifest and allowlist checks and the CI dependency audit are Pest
+tests, PHPStan rules, project-tool checks and CI workflow steps in the Laravel kit, which `adopt`
+does not install yet; the gates for
 your Laravel, Next.js and Expo code arrive track by track in 0.x releases ([ROADMAP](ROADMAP.md)).
 
 **Does it work on Windows?** It is built for it: hooks run `node` directly with no shell, and the

@@ -8205,7 +8205,7 @@
       "tier": 1,
       "invariant": 6,
       "module": null,
-      "enforcement": "REVIEW",
+      "enforcement": "GUARDED",
       "targetEnforcement": "GUARDED",
       "gate": {
         "kind": "script",
@@ -8214,13 +8214,15 @@
       },
       "evasions": [
         "the threshold lowered through package-manager configuration the check does not read, such as an audit level in .npmrc",
-        "a finding silenced through the package manager's own ignore settings instead of a dated exception"
+        "a finding silenced through the package manager's own ignore settings instead of a dated exception",
+        "an earlier step of the quality job, or its default working directory, that changes which lockfile the audit reads or the environment it runs in",
+        "a branches or paths filter on the pull request trigger that leaves a change out"
       ],
       "decision": "0084",
       "defaultEnabled": true,
       "since": "0.1.0",
-      "configurable": ["rules.CI-009.qualityJob"],
-      "summary": "A workflow check requires each declared track's quality job to run a blocking production-only audit at high severity (composer audit --locked --no-dev, npm audit --omit=dev --audit-level=high or the lockfile's equivalent) without continue-on-error, in CI only because audits need the network.",
+      "configurable": [],
+      "summary": "A workflow check requires the Laravel quality job to run composer audit --locked as a step of its own, with nothing that changes its exit code, lockfile or whether it runs, in a workflow every pull request reaches; web and mobile quality jobs join when their kits ship workflows. The audit runs in CI only, because it needs the network.",
       "adoption": "Allowlist: a finding that cannot be fixed yet becomes a dated, reasoned exception, never a lowered threshold."
     },
     {

@@ -597,6 +597,8 @@ describe("list-checks", () => {
       "check-baselines:phpstan",
       "check-security-suites",
       "check-security-suites:runner-flags",
+      "check-workflows",
+      "check-workflows:quality-audit",
     ]);
   });
 

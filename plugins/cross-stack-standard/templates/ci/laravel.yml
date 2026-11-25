@@ -1,6 +1,7 @@
 # The Standard's quality job for a Laravel app, a reusable workflow that quality.yml calls. Its
 # steps are the members of the app's `composer check`, each a step of its own so that a failure
-# names its check, and a developer repeats any step with the same command locally.
+# names its check, and a developer repeats any step with the same command locally. The dependency
+# audit runs only here, because it needs the network.
 #
 # Security: read-only token, no secrets, credentials not persisted after checkout, every action
 # pinned to a full commit SHA, and event data reaches scripts through `env:` only.
@@ -79,3 +80,8 @@ jobs:
       - id: test
         name: test
         run: composer test
+
+      # Last, so that an advisory published overnight does not hide whether the code passes.
+      - id: audit
+        name: audit
+        run: composer audit --locked --no-dev

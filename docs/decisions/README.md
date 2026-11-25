@@ -29,7 +29,7 @@ conventions in [0001](0001-record-architecture-decisions.md).
   with `status: proposed` and the `gates:` value the check derives, and add a row to the table for
   its section.
 
-115 records: 98 accepted, 15 proposed, 2 superseded. Gates: 3 shipped, 12 partial, 58 planned, 42 none.
+115 records: 98 accepted, 15 proposed, 2 superseded. Gates: 3 shipped, 13 partial, 57 planned, 42 none.
 
 ## Foundations
 
@@ -157,7 +157,7 @@ conventions in [0001](0001-record-architecture-decisions.md).
 | Number                                                | Title                                                                                                                     | Status                                                                  | Gates   |
 | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- | ------- |
 | [0083](0083-credential-and-client-storage.md)         | Credential and client storage per platform                                                                                | Accepted                                                                | Planned |
-| [0084](0084-secret-scanning-and-dependency-audits.md) | Secret scanning and dependency audits in pre-commit and CI                                                                | Accepted                                                                | Planned |
+| [0084](0084-secret-scanning-and-dependency-audits.md) | Secret scanning and dependency audits in pre-commit and CI                                                                | Accepted                                                                | Partial |
 | [0085](0085-environment-files.md)                     | Environment files: curated examples without secrets, every key documented                                                 | Accepted                                                                | Planned |
 | [0086](0086-no-raw-html-sinks.md)                     | No raw HTML sinks; a sanitizer path only by ADR                                                                           | Accepted                                                                | Planned |
 | [0087](0087-file-uploads.md)                          | File uploads: declared upload requests, validated types, ownership-based access, ids instead of URLs                      | Accepted                                                                | Planned |
