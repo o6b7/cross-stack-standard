@@ -56,8 +56,22 @@ Explain every `fail` and `warn` line, and any `skip` that matters here:
 - `pre-commit`: checked only when the project has a lefthook configuration. Each git hook it
   defines must be installed by lefthook, and `core.hooksPath` should be unset. Fix: run
   `lefthook install` in the project (ask first).
+- `stop-gate`: whether the Stop gate has a script to run (`check:fast`, or the name in
+  `hooks.stop.command`) in a declared track's directory. A warning means every turn ends
+  unchecked: the Laravel kit's files, which adopt installs, define the script; a web or mobile
+  app has none from the kit yet.
 - `php` and `composer`: checked only for the laravel track. Laravel 13 needs PHP 8.3 or later,
   and Pest 5 needs 8.4.
+
+Then list the kit's gates in the project, when it has a manifest:
+
+```sh
+node "${CLAUDE_PLUGIN_ROOT}/scripts/kit.mjs" status --root .
+```
+
+An `ok` line is a rule whose gate is in the project. A `miss` line is a gate, or a kit file, that
+is missing or an older kit's: adopt installs a missing one, and upgrade replaces an old one. A
+`note` line is a kit file the project edited, which stays until the user decides.
 
 The rule IDs in brackets are the rules each check relates to. Look up their `enforcement` in
 `${CLAUDE_PLUGIN_ROOT}/data/rules.json` before describing them: today they are all REVIEW, and
@@ -144,5 +158,4 @@ file (`lefthook install`, a plugin install or disable, an edit to settings, remo
 End with the honest status: the rules the plugin's hooks enforce are GUARDED (PROC-013, PROC-022,
 PROC-026, PROC-030, SEC-074, SEC-075), and those hooks run whenever the project has not opted out.
 A FORCED or GUARDED rule with another kind of gate, such as a Laravel kit Pest test, is enforced
-only if the project has that test; every other rule, those for application code included, is
-REVIEW guidance.
+only where `kit.mjs status` lists it as `ok`; every other rule is REVIEW guidance.

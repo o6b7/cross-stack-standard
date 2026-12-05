@@ -112,7 +112,7 @@ describe("formatRule", () => {
     });
     assert.match(
       text,
-      /^ {2}Gate: shipped in the kit: pest \[BE-001\] every namespaced PHP file declares strict types; it runs only in a project that has it$/m,
+      /^ {2}Gate: shipped in the kit: pest \[BE-001\] every namespaced PHP file declares strict types; adopt installs it, and it runs only in a project that has it$/m,
     );
   });
 

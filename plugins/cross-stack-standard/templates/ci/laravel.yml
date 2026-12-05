@@ -74,7 +74,7 @@ jobs:
         run: |
           composer standard
           if [ -n "$BASE_SHA" ]; then
-            node .cross-stack/bin/cross-stack.mjs check-baselines phpstan --base "$BASE_SHA"
+            node "${GITHUB_WORKSPACE:-.}/.cross-stack/bin/cross-stack.mjs" check-baselines phpstan --base "$BASE_SHA"
           fi
 
       - id: test

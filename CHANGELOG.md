@@ -15,6 +15,31 @@ Security. A release renames that section to the version and its date.
 
 ### Added
 
+- `/cross-stack-standard:adopt` installs the Laravel kit's gates into a Laravel app (ADR 0116), so
+  the twenty rules they hold are enforced in an adopted project: the gate tests, the gate package
+  under `.cross-stack/vendor/laravel/`, the PHPStan and Pint configuration, `tests/Pest.php`, the
+  Composer scripts (`check`, `check:fast` and the rest), the PHPUnit settings and the two CI
+  workflows. The plugin's new installer, `scripts/kit.mjs`, does the copying and merging:
+  `plan` shows what would change, `apply` writes it, and `status` lists which gated rules have
+  their gate in the project. It starts no package manager; `adopt` asks before it runs Composer
+  for Pest, Larastan, Pint and the gate package. A new project starts at PHPStan level 8 with no
+  baseline, and `adopt` fixes the Laravel skeleton's findings in code. An existing project
+  (`--existing`) starts at level 6 with a baseline, gets `pint.json` without
+  `declare_strict_types`, and has `rules.BE-004.minLevel` recorded in its manifest. A file, a
+  Composer script or a PHPStan configuration the project already has is kept, and `adopt` asks
+  about each difference. An app in a subdirectory and a project on Pest 4 with PHPUnit 12 are
+  supported.
+- `.cross-stack/kit-files.json`, the record of the kit files a project took, with the hash of
+  each as installed. `/cross-stack-standard:upgrade` reads it: a kit file the project never
+  edited is replaced by the new kit's, an edited one waits for a decision, and a file the kit no
+  longer ships is removed when untouched. `phpstan.neon.dist`, `pint.json`, `tests/Pest.php` and
+  the calling workflow are the project's own after adoption and are never replaced.
+- The doctor's `stop-gate` check (PROC-022) warns when no declared track defines the script the
+  Stop gate runs, since the gate then lets every turn end unchecked. `doctor` and `audit` also
+  run `kit.mjs status`.
+- The kit's `tests/Pest.php`, written when a project has none: it binds the project's `TestCase`
+  to the Feature tests, which the feature gates need.
+
 - Model routing (ADR 0109): in a project with a manifest, a PreToolUse hook on the Agent tool
   gives a subagent call that names no model the project's default for its type, set in
   `hooks.preToolUse.agentModels`. The default runs Explore subagents on Haiku instead of the
@@ -235,6 +260,11 @@ Security. A release renames that section to the version and its date.
   is not a SHA-256 is still reported.
 
 ### Changed
+
+- The kit's Laravel workflow calls the project tool through `$GITHUB_WORKSPACE`, so an app in a
+  subdirectory finds it at the repository root.
+- The skills, the rule lookup and the guides no longer say that `adopt` installs no gate: they say
+  which gates a Laravel app gets, and that a Next.js or Expo app has none yet.
 
 - Promoted: `BE-001` (FORCED), `SEC-001`, `SEC-012` and `I18N-009` (GUARDED). An existing
   project adopts them as follows. BE-001: a file that keeps loose typing gets a dated allowlist

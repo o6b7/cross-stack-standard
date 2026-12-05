@@ -4407,6 +4407,65 @@ function checkPreCommit(root, exec, gitFound) {
   };
 }
 
+/** Whether a composer.json or package.json defines `command` as a script the gate can run. */
+function definesScript(file, command) {
+  const scripts = readJsonQuietly(file)?.scripts;
+  if (!isPlainObject(scripts) || !Object.hasOwn(scripts, command)) return false;
+  const value = scripts[command];
+  const steps = Array.isArray(value) ? value : [value];
+  return steps.length > 0 && steps.every((step) => typeof step === "string" && step.trim() !== "");
+}
+
+/**
+ * Whether the Stop gate has anything to run: the script the gate is set to (`check:fast` unless
+ * `hooks.stop.command` names another) in the composer.json or package.json of a declared track's
+ * directory. Without one the gate passes every turn unchecked, which is easy to miss.
+ */
+function checkStopGate(root, tracks) {
+  const id = "stop-gate";
+  const rule = "PROC-022";
+  const manifest = readManifestQuietly(root);
+  if (manifest === null) {
+    return { id, status: "skip", message: "no manifest: the hooks run no project script", rule };
+  }
+  const stop = isPlainObject(manifest.hooks?.stop) ? manifest.hooks.stop : {};
+  if (stop.enabled === false) {
+    return {
+      id,
+      status: "warn",
+      message: "hooks.stop.enabled is false: the Stop gate is off",
+      rule,
+    };
+  }
+  const command =
+    typeof stop.command === "string" && stop.command.trim() !== ""
+      ? stop.command.trim()
+      : "check:fast";
+  const dirs = [...new Set(tracks.flatMap((track) => trackRootDirs(manifest, track)))];
+  if (dirs.length === 0) dirs.push(".");
+  const runs = [];
+  for (const dir of dirs.filter((entry) => isSafeProjectDir(entry))) {
+    const at = (name) => path.join(root, ...dir.split("/"), name);
+    const where = dir === "." ? "" : ` in ${dir}`;
+    if (definesScript(at("composer.json"), command)) {
+      runs.push(`composer run-script ${command}${where}`);
+    }
+    if (definesScript(at("package.json"), command)) runs.push(`npm run ${command}${where}`);
+  }
+  if (runs.length === 0) {
+    return {
+      id,
+      status: "warn",
+      message:
+        `no ${command} script in ${dirs.map((dir) => (dir === "." ? "the project root" : dir)).join(", ")}: ` +
+        "the Stop gate has nothing to run, so a turn ends unchecked; " +
+        "/cross-stack-standard:adopt installs the script with the Laravel kit's files, and a web or mobile app defines its own until its kit has one",
+      rule,
+    };
+  }
+  return { id, status: "ok", message: `the Stop gate runs ${runs.join(", ")}`, rule };
+}
+
 function checkPhp(exec, root, tracks) {
   if (!tracks.includes("laravel")) {
     return { id: "php", status: "skip", message: "no laravel track" };
@@ -4481,6 +4540,7 @@ export function runDoctor({
     checkRulesFiles(root, tracks),
     checkPluginEnabled(root),
     checkPreCommit(root, exec, git.status === "ok"),
+    checkStopGate(root, tracks),
     checkPhp(exec, root, tracks),
     checkComposer(exec, root, tracks),
   ];

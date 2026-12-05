@@ -1,8 +1,8 @@
 # cross-stack-standard v0.2.0-dev.0
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Qusai Abdullah
-# Copied to phpstan.neon.dist by /cross-stack-standard:adopt and replaced by
-# /cross-stack-standard:upgrade.
+# Copied to phpstan.neon.dist by /cross-stack-standard:adopt when the app has no PHPStan
+# configuration. The project's own from then on: check-phpstan-config holds its floor.
 #
 # Larastan with the Standard's own PHPStan rules, at level 8 over the application, the database
 # layer, the routes and the tests. config/ is left out because the skeleton's own configuration

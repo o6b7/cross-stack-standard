@@ -142,7 +142,7 @@ skill; Claude Code's `audit` reports them. `SEC-001` (insecure PHP functions), `
 changes on GET), `SEC-004` (a policy ability on each API route), `SEC-005` (authentication on API
 routes), `SEC-006` (rate limits on
 unauthenticated API routes) and `SEC-012` (exception internals in error responses) are GUARDED by
-Pest tests in the Laravel kit, which `adopt` does not install yet. `SEC-074` and `SEC-075` are
+Pest tests in the Laravel kit, which `adopt` installs into a Laravel app. `SEC-074` and `SEC-075` are
 GUARDED by the Claude Code PreToolUse hook, which asks before risky browser or Figma companion
 actions. Track gates land over time ([roadmap](../ROADMAP.md)).
 

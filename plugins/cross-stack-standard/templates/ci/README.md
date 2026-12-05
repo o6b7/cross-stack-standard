@@ -1,8 +1,12 @@
 # CI templates
 
 The GitHub Actions workflows of the Cross-Stack Standard kit, which
-`/cross-stack-standard:adopt` will copy into `.github/workflows/` ([ADR 0090](../../../../docs/decisions/0090-ci-contract.md)).
-Until the kits ship, `adopt` and `upgrade` apply none of them. This README itself is not copied.
+`/cross-stack-standard:adopt` copies into `.github/workflows/` ([ADR 0090](../../../../docs/decisions/0090-ci-contract.md)).
+The kit owns `laravel.yml`: `/cross-stack-standard:upgrade` replaces it while the project has not
+edited it. `quality.yml` is written when the project has none and is the project's own from then
+on; for an app in a subdirectory it passes that directory as `working-directory`. When the
+repository root lies above the project root, the installer copies neither and says so. This README
+itself is not copied.
 
 | Template      | What it does                                                                                                              |
 | ------------- | ------------------------------------------------------------------------------------------------------------------------- |

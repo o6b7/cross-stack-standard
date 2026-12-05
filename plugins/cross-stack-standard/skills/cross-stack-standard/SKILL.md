@@ -28,15 +28,16 @@ A label is never ahead of its gate ([ADR 0002][0002]).
 
 The plugin ships its hooks, this skill, the user skills, the kit templates and the full registry.
 Most rules are still REVIEW guidance: each records a planned gate and a target level, and its gate
-arrives in a later 0.x release. The first Laravel gates are Pest tests in the kit that `adopt` does
-not install yet, so no gate checks application code unless the project carries them. Therefore:
+arrives in a later 0.x release. The first gates on application code are the Laravel kit's, which
+`adopt` installs into a Laravel app; a web or mobile app has none yet. Therefore:
 
 - Apply every rule in scope, whatever its label.
 - Say a gate enforces a rule only when `enforcement` for that ID in
   `${CLAUDE_PLUGIN_ROOT}/data/rules.json` is FORCED or GUARDED and the gate runs in this project:
-  a `hook` gate runs wherever the plugin is enabled, and a `pest` gate only when a test named
-  exactly as its `gate.id` is under the Laravel app's `tests/`. Write "gated in the kit, not
-  installed here" for a labelled gate the project lacks, "guidance (REVIEW); gate planned" for a
+  a `hook` gate runs wherever the plugin is enabled, and a kit gate only in a project that has
+  it, which `node "${CLAUDE_PLUGIN_ROOT}/scripts/kit.mjs" status --root .` lists rule by rule.
+  Write "gated in the kit, not installed here" for a labelled gate the project lacks, "guidance
+  (REVIEW); gate planned" for a
   REVIEW rule with a `gate` entry, and "guidance (REVIEW, checked in review by design)" when its
   `gate` is null.
 - What runs today: the hooks (session-start detection, format and lint feedback after each edit,

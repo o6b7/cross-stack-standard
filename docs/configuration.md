@@ -14,7 +14,7 @@ opt-out switches, team rollout and organisation-wide managed settings.
 
 **Status.** The Standard ships the plugin, its hooks, the skills, the templates, the portable Agent
 Skill and the full rule registry. Three rules are FORCED, 23 are GUARDED and 359 are REVIEW;
-twenty of the gated rules have gates in the Laravel kit that `adopt` does not install yet. Most rules
+twenty of the gated rules have gates in the Laravel kit, which `adopt` installs into a Laravel app. Most rules
 have a target level of FORCED or GUARDED, and their gates arrive in later 0.x releases; the
 rest stay review rules by design. Where this page names a rule, read it as guidance, not as a
 build-failing gate, unless the [rule catalogue](rules/README.md) labels it FORCED or GUARDED. How a
@@ -417,7 +417,7 @@ node .cross-stack/bin/cross-stack.mjs check-allowlists
 ```
 
 The check ships in the project tool, and the Laravel kit's `composer check` runs it, where it
-holds PROC-014 (FORCED); `adopt` does not install the Laravel kit yet.
+holds PROC-014 (FORCED) in a Laravel app that adopted the kit.
 
 Gates that have a native baseline use it instead, and every baseline is shrink-only: ESLint bulk
 suppressions (`eslint-suppressions.json`, PROC-015), the PHPStan baseline

@@ -117,8 +117,8 @@ user's answers.
 List each track with its directory and generator version, the commands that ran with their real
 result, anything that needs the user's attention (the `HasApiTokens` note, the Expo plugin entry,
 the Boost instructions in the Laravel agent files), and then the adoption report. State plainly
-what is enforced: the rules the plugin's hooks enforce are GUARDED (PROC-013, PROC-022, PROC-026,
-PROC-030, SEC-074, SEC-075); the Laravel kit's Pest gates are not installed in this version, and
-every other rule is REVIEW guidance. The new project's only automated checks on its code are the
-ones its generators set up and the project tool's own checks, until `adopt` installs the
-Standard's track gates in a later 0.x release.
+what is enforced, as the adoption report does: the rules the plugin's hooks enforce (PROC-013,
+PROC-022, PROC-026, PROC-030, SEC-074, SEC-075), the Laravel kit's gates that `kit.mjs status`
+lists as `ok` for a `laravel` track, and every other rule as REVIEW guidance. A web or mobile
+app's only automated checks on its code are the ones its generator set up, until the kit has gate
+files for its track.

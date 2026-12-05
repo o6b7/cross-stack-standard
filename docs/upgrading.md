@@ -100,6 +100,14 @@ copied with the hash recorded for that file in the adopted release:
   that `upgrade` proposes. In `CLAUDE.md`, only the region between the Standard's markers changes.
 - **Merged files** (`.claude/settings.json`, `.mcp.json`) only gain missing entries: nothing is
   removed, a `deny` stays a `deny`, and no `allow` is added.
+- **The Laravel kit's gate files** are compared with `.cross-stack/kit-files.json`, the record the
+  kit installer wrote when it installed them
+  ([ADR 0116](decisions/0116-kit-installer-and-install-record.md)). A gate test, the gate package,
+  the project tool or the reusable workflow that you have not edited is replaced; an edited one
+  waits for your decision; `phpstan.neon.dist`, `pint.json`, `tests/Pest.php` and your calling
+  workflow are yours and stay; `composer.json` and `phpunit.xml` only gain the kit's new entries.
+  A project adopted before the kit had gate files gets them on its first upgrade, the way `adopt`
+  installs them.
 - **Levels and thresholds never go down**, and allowlists are validated, never edited.
 - **The manifest's `version` is updated last**, so an interrupted upgrade is visible.
 
@@ -108,8 +116,9 @@ the project tool's checks and each track's `check` script. It drafts the pull re
 of every file and the real check output; it commits, pushes or opens it only when you ask.
 
 The Standard's gate packages are not published to npm or Packagist yet; until they are, gate code
-reaches projects only through `upgrade`. Once they are, your dependency updater can raise their
-versions too.
+reaches projects only through `upgrade`: the Laravel gate package lives in the project under
+`.cross-stack/vendor/laravel/`, and Composer installs it from there. Once the packages are
+published, your dependency updater can raise their versions too.
 
 ## Rolling back
 

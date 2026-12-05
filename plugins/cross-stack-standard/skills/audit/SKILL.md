@@ -21,7 +21,9 @@ read-only task. `${CLAUDE_PLUGIN_ROOT}` below is the installed plugin.
   labels it FORCED or GUARDED and its gate runs in the project. A REVIEW rule that the code follows
   is "followed", never "passed". The plugin's hook gates are GUARDED (PROC-013, PROC-022, PROC-026,
   PROC-030, SEC-074, SEC-075) and run wherever the plugin is enabled; a FORCED or GUARDED rule with
-  another kind of gate, such as a Laravel kit Pest test, runs only when the project has that test.
+  another kind of gate, such as a Laravel kit Pest test, runs only when the project has it:
+  `node "${CLAUDE_PLUGIN_ROOT}/scripts/kit.mjs" status --root .` lists each such rule as `ok` or
+  `miss`.
   Every other rule is REVIEW: guidance with a planned gate when it has a `gate` entry, and checked
   in review by design when its `gate` is null.
 - **Cite IDs, not paraphrases.** Use the rule ID and its registry title.
@@ -90,7 +92,8 @@ evidence, not gate results, while those rules are REVIEW.
 - **FORCED or GUARDED:** report the gate's result. Run it only through what the project already
   has: the project tool for `script` gates, or the project's own lint, analysis and test commands
   in check mode for the other kinds. Ask before running a full test suite, since it can be slow and
-  writes caches. If the gate is not installed in the project, the status is "gate missing".
+  writes caches. If `kit.mjs status` lists the gate as `miss`, the status is "gate missing", with
+  the reason it prints.
 - **REVIEW:** treat the rule as a checklist item. Search the code for the pattern the title
   describes (Grep, Glob, reading the files that matter), and record "followed" with a
   representative `path:line`, "violated" with every `path:line` found (up to about five, then a

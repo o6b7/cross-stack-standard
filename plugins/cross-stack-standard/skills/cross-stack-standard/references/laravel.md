@@ -365,9 +365,9 @@ paths and exclusions, and ignore comments), `check-baselines phpstan` (the error
 inline ignores together, never grows since the last commit, or since the base branch when CI passes
 `--base`) and `check-security-suites runner-flags` (incomplete and risky tests
 fail the run). Regenerate a baseline with `composer baseline:update`, never by hand. A gate enforces
-its rule only in a project that has its test, PHPStan rule or check, and `adopt` does not install
-the Laravel kit yet: check for the gate before calling a rule enforced, and review the evasions by
-hand. The other rules here are REVIEW
+its rule only in a project that has its test, PHPStan rule or check, which `adopt` installs:
+`node "${CLAUDE_PLUGIN_ROOT}/scripts/kit.mjs" status --root .` lists each gate as `ok` or `miss`.
+Check that before calling a rule enforced, and review the evasions by hand. The other rules here are REVIEW
 guidance: apply them when writing and reviewing code, and do not describe them as enforced by a
 gate. Their Pest tests, custom PHPStan rules, reflection meta-tests and CI steps arrive in later
 0.x releases; until then the hooks and the project's own Pint, Larastan and Pest runs are the only

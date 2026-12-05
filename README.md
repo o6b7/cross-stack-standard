@@ -4,23 +4,25 @@
 React Native apps, available as a Claude Code plugin and a portable Agent Skill.
 
 > **Status: early release (0.x).** The plugin, its hooks and skills, and the full catalog of 385
-> rules are in place, but no gate checks your application code yet. Six rules are enforced today,
-> all of them by the plugin's own Claude Code hooks. Eight Laravel rules have Pest tests in the
-> Laravel kit, proven against fixtures, which `adopt` does not install yet. The other 371 are
-> guidance that Claude follows and reviewers check until their track's gates ship. See
+> rules are in place. 26 rules are enforced today: six by the plugin's own Claude Code hooks, and
+> twenty by the Laravel kit's gates, which `adopt` installs into a Laravel app and which are
+> proven against fixtures. No gate checks Next.js or Expo code yet. The other 359 are guidance
+> that Claude follows and reviewers check until their track's gates ship. See
 > [what is enforced today](#what-is-enforced-today) and the [roadmap](ROADMAP.md).
 
 ## What is enforced today
 
-| Area                                                            | Gated today        | Rules                                                                                                                                                                                                                                                                                                                                                                                                              |
-| --------------------------------------------------------------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| How Claude works in your repository: the plugin's hooks         | Yes                | 6 GUARDED: asking before gate files or gate-weakening commands change (PROC-013, PROC-026), the Stop gate that runs your `check:fast` script (PROC-022), lint feedback after each edit (PROC-030), and asking before risky browser or Figma companion actions (SEC-074, SEC-075)                                                                                                                                   |
-| The project tool: manifest and allowlist validation             | In the Laravel kit | 2, which the Laravel kit's `check` runs: PROC-014 (FORCED) and PROC-001 (GUARDED); a web or mobile `check` chain will run them too                                                                                                                                                                                                                                                                                 |
-| Your application code: Laravel, Next.js and Expo                | Not yet            | 17 with gates in the Laravel kit, which `adopt` does not install yet (Pest tests, PHPStan rules, project-tool checks and CI workflow steps): BE-001 and BE-098 (FORCED); SEC-001, SEC-002, SEC-003, SEC-004, SEC-005, SEC-006, SEC-012, SEC-013, SEC-014, I18N-009, BE-002, BE-003, BE-004, BE-005 and BE-107 (GUARDED). 318 REVIEW (Laravel 134, web 88, mobile 52, web and mobile 44); gates land track by track |
-| Everything else every project shares: secrets, supply chain, CI | In the Laravel kit | 1, which the Laravel kit's `check` runs: CI-008 (GUARDED), the Laravel workflow's blocking dependency audit; 41 REVIEW                                                                                                                                                                                                                                                                                             |
+| Area                                                            | Gated today      | Rules                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| --------------------------------------------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| How Claude works in your repository: the plugin's hooks         | Yes              | 6 GUARDED: asking before gate files or gate-weakening commands change (PROC-013, PROC-026), the Stop gate that runs your `check:fast` script (PROC-022), lint feedback after each edit (PROC-030), and asking before risky browser or Figma companion actions (SEC-074, SEC-075)                                                                                                                                          |
+| The project tool: manifest and allowlist validation             | In a Laravel app | 2, which the Laravel kit's `check` runs once `adopt` has installed it: PROC-014 (FORCED) and PROC-001 (GUARDED); a web or mobile `check` chain will run them too                                                                                                                                                                                                                                                          |
+| Your application code: Laravel, Next.js and Expo                | Laravel only     | 17 with gates in the Laravel kit, which `adopt` installs into a Laravel app (Pest tests, PHPStan rules, project-tool checks and CI workflow steps): BE-001 and BE-098 (FORCED); SEC-001, SEC-002, SEC-003, SEC-004, SEC-005, SEC-006, SEC-012, SEC-013, SEC-014, I18N-009, BE-002, BE-003, BE-004, BE-005 and BE-107 (GUARDED). 318 REVIEW (Laravel 134, web 88, mobile 52, web and mobile 44); gates land track by track |
+| Everything else every project shares: secrets, supply chain, CI | In a Laravel app | 1, which the Laravel kit's `check` runs: CI-008 (GUARDED), the Laravel workflow's blocking dependency audit; 41 REVIEW                                                                                                                                                                                                                                                                                                    |
 
-The Stop gate runs your project's own `check:fast` script. Until the kit ships its gate
-configurations, that script holds only the checks your project already has.
+The Stop gate runs your project's own `check:fast` script. In a Laravel app `adopt` installs that
+script with the kit: Pint, PHPStan, the project tool's checks and the test suite with the gate
+tests. A Next.js or Expo app has no kit script yet, so there the gate runs only a `check:fast`
+the project defines itself.
 
 ## Why
 
@@ -298,12 +300,12 @@ the exact commands. The companion plugins that involve third-party services are 
 adopt; the [FAQ](docs/faq.md#does-this-send-my-code-anywhere) lists every endpoint they can reach
 and the switches that turn each one off.
 
-**Is anything enforced today?** Not in your application code yet. The hooks run, and the project
-tool validates the manifest and allowlists. Six rules are GUARDED by those hooks. The first
-seventeen Laravel gates, the manifest and allowlist checks and the CI dependency audit are Pest
-tests, PHPStan rules, project-tool checks and CI workflow steps in the Laravel kit, which `adopt`
-does not install yet; the gates for
-your Laravel, Next.js and Expo code arrive track by track in 0.x releases ([ROADMAP](ROADMAP.md)).
+**Is anything enforced today?** In a Laravel app, yes; in Next.js and Expo code, not yet. Six
+rules are GUARDED by the plugin's hooks in every project. In a Laravel app `adopt` installs the
+kit's first gates: seventeen Laravel rules, the manifest and allowlist checks and the CI
+dependency audit, as Pest tests, PHPStan rules, project-tool checks and CI workflow steps that
+fail `composer check`, the Stop gate and CI. The other gates arrive track by track in 0.x
+releases ([ROADMAP](ROADMAP.md)).
 
 **Does it work on Windows?** It is built for it: hooks run `node` directly with no shell, and the
 hook test suite runs on Linux, macOS and Windows in CI. An end-to-end run inside Claude Code on

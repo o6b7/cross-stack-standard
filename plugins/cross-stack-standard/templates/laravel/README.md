@@ -1,24 +1,32 @@
 # Laravel templates
 
 The Laravel files of the Cross-Stack Standard kit: the configuration, scripts and tests that
-`/cross-stack-standard:adopt` will copy or merge into a Laravel app, and the Laravel gate package.
-Until the Laravel kit ships, `adopt` and `upgrade` apply none of them. The Standard's Laravel
-fixture host is the one project in their state: every work directory the fixture runner builds
-from it gets the files below that are copied, from this directory, and the host carries the
-merges and installs the gate package. This README itself is not copied.
+`/cross-stack-standard:adopt` copies or merges into a Laravel app, and the Laravel gate package.
+The plugin's kit installer (`scripts/kit.mjs`) applies them, for `adopt` and for
+`/cross-stack-standard:upgrade`, in three ways
+([ADR 0116](../../../../docs/decisions/0116-kit-installer-and-install-record.md)). A file the kit
+**owns** is copied and recorded with its hash in `.cross-stack/kit-files.json`; a newer kit
+replaces it while the project has not edited it, and an edited one waits for the user's decision.
+A **seed** is written when the project has no such file and is the project's own from then on. A
+**merge** adds the kit's entries to the project's own file. The installer starts no package
+manager: the skill installs the packages the files need, after the user agrees. The Standard's
+Laravel fixture host is a project in the adopted state: every work directory the fixture runner
+builds from it gets the copied files below from this directory, and the host carries the merges
+and installs the gate package. This README itself is not copied.
 
-| Template                                          | Lands in the project as                                                | How it will be applied                                                                              |
-| ------------------------------------------------- | ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| `tests/Unit/ArchTest.php`                         | `tests/Unit/ArchTest.php`                                              | not applied yet; copied                                                                             |
-| `app/Http/Middleware/StripServerOwnedFields.php`  | `app/Http/Middleware/StripServerOwnedFields.php`                       | not applied yet; copied when a model guards only its key, then the project's own                    |
-| `app/Models/Concerns/StampsServerOwnedFields.php` | `app/Models/Concerns/StampsServerOwnedFields.php`                      | not applied yet; copied when a model guards only its key, then the project's own                    |
-| `tests/Unit/CrossStackStandard/`                  | `tests/Unit/CrossStackStandard/`                                       | not applied yet; copied                                                                             |
-| `tests/Feature/CrossStackStandard/`               | `tests/Feature/CrossStackStandard/`                                    | not applied yet; copied                                                                             |
-| `phpstan.neon.dist`                               | `phpstan.neon.dist`                                                    | not applied yet; copied                                                                             |
-| `pint.json`                                       | `pint.json`                                                            | not applied yet; copied when the project has none, and an existing one is kept                      |
-| `phpunit.merge.xml`                               | the root `<phpunit>` element and the `<env>` elements of `phpunit.xml` | not applied yet; merged, never copied                                                               |
-| `composer.merge.json`                             | `scripts` and `scripts-descriptions` in `composer.json`                | not applied yet; merged, never copied                                                               |
-| `vendor/laravel/`                                 | `.cross-stack/vendor/laravel/`                                         | not applied yet; copied and installed from a Composer `path` repository pinned to the kit's version |
+| Template                                          | Lands in the project as                                                | How it is applied                                                                                          |
+| ------------------------------------------------- | ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `tests/Unit/ArchTest.php`                         | `tests/Unit/ArchTest.php`                                              | owned                                                                                                      |
+| `tests/Unit/CrossStackStandard/`                  | `tests/Unit/CrossStackStandard/`                                       | owned                                                                                                      |
+| `tests/Feature/CrossStackStandard/`               | `tests/Feature/CrossStackStandard/`                                    | owned                                                                                                      |
+| `tests/Pest.php`                                  | `tests/Pest.php`                                                       | seed                                                                                                       |
+| `phpstan.neon.dist`                               | `phpstan.neon.dist`                                                    | seed, when the app has no PHPStan configuration; an existing project gets level 6 and an included baseline |
+| `pint.json`                                       | `pint.json`                                                            | seed; an existing project gets it without `declare_strict_types`                                           |
+| `app/Http/Middleware/StripServerOwnedFields.php`  | `app/Http/Middleware/StripServerOwnedFields.php`                       | seed, only on request (`--app-templates`), for a project with a model that guards only its key             |
+| `app/Models/Concerns/StampsServerOwnedFields.php` | `app/Models/Concerns/StampsServerOwnedFields.php`                      | seed, only on request (`--app-templates`), for a project with a model that guards only its key             |
+| `phpunit.merge.xml`                               | the root `<phpunit>` element and the `<env>` elements of `phpunit.xml` | merge                                                                                                      |
+| `composer.merge.json`                             | `scripts` and `scripts-descriptions` in `composer.json`                | merge; a script the project defines differently is kept until the user decides                             |
+| `vendor/laravel/`                                 | `.cross-stack/vendor/laravel/`                                         | owned; `composer.json` gets a `path` repository for it and requires it at the kit's version                |
 
 ## `tests/Unit/ArchTest.php`
 
@@ -76,7 +84,9 @@ Larastan and the gate package's PHPStan extension at level 8 over `app`, `databa
 `tests` ([ADR 0038](../../../../docs/decisions/0038-larastan-levels-shrink-only-baseline.md)).
 `config/` is left out: on the Laravel 13 skeleton with the API scaffolding it reports two errors
 from level 7 up. An existing project starts at level 6 instead, with its current errors in a
-committed `phpstan-baseline.neon` that the file includes. The level never goes down, and
+committed `phpstan-baseline.neon` that the file includes, and `rules.BE-004.minLevel` in the
+manifest records that floor. A project that already has a PHPStan configuration keeps it and adds
+the two includes. The level never goes down, and
 `reportUnmatchedIgnoredErrors` and `reportIgnoresWithoutComments` stay on.
 `check-phpstan-config` holds this: it reads the effective parameters with
 `phpstan dump-parameters`, so a local `phpstan.neon` counts too, and fails a level below
@@ -95,7 +105,15 @@ Pint's `laravel` preset plus one rule, `declare_strict_types`
 rule BE-001 requires every namespaced PHP file to declare strict types, Pint adds the
 declaration, and `tests/Unit/CrossStackStandard/StrictTypesTest.php` checks it. Each rule a
 project adds beyond the preset needs a reason of its own (BE-002). In a new project Pint runs once
-at adoption and adds the declaration everywhere.
+at adoption and adds the declaration everywhere. An existing project gets the file without that
+rule, because the declaration changes how the code it is added to runs: its loose files go into
+the BE-001 allowlist, and the project turns the rule on once that list is empty.
+
+## `tests/Pest.php`
+
+Pest's bootstrap, for a project that has none: it binds the project's `Tests\TestCase` to the
+Feature tests, which the feature gates need to run in the booted app. A project with its own
+`tests/Pest.php` keeps it.
 
 ## `phpunit.merge.xml`
 

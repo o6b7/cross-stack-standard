@@ -82,7 +82,8 @@ export function formatRule(rule) {
     // A hook runs wherever the plugin is enabled; any other gate only once the project has it.
     if (rule.enforcement === "REVIEW") gate = `planned: ${name}`;
     else if (rule.gate.kind === "hook") gate = `shipped: ${name}`;
-    else gate = `shipped in the kit: ${name}; it runs only in a project that has it`;
+    else
+      gate = `shipped in the kit: ${name}; adopt installs it, and it runs only in a project that has it`;
   }
   const lines = [
     `${rule.id} ${rule.title}`,

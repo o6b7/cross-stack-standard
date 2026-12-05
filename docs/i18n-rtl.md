@@ -4,9 +4,9 @@ Arabic and other right-to-left languages are a first-class part of the Standard,
 afterthought. This page explains the `i18n` module, what it requires on each track, and exactly
 what is enforced today.
 
-> **Status.** No rule on this page is enforced in your project by a gate yet. I18N-009, no locale
-> plumbing while the module is off, is GUARDED by a Pest test in the Laravel kit that `adopt` does
-> not install yet; the others are REVIEW: Claude follows them through the skill and
+> **Status.** One rule on this page has a gate: I18N-009, no locale plumbing while the module is
+> off, is GUARDED by a Pest test in the Laravel kit, which `adopt` installs into a Laravel app.
+> The others are REVIEW: Claude follows them through the skill and
 > `/cross-stack-standard:audit` reports them. Of the 43 rules in the `i18n` module, 13 target
 > FORCED, 24 target GUARDED and 6 stay REVIEW by design. The Target column below shows where each
 > rule is headed; the [roadmap](../ROADMAP.md) shows when.

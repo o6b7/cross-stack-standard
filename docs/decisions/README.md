@@ -29,7 +29,7 @@ conventions in [0001](0001-record-architecture-decisions.md).
   with `status: proposed` and the `gates:` value the check derives, and add a row to the table for
   its section.
 
-115 records: 98 accepted, 15 proposed, 2 superseded. Gates: 3 shipped, 13 partial, 57 planned, 42 none.
+116 records: 98 accepted, 16 proposed, 2 superseded. Gates: 3 shipped, 13 partial, 57 planned, 43 none.
 
 ## Foundations
 
@@ -80,6 +80,7 @@ conventions in [0001](0001-record-architecture-decisions.md).
 | [0107](0107-pre-1-0-rule-promotion.md)            | Pre-1.0 releases may promote default-on REVIEW rules; 1.0 requires target levels                                  | Accepted                                                                | None    |
 | [0108](0108-playwright-mcp-for-browser-checks.md) | Playwright MCP for routine browser checks; Chrome DevTools MCP for advanced diagnostics                           | Accepted                                                                | None    |
 | [0109](0109-model-routing.md)                     | Model routing: cheap defaults for subagents, judgment on the session model                                        | Accepted                                                                | None    |
+| [0116](0116-kit-installer-and-install-record.md)  | The kit is installed by a script, and each project records what it took                                           | Proposed                                                                | None    |
 
 ## Laravel track, with the api-contract and tenancy modules
 

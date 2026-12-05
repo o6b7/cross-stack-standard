@@ -10,7 +10,8 @@
 
 ### Is anything enforced today?
 
-Not in your application code yet. What runs is the Claude Code layer: the hooks detect the project,
+In a Laravel app, yes; in Next.js and Expo code, not yet. In every project the Claude Code layer
+runs: the hooks detect the project,
 format and lint each edited file, run your
 `check:fast` script before Claude ends a turn and ask before gate files change, and the project tool
 validates the manifest and allowlists. Six rules are GUARDED, each backed by one of those hooks
@@ -18,9 +19,10 @@ and proven by a passing and a failing fixture: PROC-013 and PROC-026 (asking bef
 gate-weakening commands), PROC-022 (the Stop gate), PROC-030 (lint feedback after an edit), and
 SEC-074 and SEC-075 (asking before either browser companion, Playwright MCP or Chrome DevTools
 MCP, leaves development hosts, or the Figma companion changes a file).
-Eight Laravel rules have gates that `adopt` does not install yet: Pest tests in the Laravel kit
-check BE-001 (FORCED), SEC-001, SEC-002, SEC-004, SEC-005, SEC-006, SEC-012 and I18N-009 (GUARDED), and
-the fixture matrix proves each one fails on a minimal violation. The other 371 rules are REVIEW: Claude
+In a Laravel app, `adopt` installs the Laravel kit's gates: Pest tests, PHPStan rules,
+project-tool checks and CI workflow steps for seventeen Laravel rules, the manifest and allowlist
+checks and the CI dependency audit. They fail `composer check`, the Stop gate and CI, and
+the fixture matrix proves each one fails on a minimal violation. The other 359 rules are REVIEW: Claude
 follows them through the skill, and `/cross-stack-standard:audit` and code review check them. The
 gates arrive track by track in 0.x releases; see the [roadmap](../ROADMAP.md).
 

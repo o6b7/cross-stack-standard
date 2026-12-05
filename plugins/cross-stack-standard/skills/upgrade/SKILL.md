@@ -22,7 +22,8 @@ installed plugin. The decision behind this flow is ADR 0023 (adopter manifest, a
 - **Branch first, commit only on request.** Never commit, push or open a pull request without the
   user's explicit yes.
 - **Only what this plugin version ships.** Take templates from `${CLAUDE_PLUGIN_ROOT}/templates/`
-  as they are; never write kit content from memory. Do not install packages.
+  as they are; never write kit content from memory. The one package command this skill runs is the
+  Composer update of the kit's gate package in Step 3, after the user's yes.
 - **The manifest's `version` changes last**, so an interrupted upgrade stays visible.
 - **Real output only.** Paste the real output of every check you run (PROC-021).
 
@@ -87,8 +88,10 @@ published), treat every kit file as edited and say so.
 | `claude/settings.team.json`                        | `.claude/settings.json`          | merged, never replaced          |
 | `claude/README.md`, `claude/standard.example.json` | nothing                          | reference only, never copied    |
 
-A template directory this table does not cover describes its own destinations in its
-`README.md`. If it does not, list those templates as not applied and ask; never guess a location.
+The kit's gate files (`shared/cross-stack/`, `laravel/` and `ci/`) are not classified by hand:
+the installer does it, below. A template directory that neither this table nor the installer
+covers describes its own destinations in its `README.md`. If it does not, list those templates as
+not applied and ask; never guess a location.
 
 **Hash the project's copies** the way the build does (text with LF line endings):
 
@@ -124,9 +127,25 @@ outside them is never touched.
 same care as adopt: a `deny` entry stays `deny`, nothing is removed, no `allow` entry is added, a
 plugin set to `false` stays `false` unless the user says otherwise.
 
+**The kit's gate files.** The installer compares each file with the hash recorded in
+`.cross-stack/kit-files.json` when it was installed (ADR 0116):
+
+```sh
+node "${CLAUDE_PLUGIN_ROOT}/scripts/kit.mjs" plan --root . --existing
+```
+
+`update` is a file the project never edited, which the new kit replaces; `create` is new in this
+version; `remove` is a file the kit no longer ships; `edited` stays until the user decides
+(`--replace <path>` takes the kit's); `merge` adds the kit's new entries to `composer.json` or
+`phpunit.xml`. A project adopted before the kit had gate files has no record yet, so its first
+run installs them: follow Step 4.7 of `${CLAUDE_PLUGIN_ROOT}/skills/adopt/SKILL.md` for the
+decisions, the packages and making `check` pass, which this skill does not repeat.
+
 Present the whole change set (replace, add, keep, remove, merge, and the files waiting for a
 decision) and apply it only after the user agrees. Copy files with the shell (`cp`,
-`Copy-Item`), not by rewriting them, so their hashes match.
+`Copy-Item`), not by rewriting them, so their hashes match, and apply the installer's part with
+`kit.mjs apply` and the same options. When it updated the gate package, run the `next` command it
+prints (`composer update o6b7/cross-stack-standard-laravel`) after a yes.
 
 ## Step 4: Update the manifest, last
 
@@ -155,8 +174,8 @@ green.
 List the rules that `${CLAUDE_PLUGIN_ROOT}/data/rules.json` now labels FORCED or GUARDED: those are
 the ones whose gates can fail the build or stop a tool call. The plugin's hook gates (PROC-013,
 PROC-022, PROC-026, PROC-030, SEC-074, SEC-075) need no project configuration. A gate of another
-kind, such as a Laravel kit Pest test, fails the build only once the project has it, and this
-version's `upgrade` installs none, so list those rules as gated in the kit, not installed. Every
+kind, such as a Laravel kit Pest test, fails the build only once the project has it:
+`node "${CLAUDE_PLUGIN_ROOT}/scripts/kit.mjs" status --root .` lists each as `ok` or `miss`. Every
 other rule is REVIEW guidance with a planned gate.
 
 ## Step 6: Propose the pull request

@@ -134,7 +134,7 @@ SEC-004, SEC-005, SEC-006, SEC-012, SEC-013 and SEC-014 are GUARDED by Pest test
 in the Laravel kit ([laravel.md](laravel.md)), and CI-008 by the project tool's
 `check-workflows quality-audit`, which the Laravel kit's `composer standard` runs: it requires the
 Laravel workflow's blocking `composer audit --locked` step. They enforce only in a project that
-has the kit, which `adopt` does not install yet. The other rules in this file are REVIEW guidance
+has the kit, which `adopt` installs into a Laravel app. The other rules in this file are REVIEW guidance
 today: apply them, and do not describe them as enforced by a gate. The pinned-scanner CI step, the
 audit checks for the web and mobile jobs, the pin checks, the storage boundaries and the sink lint
 rules arrive in later 0.x releases.
