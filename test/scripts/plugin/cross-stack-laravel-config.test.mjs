@@ -23,6 +23,7 @@ import {
   neonListItems,
   phpstanNarrowing,
   phpunitRootAttributes,
+  restoreConsoleEscapes,
   splitCommandWords,
   UsageError,
 } from "../../../plugins/cross-stack-standard/templates/shared/cross-stack/bin/cross-stack.mjs";
@@ -501,6 +502,28 @@ describe("check-phpstan-config", () => {
     assert.equal(none.summary, "check-phpstan-config: no Laravel app; nothing to check");
   });
 
+  test("reads a dump whose escaped angle brackets the console formatter unescaped", () => {
+    // Symfony Console's formatter, which PHPStan prints the dump through, ends with this.
+    const formatted = (text) => text.replaceAll("\\<", "<").replaceAll("\\>", ">");
+    const parameters = {
+      level: 6,
+      ignoreErrors: [
+        { message: "#^Collection\\<\\(int\\|string\\),mixed\\>\\:\\:flatMap\\(\\)$#", count: 2 },
+        { message: 'a "quoted \\" <b> \\\\<c\\\\> and a trailing backslash \\', path: "app\\<x>" },
+        "plain <info>text</info> \u00e9 \n",
+      ],
+    };
+    for (const space of [undefined, 4]) {
+      const json = JSON.stringify(parameters, null, space);
+      const printed = formatted(json);
+      assert.notEqual(printed, json);
+      assert.throws(() => JSON.parse(printed), SyntaxError);
+      assert.deepEqual(JSON.parse(restoreConsoleEscapes(printed)), parameters);
+      // Valid JSON comes out as it went in.
+      assert.equal(restoreConsoleEscapes(json), json);
+    }
+  });
+
   test("runs only the sub-check it is given", (t) => {
     const dump = fakeDump({ level: 1, reportIgnoresWithoutComments: false });
     assert.deepEqual(
@@ -604,6 +627,32 @@ describe("check-baselines phpstan", () => {
     const result = checkBaselines({ root, base });
     assert.deepEqual(result.findings, []);
     assert.deepEqual(result.details.apps[0].base, null);
+  });
+
+  test("starts the budget where the base has no manifest, and holds it from then on", (t) => {
+    // A project with its own PHPStan configuration, before it adopts the Standard.
+    const root = project(t, {
+      manifest: null,
+      files: { "phpstan.neon.dist": WITH_BASELINE, "phpstan-baseline.neon": baseline(2) },
+    });
+    const before = commitAll(root);
+    const manifest = { version: "0.0.0", tracks: ["laravel"] };
+    write(path.join(root, ".cross-stack/standard.json"), manifest);
+    write(path.join(root, "phpstan-baseline.neon"), baseline(40));
+    for (const result of [checkBaselines({ root, base: before }), checkBaselines({ root })]) {
+      assert.deepEqual(result.findings, []);
+      assert.deepEqual(result.details.apps[0].base, null);
+      assert.match(
+        result.summary,
+        /^check-baselines: the budget starts here, since \S+ has no manifest: 40 \(baseline 40, /,
+      );
+    }
+    const adopted = commitAll(root, "feat: adopt");
+    write(path.join(root, "phpstan-baseline.neon"), baseline(41));
+    assert.equal(checkBaselines({ root }).findings.length, 1);
+    assert.equal(checkBaselines({ root, base: adopted }).findings.length, 1);
+    // The earlier base still has no manifest; CI compares with the base branch, which now has one.
+    assert.equal(checkBaselines({ root, base: before }).findings.length, 0);
   });
 
   test("follows includes inside the app and counts a PHP baseline", (t) => {
@@ -819,6 +868,25 @@ const EVASIONS = [
         "parameters:\n    ignoreErrors:\n        - message: '#^X$#'\n          count: 30\n";
       write(path.join(root, "shared/ignores.neon"), many);
       write(path.join(root, "api/local.neon"), many);
+      return checkBaselines({ root, base });
+    },
+  },
+  {
+    rule: "BE-005",
+    evades:
+      "the manifest removed in one commit and restored in a later one together with a larger baseline, since a base without the manifest starts the budget",
+    run: (t) => {
+      const root = project(t, {
+        files: { "phpstan.neon.dist": WITH_BASELINE, "phpstan-baseline.neon": baseline(1) },
+      });
+      commitAll(root);
+      fs.rmSync(path.join(root, ".cross-stack/standard.json"));
+      const base = commitAll(root, "chore: remove the manifest");
+      write(path.join(root, ".cross-stack/standard.json"), {
+        version: "0.0.0",
+        tracks: ["laravel"],
+      });
+      write(path.join(root, "phpstan-baseline.neon"), baseline(9));
       return checkBaselines({ root, base });
     },
   },

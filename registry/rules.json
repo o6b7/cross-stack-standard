@@ -115,7 +115,8 @@
       "evasions": [
         "growth committed before the check runs and pushed without a pull request, since without --base the check compares the working tree only with the last commit",
         "an existing ignoreErrors pattern broad enough to absorb a new error with the same message",
-        "an ignoreErrors entry in a file the configuration includes from outside the app's directory, or through a %parameter% path"
+        "an ignoreErrors entry in a file the configuration includes from outside the app's directory, or through a %parameter% path",
+        "the manifest removed in one commit and restored in a later one together with a larger baseline, since a base without the manifest starts the budget"
       ],
       "decision": "0038",
       "defaultEnabled": true,

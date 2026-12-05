@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use CrossStackStandard\Laravel\Allowlist;
 use CrossStackStandard\Laravel\ConfigurationError;
 use CrossStackStandard\Laravel\Finding;
 use CrossStackStandard\Laravel\Manifest;
@@ -123,6 +124,66 @@ describe('problems', function () {
             'expired',
             '.cross-stack/allowlists/BE-001.json: the entry for app/Gone.php excuses nothing; remove it',
         ]);
+    });
+
+    it('records the findings no entry excuses, and returns the same verdict', function () {
+        $root = projectWithAllowlist('BE-001', ['rule' => 'BE-001', 'entries' => [
+            entry('app/Excused.php', '2027-01-31'),
+            entry('app/Gone.php', '2027-01-31'),
+        ]]);
+        $allowlist = Manifest::load($root)->allowlist('BE-001', '2026-11-22');
+        $findings = [
+            new Finding('app/Excused.php', 'excused'),
+            new Finding('app/Open.php', 'open: "quoted" and a/slash'),
+            new Finding('app/Ünïcode.php', 'second'),
+        ];
+        $verdict = $allowlist->problems($findings);
+        $file = $root.'/findings.jsonl';
+
+        putenv(Allowlist::RECORD_ENV.'='.$file);
+        try {
+            expect($allowlist->problems($findings))->toBe($verdict)
+                ->and($allowlist->problems([$findings[1]]))->toHaveCount(3);
+            // Nothing open, nothing written.
+            $before = file_get_contents($file);
+            $allowlist->problems([$findings[0]]);
+            expect(file_get_contents($file))->toBe($before);
+        } finally {
+            putenv(Allowlist::RECORD_ENV);
+        }
+
+        expect($before)->toBe(
+            '{"rule":"BE-001","match":"app/Open.php","message":"open: \"quoted\" and a/slash"}'."\n"
+            .'{"rule":"BE-001","match":"app/Ünïcode.php","message":"second"}'."\n"
+            .'{"rule":"BE-001","match":"app/Open.php","message":"open: \"quoted\" and a/slash"}'."\n",
+        );
+    });
+
+    it('writes no file unless the variable names one', function () {
+        $root = project(['.cross-stack/standard.json' => manifest()]);
+        $allowlist = Manifest::load($root)->allowlist('BE-001');
+
+        putenv(Allowlist::RECORD_ENV.'=');
+        try {
+            expect($allowlist->problems([new Finding('app/Open.php', 'open')]))->toBe(['open']);
+        } finally {
+            putenv(Allowlist::RECORD_ENV);
+        }
+
+        expect(glob($root.'/*'))->toBe([]);
+    });
+
+    it('fails when it cannot write the record', function () {
+        $root = project(['.cross-stack/standard.json' => manifest()]);
+        $allowlist = Manifest::load($root)->allowlist('BE-001');
+
+        putenv(Allowlist::RECORD_ENV.'='.$root.'/missing/findings.jsonl');
+        try {
+            expect(fn () => $allowlist->problems([new Finding('app/Open.php', 'open')]))
+                ->toThrow(ConfigurationError::class, 'could not record the findings');
+        } finally {
+            putenv(Allowlist::RECORD_ENV);
+        }
     });
 
     it('passes with no findings and no entries', function () {

@@ -300,7 +300,9 @@ function withToolPrefix(value, prefix) {
  * @param {string} options.version The Composer version the gate package is pinned at.
  * @param {ReadonlySet<string>} [options.replaceScripts]
  * @returns {{ text: string, changes: string[], conflicts: string[], missingPackages: string[],
- *   directPhpunit: boolean }}
+ *   directPhpunit: boolean, allowsPestPlugin: boolean }} `allowsPestPlugin` is whether the
+ *   project's `allow-plugins` already trusts Pest's Composer plugin; without it a Composer that
+ *   cannot ask refuses to install Pest.
  */
 export function mergeComposer(text, { kit, prefix, version, replaceScripts = new Set() }) {
   let composer;
@@ -402,6 +404,9 @@ export function mergeComposer(text, { kit, prefix, version, replaceScripts = new
   const required = { ...(isPlainObject(composer.require) ? composer.require : {}), ...dev };
   const missingPackages = LARAVEL_DEV_PACKAGES.filter((name) => !Object.hasOwn(required, name));
 
+  const allowPlugins = isPlainObject(composer.config)
+    ? composer.config["allow-plugins"]
+    : undefined;
   const indent = /^([ \t]+)"/m.exec(text)?.[1] ?? "    ";
   return {
     text:
@@ -412,6 +417,9 @@ export function mergeComposer(text, { kit, prefix, version, replaceScripts = new
     conflicts,
     missingPackages,
     directPhpunit: Object.hasOwn(required, "phpunit/phpunit"),
+    allowsPestPlugin:
+      allowPlugins === true ||
+      (isPlainObject(allowPlugins) && allowPlugins["pestphp/pest-plugin"] === true),
   };
 }
 
@@ -567,6 +575,7 @@ function writtenPhpstanLevel(text) {
  * @property {string[]} next The commands to run after applying, in order.
  * @property {string[]} notes
  * @property {Record<string, string>} record The hashes to record once applied.
+ * @property {boolean} pendingPackages Whether an app still lacks a package the kit's files need.
  */
 
 /**
@@ -618,6 +627,7 @@ export function planKit({
     next: [],
     notes: [],
     record: {},
+    pendingPackages: false,
   };
   const template = (relative) => {
     const buffer = readFileOrNull(abs(templates, relative));
@@ -729,6 +739,11 @@ export function planKit({
       );
     }
   }
+  // With nothing to write and every package in place there is nothing to run either.
+  const changes = plan.actions.some(
+    (action) => WRITES.has(action.state) || action.state === "remove",
+  );
+  if (!changes && !plan.pendingPackages) plan.next = [];
   return plan;
 }
 
@@ -811,6 +826,14 @@ function planLaravel({
         );
       }
       if (mode === "existing") {
+        // The errors of today go into a baseline the configuration includes; one it already
+        // has, under any name, is kept.
+        if (!/baseline/i.test(text)) {
+          seed(at(PHPSTAN_BASELINE), Buffer.from("parameters:\n    ignoreErrors: []\n"));
+          plan.needs.push(
+            `${phpstanConfig}: include ${PHPSTAN_BASELINE}, which composer run-script baseline:update fills with today's errors`,
+          );
+        }
         const level = writtenPhpstanLevel(text);
         const wanted = Math.max(EXISTING_PHPSTAN_LEVEL, level ?? EXISTING_PHPSTAN_LEVEL);
         floor = Math.min(floor ?? wanted, wanted);
@@ -858,6 +881,7 @@ function planLaravel({
       );
     }
     if (merged.missingPackages.length > 0) {
+      plan.pendingPackages = true;
       plan.needs.push(
         `${composerPath}: the kit's scripts and tests need ${merged.missingPackages.join(", ")} as development packages`,
       );
@@ -893,10 +917,16 @@ function planLaravel({
     }
 
     const where = app === "." ? "" : `cd ${app} && `;
+    // In an existing project --minimal-changes keeps every locked package that can stay.
+    const flags =
+      mode === "existing" ? "--with-all-dependencies --minimal-changes" : "--with-all-dependencies";
     const install =
       merged.missingPackages.length > 0
-        ? `composer require --dev ${merged.missingPackages.join(" ")} --with-all-dependencies`
+        ? `composer require --dev ${merged.missingPackages.join(" ")} ${flags}`
         : `composer update ${LARAVEL_PACKAGE}`;
+    if (merged.missingPackages.includes("pestphp/pest") && !merged.allowsPestPlugin) {
+      plan.next.push(`${where}composer config allow-plugins.pestphp/pest-plugin true`);
+    }
     plan.next.push(`${where}${install}`);
     plan.next.push(`${where}composer run-script format`);
     if (mode === "existing") plan.next.push(`${where}composer run-script baseline:update`);
@@ -1020,9 +1050,11 @@ export function applyKit(plan) {
  * @param {object} options
  * @param {string} options.pluginRoot
  * @param {string} options.root
- * @returns {{ gates: GateStatus[], files: KitAction[], needs: string[], ok: boolean }} `files`
- *   lists the kit's own files that are missing (`create`), an older kit's (`update`) or edited;
- *   `ok` is false when a gate, or a file other than an edited one, is missing or outdated.
+ * @returns {{ gates: GateStatus[], files: KitAction[], needs: string[], kept: string[],
+ *   ok: boolean }} `files` lists the kit's own files that are missing (`create`), an older kit's
+ *   (`update`) or edited; `kept` what the project keeps in place of the kit's, such as a Composer
+ *   script of its own, which a gate then runs; `ok` is false when a gate, or a file other than an
+ *   edited one, is missing or outdated.
  */
 export function kitStatus({ pluginRoot, root }) {
   const plan = planKit({ pluginRoot, root });
@@ -1094,6 +1126,193 @@ export function kitStatus({ pluginRoot, root }) {
     gates,
     files,
     needs: plan.needs,
+    kept: plan.decisions,
     ok: gates.every((gate) => gate.installed) && files.every((file) => file.state === "edited"),
   };
+}
+
+// ---------------------------------------------------------------------------------------------
+// The first allowlists of an existing project
+// ---------------------------------------------------------------------------------------------
+
+const DEFAULT_ALLOWLISTS_DIR = ".cross-stack/allowlists";
+const DEFAULT_ALLOWLIST_MAX_DAYS = 365;
+const RULE_ID = /^(?:BE|WEB|MOB|SEC|I18N|UI|PROC|CI)-[0-9]{3}$/;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** The reason an entry gets when the user gives none. */
+export const ADOPTION_REASON =
+  "Existing code when the project adopted the Standard; fix it, or renew this entry with a reason of its own.";
+
+/** What to say about a rule whose findings should not be recorded without a second look. */
+const ALLOWLIST_NOTES = Object.freeze({
+  "SEC-005":
+    "SEC-005 lists API routes without authentication: a route that is public by design belongs in rules.SEC-005.publicRoutes, a custom authentication middleware in rules.SEC-005.authMiddleware, and any other is a vulnerability to fix; record one only on the user's explicit decision",
+  "SEC-006":
+    "SEC-006 lists unauthenticated API routes without a rate limit: adding throttle middleware is usually quicker than recording them",
+});
+
+function parseDay(text) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
+  if (!match) return null;
+  const time = Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  return new Date(time).toISOString().slice(0, 10) === text ? time : null;
+}
+
+/**
+ * Plans a project's first allowlist entries from the findings its gates recorded. The kit's Pest
+ * gates append each finding that no entry excuses to the file the environment variable
+ * CROSS_STACK_STANDARD_RECORD_FINDINGS names, as a line of JSON with `rule`, `match` and
+ * `message`. Only the rules named in `rules` get entries; without any, the plan is the summary.
+ * Entries a rule's allowlist already holds are kept as they are.
+ *
+ * @param {object} options
+ * @param {string} options.root The project root.
+ * @param {string} options.findingsFile The recorded findings.
+ * @param {Iterable<string>} [options.rules] The rules to write entries for.
+ * @param {string} [options.owner] Who removes the entries.
+ * @param {string} [options.expires] Their last valid day, YYYY-MM-DD.
+ * @param {string} [options.reason]
+ * @param {string} [options.today] YYYY-MM-DD in UTC; defaults to the current date.
+ * @returns {{ root: string, summary: { rule: string, findings: number, listed: number,
+ *   add: number, selected: boolean }[], actions: { path: string, added: number,
+ *   content: Buffer }[], notes: string[] }}
+ */
+export function planAllowlists({
+  root,
+  findingsFile,
+  rules = [],
+  owner,
+  expires,
+  reason = ADOPTION_REASON,
+  today = new Date().toISOString().slice(0, 10),
+}) {
+  const manifest = readJson(abs(root, MANIFEST_PATH), MANIFEST_PATH);
+  if (!isPlainObject(manifest)) throw new KitError(`${MANIFEST_PATH} is not a JSON object`);
+  const buffer = readFileOrNull(findingsFile);
+  if (buffer === null) throw new KitError(`${findingsFile} not found: no findings were recorded`);
+
+  /** @type {Map<string, Map<string, string>>} */
+  const byRule = new Map();
+  for (const [index, line] of buffer.toString("utf8").split("\n").entries()) {
+    if (line.trim() === "") continue;
+    let finding;
+    try {
+      finding = JSON.parse(line);
+    } catch {
+      throw new KitError(`${findingsFile}: line ${index + 1} is not JSON`);
+    }
+    if (
+      !isPlainObject(finding) ||
+      typeof finding.rule !== "string" ||
+      !RULE_ID.test(finding.rule) ||
+      typeof finding.match !== "string" ||
+      finding.match === ""
+    ) {
+      throw new KitError(
+        `${findingsFile}: line ${index + 1} is not a finding with a rule and a match`,
+      );
+    }
+    if (!byRule.has(finding.rule)) byRule.set(finding.rule, new Map());
+    const matches = byRule.get(finding.rule);
+    if (!matches.has(finding.match)) matches.set(finding.match, String(finding.message ?? ""));
+  }
+
+  const selected = new Set(rules);
+  for (const rule of selected) {
+    if (!byRule.has(rule)) throw new KitError(`--rule ${rule}: the findings name no such rule`);
+  }
+  if (selected.size > 0) {
+    if (typeof owner !== "string" || owner.trim() === "") {
+      throw new KitError(
+        "--owner is required: who removes the entries (a handle, team or address)",
+      );
+    }
+    if (typeof reason !== "string" || reason.trim() === "") {
+      throw new KitError("--reason must not be empty");
+    }
+    const day = typeof expires === "string" ? parseDay(expires) : null;
+    const start = parseDay(today);
+    if (day === null)
+      throw new KitError("--expires is required: the entries' last valid day, YYYY-MM-DD");
+    if (start === null) throw new KitError(`${today} is not a date (YYYY-MM-DD)`);
+    const maxDays = Number.isInteger(manifest.allowlistMaxDays)
+      ? manifest.allowlistMaxDays
+      : DEFAULT_ALLOWLIST_MAX_DAYS;
+    const ahead = Math.round((day - start) / DAY_MS);
+    if (ahead < 0) throw new KitError(`--expires ${expires} is in the past`);
+    if (ahead > maxDays) {
+      throw new KitError(
+        `--expires ${expires} is ${ahead} days ahead, and an entry may expire at most ${maxDays} days ahead (allowlistMaxDays)`,
+      );
+    }
+  }
+
+  const configured = manifest.allowlistsDir;
+  const dir =
+    typeof configured === "string" &&
+    configured !== "" &&
+    !/^[/\\]|^[A-Za-z]:|[*?{}[\]\\]/.test(configured) &&
+    !configured.split("/").includes("..")
+      ? configured.replace(/\/+$/, "")
+      : DEFAULT_ALLOWLISTS_DIR;
+
+  const summary = [];
+  const actions = [];
+  for (const rule of [...byRule.keys()].sort()) {
+    const matches = byRule.get(rule);
+    const target = `${dir}/${rule}.json`;
+    assertNoLink(root, target);
+    const have = readFileOrNull(abs(root, target));
+    let document = { rule, entries: [] };
+    if (have !== null) {
+      document = readJson(abs(root, target), target);
+      if (!isPlainObject(document) || document.rule !== rule || !Array.isArray(document.entries)) {
+        throw new KitError(`${target} is not the allowlist of ${rule}`);
+      }
+    }
+    const listed = new Set(
+      document.entries.filter((entry) => isPlainObject(entry)).map((entry) => entry.match),
+    );
+    const fresh = [...matches.keys()].filter((match) => !listed.has(match));
+    summary.push({
+      rule,
+      findings: matches.size,
+      listed: matches.size - fresh.length,
+      add: selected.has(rule) ? fresh.length : 0,
+      selected: selected.has(rule),
+    });
+    if (!selected.has(rule) || fresh.length === 0) continue;
+    const next = {
+      ...document,
+      entries: [...document.entries, ...fresh.map((match) => ({ match, reason, expires, owner }))],
+    };
+    actions.push({
+      path: target,
+      added: fresh.length,
+      content: Buffer.from(`${JSON.stringify(next, null, 2)}\n`),
+    });
+  }
+  const notes = Object.entries(ALLOWLIST_NOTES)
+    .filter(([rule]) => byRule.has(rule))
+    .map(([, note]) => note);
+  return { root, summary, actions, notes };
+}
+
+/**
+ * Writes the allowlists a plan holds.
+ *
+ * @param {ReturnType<typeof planAllowlists>} plan
+ * @returns {string[]} The files written.
+ */
+export function applyAllowlists(plan) {
+  const written = [];
+  for (const action of plan.actions) {
+    assertNoLink(plan.root, action.path);
+    const file = abs(plan.root, action.path);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, action.content);
+    written.push(action.path);
+  }
+  return written;
 }

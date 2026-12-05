@@ -184,7 +184,9 @@ describe(
 
     for (const [tool, args] of [
       ["pest", ["--compact"]],
-      ["phpstan", ["analyse", "--no-progress", "--no-ansi"]],
+      // The limit is the one the kit's own `analyse` script sets: a worker that analyses the
+      // package without a result cache needs more than PHP's default of 128M.
+      ["phpstan", ["analyse", "--no-progress", "--no-ansi", "--memory-limit=1G"]],
       ["pint", ["--test"]],
     ]) {
       test(`passes ${tool}`, () => {

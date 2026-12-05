@@ -49,7 +49,7 @@
     }
   },
   "scripts": {
-    "analyse": "phpstan analyse --no-progress",
+    "analyse": "phpstan analyse --no-progress --memory-limit=1G",
     "lint": "pint --test",
     "test": "pest"
   },

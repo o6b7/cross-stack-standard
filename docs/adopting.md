@@ -122,6 +122,22 @@ starts at PHPStan level 6 with its current errors in a baseline, keeps its files
 (Pint does not add `declare(strict_types=1)` to existing code), and records each remaining finding
 as a dated allowlist entry or fixes it, as you decide. The floor only rises from there.
 
+In an existing project the gates can write their findings to a file, and the installer turns the
+rules you choose into dated allowlist entries:
+
+```sh
+CROSS_STACK_STANDARD_RECORD_FINDINGS=/tmp/findings.jsonl php vendor/bin/pest tests/Unit/CrossStackStandard tests/Feature/CrossStackStandard
+node "<plugin root>/scripts/kit.mjs" allowlist --root . --findings /tmp/findings.jsonl
+node "<plugin root>/scripts/kit.mjs" allowlist --root . --findings /tmp/findings.jsonl --rule BE-001,SEC-013 --owner @your-team --expires 2027-06-30 --write
+```
+
+The first `allowlist` command prints how many findings each rule has and writes nothing. The
+second adds an entry for each finding of the rules it names, and keeps the entries a file already
+has. Recording changes no verdict: the gate fails until the entry exists, and again the day after
+the entry expires. API routes without authentication (SEC-005) are worth reading one by one before
+any of them is recorded: a route that is public by design belongs in `rules.SEC-005.publicRoutes`,
+and any other is a vulnerability.
+
 To see which gates a project has at any time:
 
 ```sh

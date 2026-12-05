@@ -23,6 +23,12 @@ final class Allowlist
     private const DATE = '/^([0-9]{4})-([0-9]{2})-([0-9]{2})$/D';
 
     /**
+     * The environment variable that names a file to record findings in. Adopting the Standard in
+     * an existing project reads that file to write the project's first allowlist entries.
+     */
+    public const RECORD_ENV = 'CROSS_STACK_STANDARD_RECORD_FINDINGS';
+
+    /**
      * @param  list<string>  $matches
      * @param  string  $file  The allowlist's project-relative path.
      */
@@ -114,6 +120,10 @@ final class Allowlist
      * for each such entry that excuses no finding, so that the allowlist only shrinks. Empty when
      * the gate passes.
      *
+     * When the environment variable {@see RECORD_ENV} names a file, each finding that no entry
+     * excuses is also appended to it, as a line of JSON with the rule, the `match` an entry would
+     * name and the message. Recording changes no verdict: the findings are returned all the same.
+     *
      * @param  list<Finding>  $findings
      * @return list<string>
      */
@@ -121,11 +131,13 @@ final class Allowlist
     {
         $problems = [];
         $excused = [];
+        $open = [];
         foreach ($findings as $finding) {
             if ($this->allows($finding->match)) {
                 $excused[$finding->match] = true;
             } else {
                 $problems[] = $finding->message;
+                $open[] = $finding;
             }
         }
         foreach ($this->matches as $match) {
@@ -133,8 +145,31 @@ final class Allowlist
                 $problems[] = "{$this->file}: the entry for {$match} excuses nothing; remove it";
             }
         }
+        $this->record($open);
 
         return $problems;
+    }
+
+    /** @param  list<Finding>  $open */
+    private function record(array $open): void
+    {
+        $file = getenv(self::RECORD_ENV);
+        if (! is_string($file) || $file === '' || $open === []) {
+            return;
+        }
+        $lines = '';
+        foreach ($open as $finding) {
+            $lines .= json_encode(
+                ['rule' => $this->ruleId, 'match' => $finding->match, 'message' => $finding->message],
+                JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE,
+            )."\n";
+        }
+        // The directory is checked first: a failed write raises a warning even when suppressed.
+        if (! is_dir(dirname($file)) || @file_put_contents($file, $lines, FILE_APPEND | LOCK_EX) === false) {
+            throw new ConfigurationError(
+                "could not record the findings in {$file}, which ".self::RECORD_ENV.' names',
+            );
+        }
     }
 
     private static function isDate(string $text): bool

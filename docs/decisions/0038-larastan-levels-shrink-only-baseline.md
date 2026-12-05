@@ -82,8 +82,9 @@ head: the baseline's counts, the other `ignoreErrors` entries of the configurati
 it includes from the app, and the lines with an inline `@phpstan-ignore`. It compares with the
 commit `--base` names, which CI sets to the base branch, and without it with the last commit, so
 `composer check` and the Stop gate fail a budget grown in the working tree. An app with no PHPStan
-configuration at the base starts its budget at the head, so the pull request that adopts the
-Standard with a baseline passes.
+configuration at the base starts its budget at the head, and so does a project whose base has no
+manifest, so the pull request that adopts the Standard with a baseline passes, also in a project
+that already ran PHPStan at a lower level.
 
 The floor check fails when the effective level is below the floor for the project type, when
 either report parameter is off, or when a required path is missing. The baseline growth check runs

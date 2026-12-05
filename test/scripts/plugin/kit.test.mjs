@@ -12,10 +12,12 @@ import { describe, test } from "node:test";
 
 import { run } from "../../../plugins/cross-stack-standard/scripts/kit.mjs";
 import {
+  ADOPTION_REASON,
   EXISTING_PHPSTAN_LEVEL,
   KitError,
   LARAVEL_PACKAGE,
   RECORD_PATH,
+  applyAllowlists,
   applyKit,
   composerVersion,
   kitHash,
@@ -23,12 +25,13 @@ import {
   mergeComposer,
   mergePhpunit,
   phpunitMergeAttributes,
+  planAllowlists,
   planKit,
   renderExistingPhpstan,
   renderExistingPint,
   renderQualityWorkflow,
 } from "../../../plugins/cross-stack-standard/scripts/lib/kit.mjs";
-import { REPO_ROOT, VERSION, readJson, runNode, tempDir, write } from "./helpers.mjs";
+import { BIN_TEMPLATE, REPO_ROOT, VERSION, readJson, runNode, tempDir, write } from "./helpers.mjs";
 
 const PLUGIN_ROOT = path.join(REPO_ROOT, "plugins/cross-stack-standard");
 const TEMPLATES = path.join(PLUGIN_ROOT, "templates");
@@ -477,9 +480,14 @@ describe("planKit and applyKit", () => {
       const first = plan(root, { mode: "existing" });
       assert.equal(action(first, "phpstan.neon").state, "keep", level);
       assert.equal(action(first, "phpstan.neon.dist"), undefined, level);
-      assert.equal(action(first, "phpstan-baseline.neon"), undefined, level);
+      // Its errors of today need a baseline, which the configuration must include.
+      assert.equal(action(first, "phpstan-baseline.neon").state, "create", level);
       assert.ok(
         first.needs.some((need) => /^phpstan\.neon: include vendor\/o6b7\//.test(need)),
+        level,
+      );
+      assert.ok(
+        first.needs.some((need) => /^phpstan\.neon: include phpstan-baseline\.neon, /.test(need)),
         level,
       );
       for (const pattern of extraNeeds) assert.ok(first.needs.some((need) => pattern.test(need)));
@@ -491,6 +499,72 @@ describe("planKit and applyKit", () => {
       const rules = readJson(path.join(root, ".cross-stack/standard.json")).rules;
       assert.equal(rules?.["BE-004"]?.minLevel ?? null, floor, level);
     }
+  });
+
+  test("a project's own PHPStan baseline is kept, under any name", (t) => {
+    const root = laravelProject(t, {
+      files: {
+        "phpstan.neon": "includes:\n    - build/phpstan.baseline.neon\nparameters:\n    level: 6\n",
+      },
+    });
+    const first = plan(root, { mode: "existing" });
+    assert.equal(action(first, "phpstan-baseline.neon"), undefined);
+    assert.equal(
+      first.needs.some((need) => need.includes("include phpstan-baseline.neon")),
+      false,
+    );
+    // A new project has no errors to record, so it gets no baseline either.
+    assert.equal(action(plan(root), "phpstan-baseline.neon"), undefined);
+  });
+
+  test("an existing project moves as few locked packages as it can", (t) => {
+    const root = laravelProject(t);
+    write(
+      path.join(root, "composer.json"),
+      JSON.stringify(
+        {
+          require: { "laravel/framework": "^13.0" },
+          "require-dev": { "phpunit/phpunit": "^12.5" },
+          config: { "allow-plugins": { "php-http/discovery": true } },
+        },
+        null,
+        4,
+      ),
+    );
+    const existing = plan(root, { mode: "existing" });
+    assert.deepEqual(existing.next, [
+      "composer config allow-plugins.pestphp/pest-plugin true",
+      "composer require --dev pestphp/pest pestphp/pest-plugin-laravel larastan/larastan laravel/pint --with-all-dependencies --minimal-changes",
+      "composer run-script format",
+      "composer run-script baseline:update",
+      "composer run-script check",
+    ]);
+    assert.ok(existing.needs.some((need) => /requires phpunit\/phpunit itself/.test(need)));
+    assert.equal(
+      plan(root).next[1],
+      "composer require --dev pestphp/pest pestphp/pest-plugin-laravel larastan/larastan laravel/pint --with-all-dependencies",
+    );
+    // A project that already trusts the plugin, or every plugin, is not asked to again.
+    for (const allow of [{ "pestphp/pest-plugin": true }, true]) {
+      write(
+        path.join(root, "composer.json"),
+        JSON.stringify({ require: {}, config: { "allow-plugins": allow } }),
+      );
+      assert.match(plan(root).next[0], /^composer require --dev /);
+    }
+  });
+
+  test("with nothing to write and every package in place, nothing is left to run", (t) => {
+    const root = laravelProject(t);
+    const composer = JSON.parse(SKELETON_COMPOSER);
+    composer["require-dev"]["larastan/larastan"] = "^3.0";
+    write(path.join(root, "composer.json"), JSON.stringify(composer, null, 4));
+    const first = plan(root);
+    assert.equal(first.next.length, 3);
+    applyKit(first);
+    assert.deepEqual(plan(root).next, []);
+    fs.rmSync(path.join(root, STRICT_TYPES_TEST));
+    assert.equal(plan(root).next.length, 3);
   });
 
   test("a floor the manifest already holds is never rewritten", (t) => {
@@ -793,6 +867,24 @@ describe("kitStatus", () => {
     );
   });
 
+  test("names a Composer script the project keeps in place of the kit's", (t) => {
+    const root = laravelProject(t);
+    const composer = JSON.parse(SKELETON_COMPOSER);
+    composer.scripts.lint = "mago lint";
+    write(path.join(root, "composer.json"), JSON.stringify(composer, null, 4));
+    applyKit(plan(root));
+    const status = kitStatus({ pluginRoot: PLUGIN_ROOT, root });
+    assert.equal(status.ok, true);
+    assert.equal(status.kept.length, 1);
+    assert.match(status.kept[0], /^composer\.json: the project's own "lint" script differs/);
+    const { code, out } = run(["status", "--root", root], { pluginRoot: PLUGIN_ROOT });
+    assert.equal(code, 0);
+    assert.match(
+      out,
+      /^note composer\.json: the project's own "lint" script differs from the kit's/m,
+    );
+  });
+
   test("an edited kit file is reported without failing the status", (t) => {
     const root = laravelProject(t);
     applyKit(plan(root));
@@ -806,7 +898,281 @@ describe("kitStatus", () => {
   });
 });
 
+describe("planAllowlists and applyAllowlists", () => {
+  const TODAY = "2026-12-05";
+  const finding = (rule, match, message = "found") => JSON.stringify({ rule, match, message });
+
+  /** A project with recorded findings; returns its root and the findings file. */
+  function recorded(t, lines, options = {}) {
+    const root = laravelProject(t, options);
+    const findingsFile = path.join(tempDir(t, "cross-stack-kit-findings-"), "findings.jsonl");
+    write(findingsFile, `${lines.join("\n")}\n`);
+    return { root, findingsFile };
+  }
+  const LINES = [
+    finding(
+      "BE-001",
+      "app/Models/User.php",
+      "app/Models/User.php declares a namespace but not strict_types=1",
+    ),
+    finding("BE-001", "app/Http/Kernel.php"),
+    finding("SEC-005", "GET api/ping", "GET api/ping has no authentication middleware"),
+    // A second run appends the same findings again.
+    finding("BE-001", "app/Models/User.php"),
+    "",
+  ];
+  const entries = (root, file) => readJson(path.join(root, file)).entries;
+
+  test("without a rule it counts the findings of each rule and plans no file", (t) => {
+    const { root, findingsFile } = recorded(t, LINES);
+    const result = planAllowlists({ root, findingsFile, today: TODAY });
+    assert.deepEqual(result.summary, [
+      { rule: "BE-001", findings: 2, listed: 0, add: 0, selected: false },
+      { rule: "SEC-005", findings: 1, listed: 0, add: 0, selected: false },
+    ]);
+    assert.deepEqual(result.actions, []);
+    assert.equal(result.notes.length, 1);
+    assert.match(result.notes[0], /^SEC-005 lists API routes without authentication/);
+    assert.deepEqual(applyAllowlists(result), []);
+    assert.equal(fs.existsSync(path.join(root, ".cross-stack/allowlists")), false);
+  });
+
+  test("writes a dated entry for each finding of the rules it is given, and only those", (t) => {
+    const { root, findingsFile } = recorded(t, LINES);
+    const result = planAllowlists({
+      root,
+      findingsFile,
+      rules: ["BE-001"],
+      owner: "@api-team",
+      expires: "2027-06-30",
+      today: TODAY,
+    });
+    assert.deepEqual(result.summary[0], {
+      rule: "BE-001",
+      findings: 2,
+      listed: 0,
+      add: 2,
+      selected: true,
+    });
+    assert.equal(fs.existsSync(path.join(root, ".cross-stack/allowlists")), false);
+    assert.deepEqual(applyAllowlists(result), [".cross-stack/allowlists/BE-001.json"]);
+    assert.deepEqual(readJson(path.join(root, ".cross-stack/allowlists/BE-001.json")), {
+      rule: "BE-001",
+      entries: [
+        {
+          match: "app/Models/User.php",
+          reason: ADOPTION_REASON,
+          expires: "2027-06-30",
+          owner: "@api-team",
+        },
+        {
+          match: "app/Http/Kernel.php",
+          reason: ADOPTION_REASON,
+          expires: "2027-06-30",
+          owner: "@api-team",
+        },
+      ],
+    });
+    assert.equal(fs.existsSync(path.join(root, ".cross-stack/allowlists/SEC-005.json")), false);
+    // The project tool accepts what was written.
+    write(path.join(root, ".cross-stack/bin/cross-stack.mjs"), fs.readFileSync(BIN_TEMPLATE));
+    const check = runNode(
+      path.join(root, ".cross-stack/bin/cross-stack.mjs"),
+      ["check-allowlists"],
+      {
+        cwd: root,
+      },
+    );
+    assert.equal(check.status, 0, check.stdout + check.stderr);
+    assert.match(check.stdout, /1 file, 2 entries/);
+  });
+
+  test("keeps the entries an allowlist already has and adds only what is new", (t) => {
+    const ours = {
+      match: "app/Models/User.php",
+      reason: "Ours.",
+      expires: "2027-01-31",
+      owner: "@me",
+    };
+    const { root, findingsFile } = recorded(t, LINES, {
+      files: {
+        ".cross-stack/allowlists/BE-001.json": {
+          $schema: "https://example.test/allowlist.schema.json",
+          rule: "BE-001",
+          entries: [ours],
+        },
+      },
+    });
+    const options = {
+      root,
+      findingsFile,
+      rules: ["BE-001"],
+      owner: "@api-team",
+      expires: "2027-06-30",
+      today: TODAY,
+    };
+    const first = planAllowlists(options);
+    assert.deepEqual(first.summary[0], {
+      rule: "BE-001",
+      findings: 2,
+      listed: 1,
+      add: 1,
+      selected: true,
+    });
+    applyAllowlists(first);
+    const document = readJson(path.join(root, ".cross-stack/allowlists/BE-001.json"));
+    assert.equal(document.$schema, "https://example.test/allowlist.schema.json");
+    assert.deepEqual(document.entries[0], ours);
+    assert.deepEqual(
+      document.entries.map((entry) => entry.match),
+      ["app/Models/User.php", "app/Http/Kernel.php"],
+    );
+    // A second run has nothing to add and writes nothing.
+    const second = planAllowlists(options);
+    assert.deepEqual(second.actions, []);
+    assert.equal(second.summary[0].listed, 2);
+  });
+
+  test("takes the reason it is given and the directory the manifest configures", (t) => {
+    const { root, findingsFile } = recorded(t, LINES, {
+      manifestExtra: { allowlistsDir: "config/allowlists/" },
+    });
+    const result = planAllowlists({
+      root,
+      findingsFile,
+      rules: ["SEC-005"],
+      owner: "security@example.test",
+      expires: "2026-12-05",
+      reason: "Public webhook; signature check lands with the gateway change.",
+      today: TODAY,
+    });
+    assert.deepEqual(applyAllowlists(result), ["config/allowlists/SEC-005.json"]);
+    assert.deepEqual(entries(root, "config/allowlists/SEC-005.json"), [
+      {
+        match: "GET api/ping",
+        reason: "Public webhook; signature check lands with the gateway change.",
+        expires: "2026-12-05",
+        owner: "security@example.test",
+      },
+    ]);
+  });
+
+  test("refuses what check-allowlists would refuse", (t) => {
+    const { root, findingsFile } = recorded(t, LINES, { manifestExtra: { allowlistMaxDays: 90 } });
+    const base = {
+      root,
+      findingsFile,
+      rules: ["BE-001"],
+      owner: "@api-team",
+      expires: "2027-01-31",
+      today: TODAY,
+    };
+    const refuses = (overrides, pattern) =>
+      assert.throws(
+        () => planAllowlists({ ...base, ...overrides }),
+        (error) => {
+          assert.ok(error instanceof KitError);
+          assert.match(error.message, pattern);
+          return true;
+        },
+      );
+    refuses({ owner: undefined }, /--owner is required/);
+    refuses({ owner: "  " }, /--owner is required/);
+    refuses({ reason: " " }, /--reason must not be empty/);
+    refuses({ expires: undefined }, /--expires is required/);
+    refuses({ expires: "2027-02-30" }, /--expires is required/);
+    refuses({ expires: "2026-12-04" }, /--expires 2026-12-04 is in the past/);
+    refuses(
+      { expires: "2027-03-06" },
+      /is 91 days ahead, and an entry may expire at most 90 days ahead/,
+    );
+    refuses({ rules: ["SEC-013"] }, /--rule SEC-013: the findings name no such rule/);
+    assert.equal(planAllowlists({ ...base, expires: "2027-03-05" }).actions.length, 1);
+    assert.equal(fs.existsSync(path.join(root, ".cross-stack/allowlists")), false);
+  });
+
+  test("refuses findings it cannot read, and an allowlist that is not the rule's", (t) => {
+    const { root, findingsFile } = recorded(t, LINES);
+    const missing = path.join(path.dirname(findingsFile), "none.jsonl");
+    assert.throws(
+      () => planAllowlists({ root, findingsFile: missing }),
+      /no findings were recorded/,
+    );
+    for (const [line, pattern] of [
+      ["not json", /line 1 is not JSON/],
+      ['{"rule":"be-001","match":"a"}', /line 1 is not a finding with a rule and a match/],
+      ['{"rule":"BE-001","match":""}', /line 1 is not a finding/],
+      ['["BE-001","a"]', /line 1 is not a finding/],
+    ]) {
+      write(findingsFile, `${line}\n`);
+      assert.throws(() => planAllowlists({ root, findingsFile }), pattern);
+    }
+    write(findingsFile, `${LINES.join("\n")}\n`);
+    write(path.join(root, ".cross-stack/allowlists/BE-001.json"), { rule: "BE-002", entries: [] });
+    assert.throws(
+      () => planAllowlists({ root, findingsFile }),
+      /\.cross-stack\/allowlists\/BE-001\.json is not the allowlist of BE-001/,
+    );
+  });
+});
+
 describe("the kit command", () => {
+  test("allowlist prints the count of each rule, and writes only with --write", (t) => {
+    const root = laravelProject(t);
+    const findingsFile = path.join(root, "findings.jsonl");
+    write(
+      findingsFile,
+      [
+        JSON.stringify({ rule: "BE-001", match: "app/A.php", message: "a" }),
+        JSON.stringify({ rule: "SEC-002", match: "GET /", message: "b" }),
+        JSON.stringify({ rule: "SEC-002", match: "GET x", message: "c" }),
+      ].join("\n"),
+    );
+    const cli = (...argv) =>
+      run(["allowlist", "--root", root, ...argv], { cwd: root, pluginRoot: PLUGIN_ROOT });
+    const summary = cli("--findings", "findings.jsonl");
+    assert.equal(summary.code, 0);
+    assert.deepEqual(summary.out.trimEnd().split("\n"), [
+      "cross-stack-standard kit, allowlist",
+      "BE-001   1 finding",
+      "SEC-002  2 findings",
+    ]);
+    const options = [
+      "--findings",
+      findingsFile,
+      "--rule",
+      "SEC-002",
+      "--owner",
+      "@api",
+      "--expires",
+      "2099-01-01",
+    ];
+    assert.throws(() => cli(...options), /is \d+ days ahead/);
+    options[options.length - 1] = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
+    const planned = cli(...options);
+    assert.match(planned.out, /^SEC-002 {2}2 findings; would add 2 entries$/m);
+    assert.equal(fs.existsSync(path.join(root, ".cross-stack/allowlists")), false);
+    const written = cli(...options, "--write");
+    assert.match(written.out, /^cross-stack-standard kit, allowlist, written\n/);
+    assert.match(written.out, /^SEC-002 {2}2 findings; added 2 entries$/m);
+    assert.match(written.out, /^wrote {3}\.cross-stack\/allowlists\/SEC-002\.json$/m);
+    assert.equal(
+      readJson(path.join(root, ".cross-stack/allowlists/SEC-002.json")).entries.length,
+      2,
+    );
+    const again = JSON.parse(cli(...options, "--write", "--json").out);
+    assert.deepEqual(again.written, []);
+    assert.deepEqual(again.summary[1], {
+      rule: "SEC-002",
+      findings: 2,
+      listed: 2,
+      add: 0,
+      selected: true,
+    });
+    assert.throws(() => cli(), /allowlist needs --findings <file>/);
+    assert.throws(() => cli("--findings", findingsFile, "--write"), /--write needs --rule <IDs>/);
+  });
+
   const cli = (root, ...argv) => run([...argv, "--root", root], { pluginRoot: PLUGIN_ROOT });
 
   test("plan prints what apply would do and writes nothing", (t) => {

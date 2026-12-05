@@ -71,7 +71,8 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/kit.mjs" status --root .
 
 An `ok` line is a rule whose gate is in the project. A `miss` line is a gate, or a kit file, that
 is missing or an older kit's: adopt installs a missing one, and upgrade replaces an old one. A
-`note` line is a kit file the project edited, which stays until the user decides.
+`note` line is a kit file the project edited, or a Composer script it keeps in place of the kit's;
+both stay until the user decides.
 
 The rule IDs in brackets are the rules each check relates to. Look up their `enforcement` in
 `${CLAUDE_PLUGIN_ROOT}/data/rules.json` before describing them: today they are all REVIEW, and

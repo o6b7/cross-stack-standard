@@ -11,12 +11,18 @@
  *            records the installed files in .cross-stack/kit-files.json
  *   status   which gated rules have their gate in this project, and which kit files are missing,
  *            outdated or edited; exit 1 when a gate or a kit file is missing or outdated
+ *   allowlist  an existing project's first allowlist entries, from the findings its gates
+ *            recorded (--findings <file>). Without --rule it prints how many findings each rule
+ *            has and writes nothing; with --rule <IDs>, --owner and --expires it shows the
+ *            entries it would add, and with --write it adds them
  *
  * Options: --root <dir> (the project root, default the working directory), --existing (a project
  * with code of its own: PHPStan starts at level 6 with a baseline, and Pint does not rewrite
  * every file), --replace <paths> (kit files to take although the project's differ),
  * --replace-script <names> (Composer scripts to take although the project's differ),
- * --app-templates (also copy the kit's application templates, where missing), --json.
+ * --app-templates (also copy the kit's application templates, where missing), --json. For
+ * allowlist: --findings <file>, --rule <IDs>, --owner <who>, --expires <YYYY-MM-DD>,
+ * --reason <text>, --write.
  *
  * Exit codes: 0 done, 1 `status` found a gap, 2 usage error or a project the kit cannot read.
  *
@@ -29,13 +35,21 @@ import process from "node:process";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
-import { KitError, applyKit, kitStatus, planKit } from "./lib/kit.mjs";
+import {
+  KitError,
+  applyAllowlists,
+  applyKit,
+  kitStatus,
+  planAllowlists,
+  planKit,
+} from "./lib/kit.mjs";
 
 const PLUGIN_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const PACKAGE_PREFIX = ".cross-stack/vendor/laravel/";
 
-const USAGE = `Usage: node kit.mjs <plan|apply|status> [options]
+const USAGE = `Usage: node kit.mjs <plan|apply|status|allowlist> [options]
   plan|apply [--existing] [--replace <paths>] [--replace-script <names>] [--app-templates]
+  allowlist --findings <file> [--rule <IDs> --owner <who> --expires <YYYY-MM-DD> [--reason <text>] [--write]]
 Options: --root <dir>  --json`;
 
 class UsageError extends Error {}
@@ -131,6 +145,12 @@ export function run(argv, { cwd = process.cwd(), pluginRoot = PLUGIN_ROOT } = {}
         replace: { type: "string" },
         "replace-script": { type: "string" },
         "app-templates": { type: "boolean", default: false },
+        findings: { type: "string" },
+        rule: { type: "string" },
+        owner: { type: "string" },
+        expires: { type: "string" },
+        reason: { type: "string" },
+        write: { type: "boolean", default: false },
       },
     });
   } catch (error) {
@@ -169,6 +189,10 @@ export function run(argv, { cwd = process.cwd(), pluginRoot = PLUGIN_ROOT } = {}
             (file) =>
               `${file.state === "edited" ? "note" : "miss"} ${file.path}: ${describe(file)}\n`,
           ),
+          // A gate runs the project's own script where it kept one, so say which.
+          ...status.kept
+            .filter((line) => !status.files.some((file) => line.startsWith(`${file.path} `)))
+            .map((line) => `note ${line}\n`),
         ];
         const installed = status.gates.filter((gate) => gate.installed).length;
         lines.push(
@@ -176,6 +200,51 @@ export function run(argv, { cwd = process.cwd(), pluginRoot = PLUGIN_ROOT } = {}
             `${status.files.filter((file) => file.state !== "edited").length} kit files missing or outdated\n`,
         );
         return { code: status.ok ? 0 : 1, out: emit(status, lines.join("")) };
+      }
+      case "allowlist": {
+        if (typeof values.findings !== "string") {
+          throw new UsageError("allowlist needs --findings <file>");
+        }
+        const rules = list(values.rule);
+        if (values.write && rules.length === 0) {
+          throw new UsageError(
+            "--write needs --rule <IDs>: name each rule whose findings to record",
+          );
+        }
+        const plan = planAllowlists({
+          root,
+          findingsFile: path.resolve(cwd, values.findings),
+          rules,
+          owner: values.owner,
+          expires: values.expires,
+          ...(typeof values.reason === "string" ? { reason: values.reason } : {}),
+        });
+        const written = values.write ? applyAllowlists(plan) : [];
+        const lines = [`cross-stack-standard kit, allowlist${values.write ? ", written" : ""}`];
+        for (const entry of plan.summary) {
+          const listed = entry.listed > 0 ? `, ${entry.listed} already listed` : "";
+          const adds = entry.selected
+            ? `; ${values.write ? "added" : "would add"} ${entry.add} ${entry.add === 1 ? "entry" : "entries"}`
+            : "";
+          lines.push(
+            `${entry.rule.padEnd(8)} ${entry.findings} finding${entry.findings === 1 ? "" : "s"}${listed}${adds}`,
+          );
+        }
+        if (plan.summary.length === 0) lines.push("no findings were recorded");
+        for (const file of written) lines.push(`wrote   ${file}`);
+        for (const note of plan.notes) lines.push(`note    ${note}`);
+        return {
+          code: 0,
+          out: emit(
+            {
+              written,
+              summary: plan.summary,
+              files: plan.actions.map(({ path: file, added }) => ({ path: file, added })),
+              notes: plan.notes,
+            },
+            `${lines.join("\n")}\n`,
+          ),
+        };
       }
       default:
         throw new UsageError(command ? `unknown command "${command}"` : "no command");

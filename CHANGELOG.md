@@ -39,6 +39,14 @@ Security. A release renames that section to the version and its date.
   run `kit.mjs status`.
 - The kit's `tests/Pest.php`, written when a project has none: it binds the project's `TestCase`
   to the Feature tests, which the feature gates need.
+- An existing project's first allowlists come from its gates. With
+  `CROSS_STACK_STANDARD_RECORD_FINDINGS=<file>` set, each Pest gate of the Laravel kit appends
+  the findings no entry excuses to that file and fails as before. `kit.mjs allowlist` reads the
+  file: alone it prints how many findings each rule has, and with `--rule`, `--owner`, `--expires`
+  and `--write` it adds a dated entry for each finding of the rules it names, keeping the entries
+  a file already has. It refuses an expiry beyond `allowlistMaxDays` and asks for a second look
+  at API routes without authentication (SEC-005) before any is recorded. `adopt` uses both for a
+  brownfield project.
 
 - Model routing (ADR 0109): in a project with a manifest, a PreToolUse hook on the Agent tool
   gives a subagent call that names no model the project's default for its type, set in
@@ -263,6 +271,13 @@ Security. A release renames that section to the version and its date.
 
 - The kit's Laravel workflow calls the project tool through `$GITHUB_WORKSPACE`, so an app in a
   subdirectory finds it at the repository root.
+- Adopting an existing Laravel project, after a run on a public application of about 1,600 PHP
+  files: the installer's Composer command carries `--minimal-changes`, so only the locked
+  packages that must move do; it names the `allow-plugins` setting Pest's Composer plugin needs
+  when the project lacks it; a project that keeps its own PHPStan configuration gets an empty
+  `phpstan-baseline.neon` and is told to include it; `kit.mjs plan` prints no follow-up command
+  when nothing changed; and `kit.mjs status` names each Composer script the project keeps in
+  place of the kit's. The `adopt` skill sets out the brownfield steps in order.
 - The skills, the rule lookup and the guides no longer say that `adopt` installs no gate: they say
   which gates a Laravel app gets, and that a Next.js or Expo app has none yet.
 
@@ -377,6 +392,13 @@ Security. A release renames that section to the version and its date.
 
 ### Fixed
 
+- The kit's PHPStan rule for SEC-003 runs on PHPStan 2.1; it called a method that only 2.2 has,
+  and stopped the analysis of a project that holds the older release.
+- `check-baselines phpstan` starts the error budget at the commit that adds the manifest. It
+  compared an adopting project's first baseline with the errors of the commit before adoption,
+  and so reported growth in the commit that adopts.
+- The PHPStan checks read the parameters of a configuration whose baseline has a message with an
+  escaped `<` or `>`; the dump was rejected as invalid JSON.
 - The fixture runner deletes a gate's JUnit report before the gate runs, so a report the host or
   a fixture layer left in the work directory can no longer stand in for a gate that stopped
   before writing its own.

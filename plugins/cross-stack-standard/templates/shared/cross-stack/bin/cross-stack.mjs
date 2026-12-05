@@ -2239,13 +2239,47 @@ function phpstanParameters(appAbs) {
       error: `PHPStan could not read its configuration: ${reason.slice(0, 3).join(" ") || `exit ${result.status}`}`,
     };
   }
-  try {
-    const parameters = JSON.parse(result.stdout);
-    if (!isPlainObject(parameters)) throw new Error("not an object");
-    return { parameters, config: note ? note[1] : null };
-  } catch {
-    return { error: "PHPStan's dump-parameters did not print JSON" };
+  for (const text of [result.stdout, restoreConsoleEscapes(result.stdout)]) {
+    try {
+      const parameters = JSON.parse(text);
+      if (!isPlainObject(parameters)) break;
+      return { parameters, config: note ? note[1] : null };
+    } catch {
+      // Try the restored text, then give up.
+    }
   }
+  return { error: "PHPStan's dump-parameters did not print JSON" };
+}
+
+/**
+ * PHPStan prints the dump through Symfony Console's formatter, which turns `\<` into `<` and
+ * `\>` into `>`. Inside a JSON string that eats one backslash of an escaped backslash before an
+ * angle bracket, as in the baseline pattern `Collection\<int\>`, and leaves an escape JSON does
+ * not have. This puts that backslash back; text the formatter left valid comes out unchanged.
+ *
+ * @param {string} json
+ * @returns {string}
+ */
+export function restoreConsoleEscapes(json) {
+  let out = "";
+  let inString = false;
+  for (let index = 0; index < json.length; index += 1) {
+    const char = json[index];
+    if (!inString) {
+      inString = char === '"';
+      out += char;
+    } else if (char === "\\") {
+      const next = json[index + 1] ?? "";
+      // A valid escape is copied as a pair, so the second backslash of an escaped backslash
+      // never starts an escape of its own.
+      out += next === "<" || next === ">" ? "\\\\" : char + next;
+      if (next !== "<" && next !== ">") index += 1;
+    } else {
+      inString = char !== '"';
+      out += char;
+    }
+  }
+  return out;
 }
 
 /** The rule's allowlist entries that are in force today, each with its line. */
@@ -2880,7 +2914,9 @@ function describeBudget(budget) {
  * fails when the budget grew since `base` (a commit, such as the pull request's base branch), or
  * without one since the last commit, so `composer check` and the Stop gate catch a baseline grown
  * in the working tree; outside git it compares nothing. An app with no PHPStan configuration at the
- * base starts its budget here. `head` reads a commit instead of the working tree.
+ * base starts its budget here, and so does a project whose base has no manifest: adopting the
+ * Standard raises the level and adds its rules, so the change that adopts it sets the budget.
+ * `head` reads a commit instead of the working tree.
  *
  * @param {{ root: string, subCheck?: string | null, base?: string | null, head?: string | null }} options
  * @returns {CheckResult}
@@ -2902,6 +2938,8 @@ export function checkBaselines({ root, subCheck = null, base = null, head = null
   const comparing = since !== null;
   const headSource = budgetSource(root, head, comparing);
   const baseSource = comparing ? budgetSource(root, since, true) : null;
+  // A base without the manifest is the project before it adopted the Standard.
+  const adoptedAtBase = baseSource !== null && baseSource.read(MANIFEST_PATH) !== null;
   const findings = [];
   const apps = laravelAppDirs(root);
   const details = { base: since, head, apps: [] };
@@ -2918,7 +2956,7 @@ export function checkBaselines({ root, subCheck = null, base = null, head = null
           "regenerate the baseline with composer baseline:update",
       });
     }
-    const previous = baseSource === null ? null : phpstanBudget(root, app, baseSource);
+    const previous = adoptedAtBase ? phpstanBudget(root, app, baseSource) : null;
     details.apps.push({
       app,
       head: describeBudget(current),
@@ -2947,12 +2985,12 @@ export function checkBaselines({ root, subCheck = null, base = null, head = null
     const budgets = details.apps
       .map((entry) => (entry.app === "." ? entry.head : `${entry.app} ${entry.head}`))
       .join("; ");
-    const verdict =
-      base !== null
-        ? "no growth since the base"
-        : comparing
-          ? "no growth since the last commit"
-          : "every baseline entry is counted";
+    let verdict = "every baseline entry is counted";
+    if (comparing && !adoptedAtBase) {
+      verdict = `the budget starts here, since ${since} has no manifest`;
+    } else if (comparing) {
+      verdict = base !== null ? "no growth since the base" : "no growth since the last commit";
+    }
     summary = `${scope}: ${verdict}: ${budgets}`;
   }
   return { findings: sorted, summary, details };

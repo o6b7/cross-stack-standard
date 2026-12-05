@@ -319,14 +319,30 @@ replaces a file the project edited.
      Composer may refuse. Ask the user to choose: remove that requirement
      (`composer remove --dev phpunit/phpunit --no-update`), or hold Pest at the release for the
      project's PHPUnit (`pestphp/pest:^4.7` for PHPUnit 12). Never change the project's PHPUnit
-     major unasked.
-   - Composer asks to trust the `pestphp/pest-plugin` plugin; that is the user's answer to give.
+     major unasked. The gates are tested on Pest 4 with PHPUnit 12 and on Pest 5 with PHPUnit 13,
+     so a project on PHPUnit 11 or older moves to PHPUnit 12 with adoption: say so before the
+     command runs.
+   - Composer must trust the `pestphp/pest-plugin` plugin, and that is the user's answer to give.
+     When the project's `allow-plugins` does not list it, the `next` lines start with
+     `composer config allow-plugins.pestphp/pest-plugin true`; without it a Composer that cannot
+     ask refuses to install Pest.
+   - Brownfield: the command carries `--minimal-changes`, so Composer moves only the locked
+     packages it must (Composer 2.7 or later; with an older Composer, drop the flag and say that
+     more packages will move). Afterwards say which packages of `composer.lock` changed.
 
 5. **`need` lines.** Do each one, or tell the user why not.
-   - A project with its own PHPStan configuration keeps it. Add the two includes the line names;
-     never lower its level, and never remove a path it analyses.
+   - A project with its own PHPStan configuration keeps it. Add each include a line names: the
+     gate package's extension and, in a brownfield project whose configuration has no baseline,
+     `phpstan-baseline.neon`, which the installer writes empty. Never lower its level, and never
+     remove a path it analyses.
    - A project with its own `tests/Pest.php` keeps it. It must bind `Tests\TestCase` to the
      Feature tests (`pest()->extend(TestCase::class)->in('Feature');`).
+   - Pest cannot extend a base test case that declares `setUp()` or `tearDown()` public: the
+     gates then stop with `Access level to ...::setUp() must be public`. Leave the project's
+     tests as they are and give the gates a test case of their own, `tests/GateTestCase.php`,
+     which extends `Illuminate\Foundation\Testing\TestCase` and creates the application the way
+     the project's does, bound with
+     `pest()->extend(Tests\GateTestCase::class)->in('Feature/CrossStackStandard');`.
 
 6. **Make the check pass.** Run the remaining `next` commands in each app and paste their real
    output. `composer run-script format` rewrites files: say so first.
@@ -340,16 +356,58 @@ replaces a file the project edited.
        controller's `show` action that checks a policy ability on the user
        (`Gate::authorize('view', $request->user())`), and add the `UserPolicy` whose `view`
        returns `$user->is($model)`.
-   - **Brownfield: today's findings become recorded debt, new ones fail.**
-     `composer run-script baseline:update` writes the PHPStan errors into
-     `phpstan-baseline.neon`, which only shrinks from then on. For each finding of a Pest gate,
-     ask the user: fix it now, or record it. A recorded finding is a dated entry in
-     `.cross-stack/allowlists/<RULE-ID>.json` (`match` as the gate's message names it, a `reason`,
-     an `owner` and an `expires` date; the plugin's hook asks before each write under
-     `.cross-stack/`). An API route that is public by design, such as login, goes into
-     `rules.SEC-005.publicRoutes` in the manifest instead. A route that lacks authentication by
-     mistake is a vulnerability: say so plainly, and never record it without the user's explicit
-     decision.
+   - **Brownfield: today's findings become recorded debt, new ones fail.** Work through the four
+     parts below in order, and expect hundreds of findings in a large project.
+     1. _PHPStan._ `composer run-script baseline:update` writes today's errors into
+        `phpstan-baseline.neon`, which only shrinks from then on.
+     2. _The project tool's checks._ `composer run-script standard` has no allowlist; fix each
+        finding in the code or the configuration. The common ones in an existing project: a
+        line-wide `@phpstan-ignore-line` or `@phpstan-ignore-next-line` becomes
+        `@phpstan-ignore <identifier> (<reason>)` (BE-098; PHPStan prints each identifier when
+        the comment is removed), and the PHPStan configuration turns on the report settings and
+        analyses the paths the finding names (BE-004).
+     3. _The Pest gates._ Run them once with a record of their findings, then show the count of
+        each rule:
+
+        ```sh
+        rm -f "${TMPDIR:-/tmp}/cross-stack-findings.jsonl"
+        CROSS_STACK_STANDARD_RECORD_FINDINGS="${TMPDIR:-/tmp}/cross-stack-findings.jsonl" \
+          php vendor/bin/pest tests/Unit/ArchTest.php tests/Unit/CrossStackStandard tests/Feature/CrossStackStandard
+        node "${CLAUDE_PLUGIN_ROOT}/scripts/kit.mjs" allowlist --root . --findings "${TMPDIR:-/tmp}/cross-stack-findings.jsonl"
+        ```
+
+        Put each rule to the user: fix its findings now, or record them. For the rules the user
+        records, ask who owns the entries and when they expire, then write them:
+
+        ```sh
+        node "${CLAUDE_PLUGIN_ROOT}/scripts/kit.mjs" allowlist --root . --findings <file> --rule <IDs> --owner <who> --expires <YYYY-MM-DD> --write
+        ```
+
+        Each finding becomes a dated entry in `.cross-stack/allowlists/<RULE-ID>.json` with a
+        reason that says it predates adoption; entries a file already has are kept. Run the gates
+        again: a gate that still fails names a setting, not a finding.
+        - **SEC-005 lists API routes without authentication. Never record them wholesale.** Go
+          through the list with the user: a route that is public by design, such as login, goes
+          into `rules.SEC-005.publicRoutes`; a route behind an authentication middleware of the
+          project's own needs that class in `rules.SEC-005.authMiddleware`; any other is a
+          vulnerability. Say so plainly, and record one only on the user's explicit decision.
+        - SEC-006 lists unauthenticated routes without a rate limit; a `throttle` middleware on
+          the route group is usually less work than the entries.
+        - SEC-014 first asks for `rules.SEC-014.serverOwnedFields` when a model guards only its
+          key. Name the columns with the user, then record and run the gate again: its findings
+          come only after the setting.
+        - SEC-001 (`tests/Unit/ArchTest.php`) stops at the first class it finds and records
+          nothing. Fix the use, or add the entry by hand (`match` is the class the message
+          names), and run it again until it passes.
+        - `Cannot redeclare function` from `ArchTest.php` means a functions file that Composer
+          loads through `autoload.files` sits where a class of the same name would
+          (`app/Helpers.php` beside `app/Helpers/`), so the autoloader includes it twice. Propose
+          wrapping each function in `if (! function_exists('name'))`, as the framework's own
+          helpers are.
+
+     4. _Formatting_ has no baseline. A project that keeps its own `lint` script (a `decide`
+        line) is formatted by its own tool. A project that takes Pint is reformatted once by
+        `composer run-script format`: make that one commit of its own, with nothing else in it.
    - `ServerOwnedFieldsTest` fails only in a project with a model that guards only its key. Run
      the installer once more with `--app-templates` to copy the strip middleware and the creating
      trait, then follow the test's messages (`rules.SEC-014.serverOwnedFields`, the middleware in

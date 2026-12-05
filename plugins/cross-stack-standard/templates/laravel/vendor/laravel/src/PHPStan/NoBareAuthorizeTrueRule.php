@@ -55,9 +55,11 @@ final class NoBareAuthorizeTrueRule implements Rule
             return [];
         }
 
+        // The node carries the method's own position. getClassMethod() would read the same line,
+        // but PHPStan releases before 2.2 do not have it, and an existing project may hold one.
         return [self::error(
             "{$class->getDisplayName()}::authorize() always returns true, so it authorizes every caller.",
-            $node->getClassMethod()->getStartLine(),
+            $node->getStartLine(),
         )];
     }
 

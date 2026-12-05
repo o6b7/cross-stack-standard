@@ -46,11 +46,11 @@ edited?
 Chosen option: "An installer script in the plugin, with a record of the installed files in the
 project".
 
-- **The installer.** `scripts/kit.mjs` in the plugin has three commands. `plan` prints what would
+- **The installer.** `scripts/kit.mjs` in the plugin has four commands. `plan` prints what would
   change and writes nothing. `apply` makes the changes. `status` lists which gated rules have
-  their gate in the project and which kit files are missing, outdated or edited. `adopt` and
-  `upgrade` run `plan`, show it, and run `apply` after the user agrees. `doctor` and `audit` run
-  `status`.
+  their gate in the project and which kit files are missing, outdated or edited. `allowlist`
+  writes an existing project's first allowlist entries, as set out below. `adopt` and `upgrade`
+  run `plan`, show it, and run `apply` after the user agrees. `doctor` and `audit` run `status`.
 - **Three kinds of file.**
   - _Owned._ The gate tests, the gate package, the project tool and the reusable CI workflow. The
     kit copies them. A newer kit replaces one the project has not edited. An edited one is kept
@@ -74,11 +74,21 @@ project".
   in `rules.BE-004.minLevel`, and its seeded `pint.json` leaves out `declare_strict_types`, which
   changes how existing code runs. A project that already has a PHPStan configuration keeps it. Its
   written level becomes the floor when that is above 6.
+- **An existing project's first allowlists.** A large project has hundreds of findings on the day
+  it adopts, and nobody writes that many entries by hand. When the environment variable
+  `CROSS_STACK_STANDARD_RECORD_FINDINGS` names a file, each Pest gate appends the findings no
+  entry excuses to it, and its verdict stays the same. `kit.mjs allowlist` reads the file. Alone
+  it prints the count of each rule. It writes entries only for the rules named with `--rule`,
+  and only with an owner, an expiry date within `allowlistMaxDays` and `--write`. It keeps the
+  entries a file already has. It never picks the rules itself, so recording a finding stays a
+  decision someone made for that rule. For API routes without authentication (SEC-005) it says
+  that a public route belongs in the manifest and any other is a vulnerability.
 - **Packages.** The installer starts no package manager. It adds the gate package to
   `require-dev` from a Composer `path` repository on `.cross-stack/vendor/laravel`, pinned at the
   kit's version as Composer writes it (`-dev` and `-RC1`, where SemVer has `-dev.0` and `-rc.1`),
   and names the development packages the project lacks. The skill runs Composer after the user
-  agrees.
+  agrees. For an existing project the command carries `--minimal-changes`, so the lockfile moves
+  as little as it can.
 - **Layout.** An app in a subdirectory gets the project tool's path and the repository's path
   with the right number of `../`, and the calling workflow passes its directory. The workflows go
   into the project root only when that is the repository root.
@@ -111,6 +121,20 @@ hashes with the project's own record for the files the installer owns.
   findings of the skeleton were fixed in code (the two route closures and the example tests),
   `composer check` exited 0 in each, an added file without `strict_types` failed BE-001, and
   `status` reported 20 of 20 kit gates installed.
+- **An existing project.** Koel, a public Laravel 13 application of about 1,600 PHP files with
+  its own PHPStan configuration at level 5, tests on PHPUnit 11 and another formatter, was adopted
+  with `--existing` in a scratch copy. With `--minimal-changes` Composer moved 21 locked
+  packages, against 69 without it; PHPUnit went from 11 to 12, which Pest 4 needs. PHPStan passed
+  at level 6 with a baseline of 946 errors. The ten Pest gates passed after the recorded findings
+  became 2,400 dated entries across eight rules, eight classes were entered by hand for SEC-001
+  and the server-owned columns were named in the manifest. Every finding was recorded to exercise
+  the path, the 119 routes of SEC-005 included; a real adoption reads those one by one. The
+  project needed two small changes of its own: a test case for the gates, because Pest cannot
+  extend its base test case, and `function_exists` guards in a functions file the autoloader
+  loads twice. The project tool's checks left 107 findings that are fixed in code, 105 of them
+  line-wide `@phpstan-ignore-line` comments; they were not fixed in the trial, so
+  `composer check` did not exit 0 there. `status` reported 20 of 20 kit gates installed. The run
+  found three defects in the kit, which were fixed before it was repeated.
 
 ## Pros and Cons of the Options
 
