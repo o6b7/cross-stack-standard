@@ -107,13 +107,14 @@ export function reachableScriptCommands(scripts, flavour) {
 /**
  * Commands a chain file runs.
  *
- * @param {string} rel root-relative path (package.json, composer.json or lefthook.yml)
+ * @param {string} rel root-relative path (package.json, composer.json, composer.merge.json or
+ *   lefthook.yml)
  * @param {string} text file contents
  * @returns {string[]}
  */
 export function chainFileCommands(rel, text) {
   const base = path.posix.basename(rel);
-  if (base === "package.json" || base === "composer.json") {
+  if (base === "package.json" || base === "composer.json" || base === "composer.merge.json") {
     try {
       const scripts = JSON.parse(text)?.scripts;
       if (!scripts || typeof scripts !== "object") return [];

@@ -1,0 +1,5 @@
+{
+  "$schema": "../../../../schemas/fixture.schema.json",
+  "description": "A Next.js app on the web track that pins next to a patched 16.x release, as create-next-app writes it, with an npm lockfile that resolves the same release.",
+  "hosts": ["node"]
+}

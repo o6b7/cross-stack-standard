@@ -81,7 +81,7 @@ jobs:
           if touches '^(plugins/[^/]+/(hooks|scripts|data)/|schemas/protected-paths\.json$|test/hooks/|\.gitattributes$)'; then
             hooks=true
           fi
-          if touches '^(registry/|schemas/|packages/|plugins/|scripts/|test/(fixtures|harness)/)'; then
+          if touches '^(registry/|schemas/|packages/|plugins/|scripts/|test/(fixtures|harness|packages|scripts/fixtures-runner)/|test/scripts/plugin/laravel-gates\.test\.mjs$)'; then
             fixtures=true
           fi
           { echo "plugin=$plugin"; echo "hooks=$hooks"; echo "fixtures=$fixtures"; } >> "$GITHUB_OUTPUT"
@@ -213,6 +213,9 @@ jobs:
       - name: Registry integrity
         run: node scripts/check-registry.mjs
 
+      - name: Decision records match the registry
+        run: node scripts/check-decisions.mjs
+
       - name: Release registry policy
         if: github.event_name == 'pull_request' && github.base_ref == 'main'
         run: node scripts/check-registry.mjs --release
@@ -225,6 +228,9 @@ jobs:
 
       - name: Version drift
         run: node scripts/check-version-drift.mjs
+
+      - name: Skills and guides name no release
+        run: node scripts/check-skill-text.mjs
 
       - name: Identity and author metadata
         run: node scripts/check-identity.mjs
@@ -502,6 +508,33 @@ jobs:
 
       - name: Install repository tooling
         run: npm ci --ignore-scripts
+
+      - name: The Laravel harness host's composer.json is valid and its lockfile current
+        run: composer validate --strict --working-dir test/harness/laravel
+
+      - name: Install the Laravel harness host
+        run: composer install --no-interaction --no-progress --working-dir test/harness/laravel
+
+      - name: The Laravel harness host runs Pest gates and passes the kit's check scripts
+        env:
+          CROSS_STACK_REQUIRE_LARAVEL_HOST: "1"
+        run: node --test test/scripts/fixtures-runner/laravel-host.test.mjs
+
+      - name: The kit's Laravel gates catch their variants and let their evasions through
+        env:
+          CROSS_STACK_REQUIRE_LARAVEL_HOST: "1"
+        run: node --test test/scripts/plugin/laravel-gates.test.mjs
+
+      - name: Install the Laravel gate package's development dependencies
+        run: composer install --no-interaction --no-progress --working-dir packages/laravel
+
+      - name: The Laravel gate package's composer.json is valid
+        run: composer validate --strict --working-dir packages/laravel
+
+      - name: The Laravel gate package passes Pest, PHPStan and Pint, and reads as the project tool does
+        env:
+          CROSS_STACK_REQUIRE_LARAVEL_PACKAGE: "1"
+        run: node --test test/packages/laravel.test.mjs
 
       - name: Fail-then-pass fixture matrix
         run: node scripts/run-fixtures.mjs --report "$RUNNER_TEMP/fixture-report.json"

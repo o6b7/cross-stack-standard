@@ -1,0 +1,5 @@
+{
+  "$schema": "../../../../../schemas/fixture.schema.json",
+  "description": "Brownfield: app/Legacy/PriceRounding.php predates strict types, and its callers still pass prices as numeric strings. A dated entry in .cross-stack/allowlists/BE-001.json names its path, so the gate passes. The entry is dated far ahead so that the fixture never expires; check-allowlists would refuse that date in a project.",
+  "hosts": ["laravel"]
+}

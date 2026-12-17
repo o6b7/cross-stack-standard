@@ -1,5 +1,6 @@
 ---
 status: accepted
+gates: none
 date: 2026-09-26
 decision-makers: Qusai Abdullah
 ---

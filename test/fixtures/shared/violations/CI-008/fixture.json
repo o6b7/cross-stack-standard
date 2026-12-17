@@ -1,0 +1,10 @@
+{
+  "$schema": "../../../../../schemas/fixture.schema.json",
+  "description": "The kit's Laravel workflow without its audit step: no step of the laravel-quality job runs composer audit, so check-workflows fails. The kit tool prints its check id, not the rule id.",
+  "hosts": [
+    "laravel"
+  ],
+  "expect": {
+    "idPattern": "^check-workflows:quality-audit \\.github/workflows/laravel\\.yml:\\d+ the laravel-quality job has no step that runs composer audit --locked --no-dev"
+  }
+}

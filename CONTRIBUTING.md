@@ -21,7 +21,11 @@ through the [security policy](SECURITY.md), never a public issue.
 
 ## Set up
 
-You need Node.js 22.13 or later and Git.
+You need Node.js 22.13 or later and Git. The Laravel tests also need PHP 8.4 or later and
+Composer 2: fixture runs of Laravel rules use the `laravel` harness host
+([test/harness/README.md](test/harness/README.md)), and the Laravel gate package's tests run after
+`composer install` in `packages/laravel` ([its README](packages/laravel/README.md)). Without them,
+`npm test` skips those tests.
 
 ```sh
 npm ci                                                 # repository tooling; also installs the Git hooks
@@ -59,9 +63,11 @@ npm run check                             # every offline check below, in one co
 npm run lint && npm run format:check      # ESLint and Prettier
 npm run lint:md                           # markdownlint
 npm run check:registry                    # registry schema, gates, fixtures, citations
+npm run check:decisions                   # decision records state which gates have shipped
 npm run check:rule-docs                   # docs/rules/ matches the registry
 npm run check:plugin-data                 # plugins/cross-stack-standard/data/ matches its sources
 npm run check:version                     # every version location matches VERSION
+npm run check:skill-text                  # skills and guides name no release in their prose
 npm run check:identity                    # author metadata
 npm run check:narrative                   # no internal working notation in the tree
 npm run check:integrity                   # tracked-file integrity
@@ -100,13 +106,15 @@ together:
 - a clean fixture that passes the gate, and a minimal violation fixture under
   `test/fixtures/<track>/violations/<RULE-ID>/` that fails it with the rule ID in the output;
 - for GUARDED, a non-empty `evasions` list naming the known ways around the gate;
-- the label change in the registry, and a CHANGELOG entry that names the rule.
+- the label change in the registry, the `gates:` value of the decision record it cites and its
+  index row (`npm run check:decisions` names the value), and a CHANGELOG entry that names the rule.
 
 Run the matrix for the rule and check the result before opening the pull request:
 
 ```sh
 node scripts/run-fixtures.mjs --rule <RULE-ID>
 npm run check:registry
+npm run check:decisions
 ```
 
 In the CI fixtures job, `check-registry` also reads the fixture report and fails a FORCED or GUARDED
@@ -123,7 +131,11 @@ the same pull request that starts relying on a new value.
 
 - Write for a busy engineer: short sentences, concrete commands, no marketing.
 - Be honest about status. Never describe a rule as enforced unless the registry marks it FORCED or
-  GUARDED; say "REVIEW in this release, gate planned" instead.
+  GUARDED; say "REVIEW, gate planned" instead.
+- State status without a release number ("today", "yet", "until its gate ships"), so the text stays
+  true after the next release. `npm run check:skill-text` fails on a release of the Standard named
+  in the prose of the skills, references, agents, Markdown templates and user guides; pins in code
+  spans, URLs and "since 0.2.0" stay allowed.
 - Cite rules by ID and decisions by number rather than restating them.
 - Explain rationale neutrally ("a common defect is …"); `npm run check:narrative` flags internal
   working notation.

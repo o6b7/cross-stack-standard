@@ -1,5 +1,6 @@
 ---
 status: accepted
+gates: planned
 date: 2026-09-25
 decision-makers: Qusai Abdullah
 ---
@@ -87,6 +88,10 @@ hand-written group patterns and sends security updates only to the default branc
   maintained monorepo groups, and security updates always target the default branch.
 
 ### Confirmation
+
+> **Gates: planned.** The rules this record governs stay REVIEW until their gates ship. A FORCED
+> or GUARDED label below is the level a rule reaches when its gate ships with its fixtures
+> ([0004](0004-fail-then-pass.md)).
 
 - A `doctor` check reads the project's Renovate or Dependabot configuration and requires the
   frameworks group without automerge, the held majors and, on mobile, the SDK lock. GUARDED;

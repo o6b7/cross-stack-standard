@@ -25,11 +25,11 @@ you move a pin.
 
 ### What it runs
 
-| Component    | Runs                                                                                                                                                                                                                                                                                                    |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Hooks        | `node` with the plugin's entry point. It reads your manifest and memory files, and starts only your project's own tools: the formatter and ESLint from `node_modules`, Pint or PHPStan from `vendor/bin`, your `check:fast` script through npm or Composer, and `git` to tell whether anything changed. |
-| Project tool | `node .cross-stack/bin/cross-stack.mjs`, a single file with no dependencies. Its checks read `.cross-stack/` and the project's files; `doctor` also starts `git`, `claude`, `php` and `composer` only to read their versions.                                                                           |
-| Skills       | Instructions to Claude. `adopt`, `upgrade`, `new-project`, `audit` and `doctor` run only when you invoke them; they act through Claude's normal tools, so your permission settings apply.                                                                                                               |
+| Component    | Runs                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Hooks        | `node` with the plugin's entry point. It reads your manifest and memory files, and starts only your project's own tools, and only in a project with a manifest, naming them to you at startup: the formatter and ESLint from `node_modules`, Pint or PHPStan from `vendor/bin`, your `check:fast` script through npm or Composer, and `git` to tell whether anything changed. In a project with a manifest, it also names the default model on subagent calls that name none (`hooks.preToolUse.agentModels`; `{}` turns that off). |
+| Project tool | `node .cross-stack/bin/cross-stack.mjs`, a single file with no dependencies. Its checks read `.cross-stack/` and the project's files; `doctor` also starts `git`, `claude`, `php` and `composer` only to read their versions.                                                                                                                                                                                                                                                                                                       |
+| Skills       | Instructions to Claude. `adopt`, `upgrade`, `new-project`, `audit` and `doctor` run only when you invoke them; Claude loads the core skill and `playwright` when a task needs them. All of them act through Claude's normal tools, so your permission settings apply.                                                                                                                                                                                                                                                               |
 
 Tools are resolved only from the project; the hooks never run `npx`, never download a tool and never
 use a shell. The plugin's scripts use Node.js built-ins only, so installing the plugin installs no
@@ -66,8 +66,9 @@ Everything the Standard ships or templates is pinned ([ADR 0032](decisions/0032-
 
 Every version, flag and checksum the Standard relies on is recorded with its source and date in
 [verified-versions.md](maintainers/verified-versions.md), and a CI watch job flags entries older
-than 90 days. The Next.js security floor is recorded there too; with the web gates it moves into
-one data file that the templates and a floor check read
+than 90 days. The Next.js security floor is recorded there too, and lives in one data file,
+`schemas/security-floors.json`, which the kit's `check-next-floor` reads; a freshness test keeps
+the docs and the scaffold pin in step with it
 ([ADR 0071](decisions/0071-nextjs-security-floor.md)).
 
 ## Third-party modules
@@ -78,8 +79,8 @@ the Figma MCP server, Playwright MCP and the Chrome DevTools MCP server
 [ADR 0108](decisions/0108-playwright-mcp-for-browser-checks.md)). `/cross-stack-standard:adopt` offers them in
 one question and installs only the ones you approve, with `claude plugin install
 <name>@cross-stack-standard`. Never install them from their upstream instructions: those track the
-latest commit and turn on hooks the companion entries leave off. In 0.1.0 the related rules
-(UI-021, UI-022, SEC-048, SEC-073, UI-013) are REVIEW.
+latest commit and turn on hooks the companion entries leave off. The related rules (UI-021, UI-022,
+SEC-048, SEC-073, UI-013) are still REVIEW.
 
 ### caveman
 
@@ -92,8 +93,8 @@ Standard's UserPromptSubmit hook pauses it in plan mode.
 impeccable (Apache-2.0) loads its skill and four agents, without its hooks. It downloads its engine
 binary from its GitHub releases the first time one of its commands runs, and it has a daily update
 check, choice reporting and other endpoints; the [FAQ](faq.md#does-this-send-my-code-anywhere)
-lists them with the switches that turn them off. In 0.1.0 the Standard does not write those
-switches for you, and checking the engine's checksum against independently recorded values is
+lists them with the switches that turn them off. The Standard does not write those switches for you
+yet, and checking the engine's checksum against independently recorded values is
 UI-022's planned gate. The Standard mandates three of its commands (audit, critique and polish),
 run against the project's own design tokens (UI-021).
 
@@ -136,17 +137,21 @@ plugins, so turn the companion off in CI settings with
 ## Security rules for your application
 
 The Standard's `SEC-` rules cover security properties in Laravel APIs, Next.js apps, Expo apps and
-the companion tools. Application security rules are REVIEW guidance carried by the portable skill;
-Claude Code's `audit` reports them. `SEC-074` and `SEC-075` are GUARDED by the Claude Code
-PreToolUse hook, which asks before risky browser or Figma companion actions. Track gates land over
-time ([roadmap](../ROADMAP.md)).
+the companion tools. Most application security rules are REVIEW guidance carried by the portable
+skill; Claude Code's `audit` reports them. `SEC-001` (insecure PHP functions), `SEC-002` (state
+changes on GET), `SEC-004` (a policy ability on each API route), `SEC-005` (authentication on API
+routes), `SEC-006` (rate limits on
+unauthenticated API routes) and `SEC-012` (exception internals in error responses) are GUARDED by
+Pest tests in the Laravel kit, which `adopt` installs into a Laravel app. `SEC-074` and `SEC-075` are
+GUARDED by the Claude Code PreToolUse hook, which asks before risky browser or Figma companion
+actions. Track gates land over time ([roadmap](../ROADMAP.md)).
 
 | Area                             | Examples                                                                                                     | Decision records                                                                                                                                                                                     |
 | -------------------------------- | ------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Authentication and authorization | SEC-003, SEC-004, SEC-005 (Laravel); SEC-034 (session checked again in each Route Handler and Server Action) | [0043](decisions/0043-single-authorization-site.md), [0070](decisions/0070-proxy-ux-only-session-reverification.md)                                                                                  |
 | Abuse limits                     | SEC-006, SEC-007, SEC-008 (rate limits)                                                                      | [0050](decisions/0050-rate-limiting.md)                                                                                                                                                              |
 | Tokens and sessions              | SEC-010, SEC-011 (revocation, expiry); SEC-036, SEC-038, SEC-039 (BFF cookies)                               | [0083](decisions/0083-credential-and-client-storage.md), [0073](decisions/0073-bff-auth-module.md)                                                                                                   |
-| Cross-site request forgery       | SEC-035, SEC-067, SEC-068, SEC-070                                                                           | [0074](decisions/0074-bff-csrf-defense.md)                                                                                                                                                           |
+| Cross-site request forgery       | SEC-002 (Laravel safe methods); SEC-035, SEC-067, SEC-068, SEC-070                                           | [0074](decisions/0074-bff-csrf-defense.md)                                                                                                                                                           |
 | Client storage                   | SEC-046 (web); SEC-049, SEC-050, SEC-052 (mobile secure store and key-value stores)                          | [0083](decisions/0083-credential-and-client-storage.md)                                                                                                                                              |
 | Injection and data exposure      | SEC-001, SEC-012, SEC-013, SEC-047 (no raw HTML sinks)                                                       | [0036](decisions/0036-pest-replaces-phpunit-runner.md), [0047](decisions/0047-model-conventions.md), [0053](decisions/0053-rfc-9457-problem-details.md), [0086](decisions/0086-no-raw-html-sinks.md) |
 | Uploads                          | SEC-022, SEC-023, SEC-024, SEC-025                                                                           | [0087](decisions/0087-file-uploads.md)                                                                                                                                                               |

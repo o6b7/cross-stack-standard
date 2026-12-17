@@ -1,5 +1,6 @@
 ---
 status: accepted
+gates: planned
 date: 2026-09-25
 decision-makers: Qusai Abdullah
 ---
@@ -75,6 +76,10 @@ the project is multi-tenant, has more than one developer, or is long-lived.
 - Bad, because a Tier-1 project can grow into Tier 2 without anyone re-declaring the tier.
 
 ### Confirmation
+
+> **Gates: planned.** The rules this record governs stay REVIEW until their gates ship. A FORCED
+> or GUARDED label below is the level a rule reaches when its gate ships with its fixtures
+> ([0004](0004-fail-then-pass.md)).
 
 The manifest schema accepts only `1` or `2` for `tier`; the script gate that validates the manifest
 against it is tracked in the registry and stays REVIEW until it ships

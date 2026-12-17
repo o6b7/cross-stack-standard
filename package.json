@@ -1,6 +1,6 @@
 {
   "name": "cross-stack-standard-repo",
-  "version": "0.1.0",
+  "version": "0.2.0-dev.0",
   "private": true,
   "description": "Repository tooling for the Cross-Stack Standard (not published).",
   "license": "MIT",
@@ -20,11 +20,13 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint:md": "markdownlint-cli2",
-    "check": "npm run lint && npm run format:check && npm run lint:md && npm run check:registry && npm run check:rule-docs && npm run check:plugin-data && npm run check:agent-skill && npm run check:version && npm run check:identity && npm run check:narrative && npm run check:integrity",
+    "check": "npm run lint && npm run format:check && npm run lint:md && npm run check:registry && npm run check:decisions && npm run check:rule-docs && npm run check:plugin-data && npm run check:agent-skill && npm run check:version && npm run check:skill-text && npm run check:identity && npm run check:narrative && npm run check:integrity",
     "check:registry": "node scripts/check-registry.mjs",
+    "check:decisions": "node scripts/check-decisions.mjs",
     "check:rule-docs": "node scripts/generate-rule-docs.mjs --check",
     "check:plugin-data": "node scripts/build-plugin-data.mjs --check",
     "check:version": "node scripts/check-version-drift.mjs",
+    "check:skill-text": "node scripts/check-skill-text.mjs",
     "check:identity": "node scripts/check-identity.mjs",
     "check:identity:release": "node scripts/check-identity.mjs --release",
     "check:integrity": "node scripts/check-repo-integrity.mjs",
@@ -52,7 +54,7 @@
     "eslint": "9.39.5",
     "globals": "17.12.0",
     "lefthook": "2.1.14",
-    "markdownlint-cli2": "0.23.3",
+    "markdownlint-cli2": "0.24.1",
     "prettier": "3.9.9"
   }
 }

@@ -1,5 +1,6 @@
 ---
 status: accepted
+gates: planned
 date: 2026-09-25
 decision-makers: Qusai Abdullah
 ---
@@ -80,6 +81,10 @@ On the clients:
 - Bad, because signed URLs expire, so clients must re-read a record rather than cache its URLs.
 
 ### Confirmation
+
+> **Gates: planned.** The rules this record governs stay REVIEW until their gates ship. A FORCED
+> or GUARDED label below is the level a rule reaches when its gate ships with its fixtures
+> ([0004](0004-fail-then-pass.md)).
 
 - Reflection over FormRequest `rules()` asserts that only the declared upload requests contain file
   rules, and that each file rule has a size cap, both allowlists and no script-bearing format.

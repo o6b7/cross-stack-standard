@@ -1,5 +1,6 @@
 ---
 status: accepted
+gates: shipped
 date: 2026-09-25
 decision-makers: Qusai Abdullah
 ---
@@ -43,11 +44,23 @@ and a gate that is off by default is absent where it matters.
 
 **PostToolUse** (`Edit|Write|NotebookEdit`):
 
+- It runs only in an adopted project, one with `.cross-stack/standard.json`. The formatter, the
+  ESLint configuration and `check:fast` are the repository's own code, and adoption is the
+  consent to run them on every edit and turn; the Stop gate follows the same rule. A manifest
+  that cannot be parsed still counts, so a broken file cannot switch the gates off. At
+  `startup`, SessionStart names those tools to the user in one notice (added 2026-11-22).
 - It formats the edited file with the project's formatter when one is installed (Pint for PHP,
   Prettier for JavaScript, TypeScript, JSON, CSS and Markdown), then runs file-scoped ESLint from
   the track root, so the right configuration and `tsconfig` resolve.
 - On lint errors it exits 2 with trimmed `file:line rule message` lines. Claude receives them; the
   edit is not undone.
+- Only errors on the lines the edit wrote, and parse errors anywhere, exit 2. A parse error is
+  reported where parsing stopped, which can be far from its cause. Errors on other lines were there
+  before the edit, or follow from it elsewhere (an import it left unused), and warnings never exit
+  2: they go to Claude as one line, after the report, or alone with exit 0 as `additionalContext`.
+  The lines the edit wrote are those holding its `new_string`, carried through the formatter's
+  rewrite; a `Write`, an edit that only deleted text, or new text the hook cannot find counts every
+  line, as before (added 2026-11-22).
 - Per-file PHPStan is opt-in (`hooks.postToolUse.phpstan`) because it adds seconds to every edit.
   Child processes run with `PAO_DISABLE=1`, which stops laravel/pao from rewriting test and
   analysis output for agents, and results are judged by exit code.
@@ -62,6 +75,12 @@ and a gate that is off by default is absent where it matters.
 - When `stop_hook_active` is set (Claude is already continuing after a block), it lets the turn end
   only if nothing changed since the failing run; any change runs the gate again, and the platform's
   cap on consecutive blocks is the loop backstop.
+- On a new turn, a state the gate already blocked a stop on goes through with a one-line notice
+  that the gate still fails. The turn changed nothing, so the failure was there before it, and
+  blocking again would hold every later turn of the session on it. A turn that changed files has a
+  new fingerprint: the gate runs and blocks as usual. The block message asks Claude to fix what the
+  turn broke and to report, not work around, a failure in code the turn did not touch (added
+  2026-11-22).
 - On failure it exits 2 with the failing command and the last ~60 lines of its output; the exit
   code decides, never a summary line.
 - It skips when nothing changed since the last green run, using a fingerprint of the paths and
@@ -81,15 +100,22 @@ and a gate that is off by default is absent where it matters.
 - Good, because conversational turns with no changes pay only for the fingerprint.
 - Bad, because every edit waits for a formatter and a typed ESLint run, which takes seconds.
 - Bad, because a failing gate can hold a turn open for up to 8 consecutive blocks.
+- Bad, because a failure the gate has reported once only shows a notice on later turns that change
+  nothing; it blocks again when a turn changes files.
+- Bad, because an error an edit causes on a line it did not write reaches Claude only in the line
+  that does not block; the Stop gate still fails on it.
+- Bad, because a project that is not adopted gets no per-edit feedback.
 - Bad, because `check:fast` has to be kept fast by each project; the Standard only enforces the
   budget.
 
 ### Confirmation
 
 Hook fixtures ([0019](0019-hook-runtime-contract.md)) cover a PostToolUse lint error (exit 2 with
-the rule id), a clean edit, a missing tool, a failing and a passing `check:fast`,
-`stop_hook_active`, the budget, the unchanged-tree skip, a re-edit of an already-changed file after
-a green run, the no-manifest case and each off switch. The full suite runs in CI
+the rule id), an old error on a line the edit did not write (exit 0 with one line of context), a
+warning alone, a parse error away from the edit, a project without a manifest (no tool starts), a
+clean edit, a missing tool, a failing and a passing `check:fast`, `stop_hook_active`, a new turn
+on a state the gate already blocked, the budget, the unchanged-tree skip, a re-edit of an
+already-changed file after a green run, the no-manifest case and each off switch. The full suite runs in CI
 ([0090](0090-ci-contract.md)).
 
 ## Pros and Cons of the Options

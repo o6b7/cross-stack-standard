@@ -11,8 +11,9 @@ commands and hooks; this skill alone does not install or run those hooks.
 
 The Standard is a registry of rules. Each rule has an ID (`BE-`, `WEB-`, `MOB-`, `SEC-`, `I18N-`,
 `UI-`, `PROC-` or `CI-` and three digits), a track, a tier, an optional module and an enforcement
-label. The bundled [rule index](references/rules/README.md) links to one page per track and records
-the current labels, targets and rule IDs.
+label. The bundled [rule index](references/rules/README.md) records the current labels and targets,
+lists the Tier-1 invariants and links to one index per track; every rule also has its own short
+page.
 
 ## Enforcement labels
 
@@ -22,8 +23,9 @@ the current labels, targets and rule IDs.
 
 Never call a rule enforced because its target says FORCED or GUARDED. Check its current label and
 gate in the rule index. A Claude Code hook is available only when the Claude Code plugin is
-installed and enabled. Other Agent Skills hosts receive this skill and its references, not those
-Claude-specific hooks or slash commands.
+installed and enabled, and a track gate, such as a Pest test, only when the project carries it.
+Other Agent Skills hosts receive this skill and its references, not those Claude-specific hooks or
+slash commands.
 
 ## Before changing application code
 
@@ -39,9 +41,11 @@ Claude-specific hooks or slash commands.
 4. **Scope rules.** Apply rules for declared tracks, plus `shared` rules for every project and
    `client` rules for web or mobile. A rule also needs to fit the project's tier, enabled modules,
    web profile and default-on status. A rule with `defaultEnabled: false` is not active by default.
-5. **Read the relevant rule page.** Use `references/rules/laravel.md`, `web.md`, `mobile.md`,
-   `client.md` and `shared.md`. Read `README.md` in that folder for the Tier-1 invariants and the
-   registry's complete ID index. Do not invent a rule title or ID.
+5. **Look rules up one at a time.** `references/rules/README.md` lists the Tier-1 invariants. The
+   index of each track in scope (`laravel.md`, `web.md`, `mobile.md`, `client.md` and `shared.md`
+   in the same folder) has one row per rule: ID, title, tier and labels. For a rule's summary,
+   gate, adoption note and known evasions, open its own page, `references/rules/<track>/<ID>.md`
+   (for example `references/rules/laravel/BE-001.md`). Do not invent a rule title or ID.
 
 ## Apply the Standard
 
@@ -59,7 +63,7 @@ Claude-specific hooks or slash commands.
 - For changes that affect adoption, generated files or CI, explain the plan and ask before writing
   when the project or host requires approval. Keep unrelated user changes untouched.
 
-## 0.1.0 host limits
+## Host limits
 
 The portable skill provides on-demand guidance and bundled rule pages. The Claude Code plugin also
 provides session detection, edit feedback, gate-file protection, adoption, upgrade, audit, new-project

@@ -1,0 +1,10 @@
+{
+  "$schema": "../../../../../schemas/fixture.schema.json",
+  "description": "An analysed file silences a line with @phpstan-ignore-next-line, which names no identifier and so ignores every error on the line.",
+  "hosts": [
+    "laravel"
+  ],
+  "expect": {
+    "idPattern": "^check-phpstan-config:ignore-comments app/Support/Percentages\\.php:\\d+ @phpstan-ignore-next-line ignores every error"
+  }
+}

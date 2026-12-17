@@ -1,0 +1,11 @@
+{
+  "rule": "SEC-002",
+  "entries": [
+    {
+      "match": "GET api/v1/email/verify/{id}/{hash}",
+      "reason": "The link in the welcome email is a signed GET by design: opening it marks the address verified.",
+      "expires": "2999-12-31",
+      "owner": "maintainers"
+    }
+  ]
+}

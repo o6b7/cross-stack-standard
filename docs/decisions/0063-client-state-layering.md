@@ -1,5 +1,6 @@
 ---
 status: accepted
+gates: planned
 date: 2026-09-25
 decision-makers: Qusai Abdullah
 ---
@@ -66,6 +67,10 @@ not already have.
 - Bad, because the profile-cache exception needs discipline to stay bounded.
 
 ### Confirmation
+
+> **Gates: planned.** The rules this record governs stay REVIEW until their gates ship. A FORCED
+> or GUARDED label below is the level a rule reaches when its gate ships with its fixtures
+> ([0004](0004-fail-then-pass.md)).
 
 - Mobile: a dependency-cruiser rule keeps the HTTP library reachable only from the API client
   module, and the API client only from hooks and the auth context, so screens reach server data

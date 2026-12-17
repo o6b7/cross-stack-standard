@@ -1,5 +1,6 @@
 ---
 status: accepted
+gates: planned
 date: 2026-09-25
 decision-makers: Qusai Abdullah
 ---
@@ -93,6 +94,10 @@ hide a Tier-1 breach.
 - Bad, because web apps lose `sessionStorage` even for harmless per-tab data.
 
 ### Confirmation
+
+> **Gates: planned.** The rules this record governs stay REVIEW until their gates ship. A FORCED
+> or GUARDED label below is the level a rule reaches when its gate ships with its fixtures
+> ([0004](0004-fail-then-pass.md)).
 
 - The mobile key-value boundary is a dependency-cruiser rule over the resolved import graph
   (static, dynamic and `require` imports). FORCED.

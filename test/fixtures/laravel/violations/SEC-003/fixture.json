@@ -1,0 +1,5 @@
+{
+  "$schema": "../../../../../schemas/fixture.schema.json",
+  "description": "app/Http/Requests/ArchiveOrderRequest.php adds a form request whose authorize() returns true, so it authorizes every caller and validates the input of callers who may not archive the order: the gate finds an authorize() that always grants.",
+  "hosts": ["laravel"]
+}

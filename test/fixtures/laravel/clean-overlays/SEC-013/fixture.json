@@ -1,0 +1,5 @@
+{
+  "$schema": "../../../../../schemas/fixture.schema.json",
+  "description": "routes/api.php serves orders behind auth:sanctum, and each write route's action reads validated input only: POST orders creates an order from validated() of StoreOrderRequest, and PATCH orders/{order} fills it from safe()->only() of UpdateOrderRequest. GET orders filters by $request->string('search'), raw input that a read route may use.",
+  "hosts": ["laravel"]
+}

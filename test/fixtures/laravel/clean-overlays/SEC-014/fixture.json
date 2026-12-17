@@ -1,0 +1,6 @@
+{
+  "$schema": "../../../../../schemas/fixture.schema.json",
+  "description": "The Note model guards only its key (#[Guarded(['id'])]) with the whole package, whose middleware and trait come from the kit's app/ as adopt copies them into such a project: the manifest names user_id as the column the server owns, supplied by the user's id; bootstrap/app.php prepends the kit's StripServerOwnedFields with user_id to the api group, so POST api/v1/notes strips it from the body, the query string and a JSON body; Note uses the kit's StampsServerOwnedFields, which stamps user_id from the authenticated user when a note is created; the request authorizes through NotePolicy, the action creates the note from validated(), and the kit's SEC-013 test is in place, so the kit's whole check passes.",
+  "hosts": ["laravel"],
+  "kit": ["app"]
+}

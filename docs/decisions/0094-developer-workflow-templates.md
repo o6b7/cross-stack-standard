@@ -1,5 +1,6 @@
 ---
 status: accepted
+gates: planned
 date: 2026-09-25
 decision-makers: Qusai Abdullah
 ---
@@ -90,6 +91,10 @@ keeps.
 - Bad, because Conventional Commits imposes a convention on teams that had none.
 
 ### Confirmation
+
+> **Gates: planned.** The rules this record governs stay REVIEW until their gates ship. A FORCED
+> or GUARDED label below is the level a rule reaches when its gate ships with its fixtures
+> ([0004](0004-fail-then-pass.md)).
 
 - `doctor` parses the hook configuration and requires a secret-scan, formatter and lint job per
   declared track, installed hooks and no `core.hooksPath`. GUARDED; evasions: `--no-verify`,

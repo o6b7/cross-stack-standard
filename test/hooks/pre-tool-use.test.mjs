@@ -2,8 +2,9 @@
  * PreToolUse: gate-file protection. The table cases in fixtures/pre-tool-use/ run the real entry
  * point with a stdin fixture (the base PreToolUse inputs with the case's tool input) in a copy of
  * a project that holds the usual gate files, and assert the exit code, the one-line JSON decision
- * on stdout and an empty stderr — or complete silence for tool calls that touch no gate. Further
- * tests cover the project's own settings, the configurable decision, Windows paths, letter case,
+ * on stdout and an empty stderr — or complete silence for tool calls that touch no gate. The
+ * benign corpus in fixtures/benign/ holds everyday commands, many of them naming a gate in a
+ * message, a search or a read, that must all stay silent. Further tests cover the project's own settings, the configurable decision, Windows paths, letter case,
  * symbolic links, failing open, and the library functions in-process.
  */
 
@@ -60,6 +61,7 @@ const readJson = (file) => JSON.parse(fs.readFileSync(file, "utf8"));
 const PROJECT = readJson(path.join(CASES_DIR, "project.json")).files;
 const FILE_CASES = readJson(path.join(CASES_DIR, "files.json"));
 const COMMAND_CASES = readJson(path.join(CASES_DIR, "commands.json"));
+const BENIGN = readJson(path.join(FIXTURES_DIR, "benign", "commands.json")).commands;
 const DATA = readJson(path.join(PLUGIN_DIR, "data", "protected-paths.json"));
 const RULES = readJson(path.join(PLUGIN_DIR, "data", "rules.json")).rules;
 
@@ -271,6 +273,26 @@ describe(
   },
 );
 
+describe(
+  "shell tools: everyday commands that name a gate without weakening it stay silent",
+  { concurrency: CONCURRENCY },
+  () => {
+    test("the corpus holds at least 150 commands, each once", () => {
+      assert.ok(BENIGN.length >= 150, `${BENIGN.length} commands`);
+      const commands = BENIGN.map((testCase) => `${testCase.tool} ${testCase.command}`);
+      assert.equal(new Set(commands).size, commands.length);
+    });
+
+    for (const testCase of BENIGN) {
+      test(`${testCase.tool}: ${JSON.stringify(testCase.command)}`, async (t) => {
+        const project = makeProject(t, PROJECT);
+        const stdin = stdinFor(project, testCase.tool, { command: testCase.command });
+        assertSilent(await preToolUse(project, stdin), testCase.command);
+      });
+    }
+  },
+);
+
 describe("the case tables cover the whole protection list", () => {
   const fileEntries = new Set(FILE_CASES.ask.flatMap((testCase) => testCase.entries));
   const commandEntries = new Set(COMMAND_CASES.ask.flatMap((testCase) => testCase.entries));
@@ -386,6 +408,32 @@ describe("the project's own settings", { concurrency: CONCURRENCY }, () => {
       output.permissionDecisionReason,
       /matches a pattern listed in hooks\.preToolUse\.protectCommands \(deploy\.sh\)/,
     );
+  });
+
+  test("a project pattern that runs past its time limit is stopped: the hook asks and names it", async (t) => {
+    const project = makeProject(t, {
+      ...PROJECT,
+      ".cross-stack/standard.json": {
+        version: "1.0.0",
+        tracks: ["web"],
+        hooks: { preToolUse: { protectCommands: ["\\bdeploy\\.sh\\b", "(a+)+$"] } },
+      },
+    });
+    // Not a read-only program: the patterns read its words.
+    const command = `./build.sh ${"a".repeat(40)}b`;
+    const result = await preToolUse(project, stdinFor(project, "Bash", { command }));
+    const output = assertIncomplete(result);
+    assert.match(
+      output.permissionDecisionReason,
+      /hooks\.preToolUse\.protectCommands\[1\] ran past its 250 ms limit on this command/,
+    );
+    assert.match(output.additionalContext, /Simplify hooks\.preToolUse\.protectCommands\[1\]/);
+    // A pattern that finishes in time still works as before.
+    assertSilent(await preToolUse(project, stdinFor(project, "Bash", { command: "ls" })), "ls");
+    assertAsk(await preToolUse(project, stdinFor(project, "Bash", { command: "./deploy.sh" })), {
+      entries: ["project-command-1"],
+      kind: "shell",
+    });
   });
 
   test("the sanctioned baseline scripts are not inspected, even by a project pattern", async (t) => {
@@ -821,6 +869,60 @@ describe("library: shell lexing", () => {
     assert.deepEqual(texts(`pwsh -EncodedCommand ${encoded}`, "powershell"), ["Remove-Item x"]);
     const deep = 'bash -c \'bash -c "bash -c \\"bash -c \\\\\\"bash -c x\\\\\\"\\""\'';
     assert.ok(parseCommand(deep, "bash").every((segment) => segment.depth <= 4));
+  });
+
+  test("Bash: word offsets, words that may expand, and unquoted here-document substitutions", () => {
+    const source = "git commit -m \"a b\" $X {c,d} 'e'";
+    const [segment] = lexBash(source);
+    assert.deepEqual(
+      segment.tokens.map((token) => source.slice(token.start, token.end)),
+      ["git", "commit", "-m", '"a b"', "$X", "{c,d}", "'e'"],
+    );
+    assert.deepEqual(
+      segment.tokens.map((token) => Boolean(token.expands || token.glob || token.brace)),
+      [false, false, false, false, true, true, false],
+    );
+    const heredoc = "cat <<EOF\n$(rm a) \\$(rm b) `rm c`\nEOF\ncat <<'EOF'\n$(rm d)\nEOF";
+    const [open, quoted] = lexBash(heredoc);
+    assert.deepEqual(
+      open.nested.map((inner) => inner.text),
+      ["rm a", "rm c"],
+    );
+    assert.equal(heredoc.slice(open.nested[0].base, open.nested[0].base + 4), "rm a");
+    const body = open.tokens.at(-1);
+    assert.equal(heredoc.slice(body.start, body.end), "$(rm a) \\$(rm b) `rm c`\n");
+    assert.deepEqual(quoted.nested, []);
+  });
+
+  test("the command patterns skip read-only segments and text words, not what they run", () => {
+    const project = { root: fs.mkdtempSync(path.join(os.tmpdir(), "pattern-view-")) };
+    const protection = compileProtection(DATA, { caseInsensitive: caseInsensitivePaths() });
+    const ids = (command, dialect = "bash") =>
+      inspectCommand({
+        command,
+        dialect,
+        protection,
+        roots: [project.root],
+        cwd: project.root,
+        projectDir: project.root,
+      }).map((finding) => finding.ruleId);
+    try {
+      assert.deepEqual(ids('grep -rn -- "--no-verify" docs'), []);
+      assert.deepEqual(ids("git commit -m 'never --no-verify'"), []);
+      assert.deepEqual(ids("git config --get core.hooksPath"), []);
+      assert.deepEqual(ids("git checkout -b feat/hookspath-docs"), []);
+      assert.deepEqual(ids("echo $(git config core.hooksPath x)"), ["git-hooks-path"]);
+      assert.deepEqual(ids("echo hi | sh -s -- --no-verify"), ["git-no-verify"]);
+      assert.deepEqual(ids("grep x . > .env; LEFTHOOK=0 git push"), ["lefthook-disabled"]);
+      assert.deepEqual(ids("alias grep=git; grep config core.hooksPath x"), ["git-hooks-path"]);
+      assert.deepEqual(ids("git commit -m $MSG --no-verify"), ["git-no-verify"]);
+      assert.deepEqual(ids("Write-Output (git config core.hooksPath NUL)", "powershell"), [
+        "git-hooks-path",
+      ]);
+      assert.deepEqual(ids("Select-String -Pattern hooksPath -Path *.md", "powershell"), []);
+    } finally {
+      fs.rmSync(project.root, { recursive: true, force: true });
+    }
   });
 
   test("rendering masks operators inside words and keeps token offsets", () => {

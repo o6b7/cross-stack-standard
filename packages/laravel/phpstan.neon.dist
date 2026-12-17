@@ -1,0 +1,14 @@
+includes:
+    - extension.neon
+
+parameters:
+    level: max
+    # The package supports PHP 8.3, which the Standard keeps as a fallback with Pest 4 (decision
+    # record 0036), although its own development tools need PHP 8.4.
+    phpVersion: 80300
+    paths:
+        - src
+        - tests
+    excludePaths:
+        # The PHPStan rules' test data, which breaks those rules on purpose.
+        - tests/PHPStan/data

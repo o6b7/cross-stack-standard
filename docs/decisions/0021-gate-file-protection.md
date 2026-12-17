@@ -1,5 +1,6 @@
 ---
 status: accepted
+gates: shipped
 date: 2026-09-25
 decision-makers: Qusai Abdullah
 ---
@@ -55,7 +56,22 @@ claims only what the mechanism guarantees.
   `npm audit --audit-level=none`), baseline deletion or regeneration, and in-place edits,
   redirects, copies or moves onto a protected path. The sanctioned `<tool>:baseline:update`
   scripts, which regenerate a baseline and fail when it grows ([0005](0005-explicit-exceptions.md)),
-  are not inspected. Projects add patterns with `hooks.preToolUse.protectCommands`.
+  are not inspected. Projects add patterns with `hooks.preToolUse.protectCommands`. Each of those
+  runs in a `node:vm` context with a 250 ms limit per reading of the command, since nested
+  repetition can take exponentially long on a crafted command and a regular expression cannot be
+  stopped from its own thread; a pattern that runs past the limit makes the check incomplete, and
+  the hook asks and names the pattern (added 2026-11-22).
+- **What the command patterns read.** The patterns read the command as the shell runs it, not as
+  text. They skip a segment that only reads or prints (`grep`, `rg`, `cat`, `echo`, `ls` and
+  the like, named bare, writing no file and piping only into another such segment, in a command
+  that defines no function or alias and sets no PATH) and the words that are text: commit, tag,
+  merge and stash messages, history search patterns, `git grep` arguments, the keys a read-only
+  `git config` looks up, and `gh` titles and bodies. What such a command runs, its `$(…)` and
+  backtick substitutions, those of an unquoted here-document included, is read as a command of its
+  own. A word that may expand into several (an unquoted variable, substitution, glob or brace)
+  turns the text-word skip off for its command, and PowerShell `(…)`, `@(…)` and `&` arguments
+  turn the read-only skip off. `grep -rn -- --no-verify docs`, a commit message about
+  `core.hooksPath` and `git config --get core.hooksPath` therefore do not ask (added 2026-11-22).
 - **Decision shape.** The hook returns `permissionDecision: "ask"` with a reason for the user and
   `additionalContext` for Claude, because the reason of an `ask` is shown to the user only.
 - **Permission rules.** Plugin settings apply only `agent` and `subagentStatusLine`, so a plugin
@@ -80,14 +96,18 @@ claims only what the mechanism guarantees.
   `bypassPermissions`, for the file tools they name.
 - Good, because deliberate changes stay one confirmation away.
 - Bad, because shell inspection is pattern matching: it has false positives (a prompt) and false
-  negatives (an unlisted command), which is why the label is GUARDED.
+  negatives (an unlisted command), which is why the label is GUARDED. Reading the command's tokens
+  removes the false positives of messages, searches and reads, at the cost of a shell model the
+  skips depend on: a construct the lexer misreads as text is a false negative.
 - Bad, because a baseline or allowlist change under `deny` needs a person or a sanctioned script.
 
 ### Confirmation
 
 Hook fixtures in `test/hooks/` feed stdin JSON for every protected path class, every command
 pattern, the opt-out line through an edit and through the shell, and the sanctioned
-`baseline:update` scripts, and assert the decision; they follow the fail-then-pass law
+`baseline:update` scripts, and assert the decision; a corpus of at least 150 everyday commands in
+`test/hooks/fixtures/benign/`, many naming a gate in a message, a search or a read, must all stay
+silent; they follow the fail-then-pass law
 ([0004](0004-fail-then-pass.md)). A repository test checks that every gate file in the kit's
 templates is covered by the protected-path data. `check-registry` requires the non-empty
 `evasions` list. Whether an adopted project keeps its permission rules and CODEOWNERS entries is

@@ -159,9 +159,7 @@ describe("what does not opt out", () => {
     test(item.name, async (t) => {
       const project = makeProject(t, { ...projectFixture("laravel-next-monorepo"), ...item.files });
       const result = await runSpied(t, { event: "SessionStart", project, env: item.env });
-      assert.equal(result.exitCode, 0);
-      assert.match(result.stdout, /^Tracks: laravel/m, `${item.name}: the hook ran`);
-      assert.equal(result.spy.length, 1);
+      assertRan(result, item.name);
     });
   }
 
@@ -189,7 +187,8 @@ describe("what does not opt out", () => {
 /** Asserts that the hook ran (SessionStart printed the detected tracks). */
 function assertRan(result, label) {
   assert.equal(result.exitCode, 0, `${label}: exit code\n${result.stdout}${result.stderr}`);
-  assert.match(result.stdout, /^Tracks: laravel/m, `${label}: the hook ran`);
+  const context = result.json?.hookSpecificOutput?.additionalContext ?? result.stdout;
+  assert.match(context, /^Tracks: laravel/m, `${label}: the hook ran`);
   assert.equal(result.spy.length, 1, `${label}: ${result.spy.join("\n")}`);
 }
 

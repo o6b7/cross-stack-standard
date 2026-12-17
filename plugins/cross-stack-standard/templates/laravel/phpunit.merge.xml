@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+cross-stack-standard v0.2.0-dev.0
+SPDX-License-Identifier: MIT
+Copyright (c) 2026 Qusai Abdullah
+Merged into the project's phpunit.xml by /cross-stack-standard:adopt and
+/cross-stack-standard:upgrade; this file is not copied. Each attribute of the element below is set
+on the project's root <phpunit> element, so an incomplete or a risky test fails the run instead of
+passing as a notice. Every <env> element in the project's <php> block also gets force="true", so a
+variable already set where the suite runs (a developer's shell, a CI job) cannot override the value
+the suite is written against. The project's test suites, source and other settings are kept.
+-->
+<phpunit failOnIncomplete="true" failOnRisky="true"/>

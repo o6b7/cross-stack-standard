@@ -7,13 +7,16 @@ this page are [ADR 0023](decisions/0023-adopter-manifest-and-upgrade.md) (manife
 upgrade), [ADR 0010](decisions/0010-opt-in-modules.md) (modules) and
 [ADR 0008](decisions/0008-tiers-and-invariants.md) (tiers).
 
-> **What 0.1.0 installs.** 0.1.0 records how the project adopted the Standard and sets up the Claude
-> Code side: the manifest, the project tool, the managed `CLAUDE.md` block, path-scoped rule files
-> and permission rules. Six rules are GUARDED by shipped hooks; the remaining 379 are REVIEW, so
-> the active agent follows them through the skill and review checks them. The track gate
-> configurations (ESLint, dependency-cruiser, Pest architecture
-> tests, PHPStan rules, CI workflows) arrive with their gates in 0.x releases, and
-> `/cross-stack-standard:upgrade` brings them in. See the [roadmap](../ROADMAP.md).
+> **What adopting installs today.** It records how the project adopted the Standard and sets up the
+> Claude Code side: the manifest, the project tool, the managed `CLAUDE.md` block, path-scoped rule
+> files and permission rules. Six rules are GUARDED by shipped hooks. In a Laravel app it also
+> installs the Laravel kit's gates, which hold twenty rules: Pest tests, PHPStan rules, Pint and
+> PHPStan configuration, Composer scripts and CI workflows
+> ([what the Laravel kit installs](#what-the-laravel-kit-installs)). The remaining 359 rules are
+> REVIEW, so the active agent follows them through the skill and review checks them. A Next.js or
+> Expo app gets no gate configuration yet: ESLint, dependency-cruiser and the other web and mobile
+> gates arrive in 0.x releases, and `/cross-stack-standard:upgrade` brings them in. See the
+> [roadmap](../ROADMAP.md).
 
 ## Decide four things
 
@@ -27,7 +30,8 @@ upgrade), [ADR 0010](decisions/0010-opt-in-modules.md) (modules) and
 | Modules  | `api-contract`, `i18n`, `bff-auth`, `tenancy`, `design`, `browser-check` | Defaults follow from tracks and locales ([ADR 0011](decisions/0011-default-module-set.md)); `observability` is planned after 1.0.                                                                |
 
 Tier 2 is a product decision, so `adopt` asks instead of guessing. Declining Tier 2 when two
-triggers hold is allowed; record why (PROC-002).
+triggers hold is allowed; the rule that asks for a recorded reason, PROC-002, is off by default
+([ADR 0110](decisions/0110-narrow-default-tier-1.md)).
 
 ## Greenfield: a new project
 
@@ -51,25 +55,29 @@ In the repository root:
 
 `adopt` is conservative with existing code:
 
-- **It never weakens a stricter configuration.** In 0.1.0 that covers the settings it merges: a
-  `deny` rule stays `deny`, a plugin someone switched off stays off, and no `allow` rule is added.
-  Once track gate configurations ship, `adopt` also compares an existing analysis level, coverage
-  floor or size or complexity limit with the Standard's and keeps the stricter value.
+- **It never weakens a stricter configuration.** In the settings it merges, a `deny` rule stays
+  `deny`, a plugin someone switched off stays off, and no `allow` rule is added. A Laravel app
+  that already has a PHPStan configuration keeps it, and a level above the Standard's starting
+  level becomes the project's floor. As further gate configurations ship, `adopt` compares an
+  existing coverage floor or size or complexity limit in the same way and keeps the stricter
+  value.
 - **It merges, never overwrites.** The managed block goes between
   `<!-- cross-stack-standard:begin -->` and `<!-- cross-stack-standard:end -->` in `CLAUDE.md`.
   Content outside the markers stays as it is, including what `create-next-app` and
   `create-expo-app` wrote there, and `AGENTS.md` is never edited.
-- **Existing violations become baselines, not failures.** When a gate lands, today's violations go
-  into its native baseline (the PHPStan baseline, ESLint bulk suppressions, dependency-cruiser known
-  violations, a jscpd baseline). Baselines are shrink-only: new violations fail, and fixing old ones
-  shrinks the file ([ADR 0005](decisions/0005-explicit-exceptions.md)).
+- **Existing violations become recorded debt, not failures.** When a gate lands, today's
+  violations go into its native baseline (the PHPStan baseline, ESLint bulk suppressions,
+  dependency-cruiser known violations, a jscpd baseline), or into dated allowlist entries for a
+  gate without one. Baselines are shrink-only: new violations fail, and fixing old ones shrinks
+  the file ([ADR 0005](decisions/0005-explicit-exceptions.md)). In a Laravel app `adopt` generates
+  the PHPStan baseline and asks, for each finding of a Pest gate, whether to fix it or record it.
 
 ## What adopt writes
 
 | Path                               | Purpose                                                                                                                                                                                        |
 | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `.cross-stack/standard.json`       | The manifest: adopted version, tracks, profile, tier, modules, locales and hook settings, validated by the published schema.                                                                   |
-| `.cross-stack/bin/cross-stack.mjs` | The project tool: one Node.js file with no dependencies and no network access. It runs `check-standard-config`, `check-allowlists` and `doctor`.                                               |
+| `.cross-stack/bin/cross-stack.mjs` | The project tool: one Node.js file with no dependencies and no network access. It runs `check-standard-config`, `check-allowlists`, `check-next-floor` and `doctor`.                           |
 | `CLAUDE.md` (managed block)        | The Tier-1 invariants and pointers, by rule ID, kept under 200 lines including any imported `AGENTS.md` (PROC-029).                                                                            |
 | `.claude/rules/<track>.md`         | Path-scoped rule files for each track. Claude Code loads one when Claude reads a matching file (not when it creates one).                                                                      |
 | `.claude/settings.json`            | Merged, never replaced: the plugin enablement (PROC-004) and permission rules, `ask` for gate configurations and the manifest, `deny` for baselines. Optionally a `ref` that pins the release. |
@@ -84,6 +92,59 @@ entries prefixed with that directory. Every field is described in [Configuration
 
 Commit all of it. Review the diff like any other pull request: the manifest is the record of what
 the project agreed to.
+
+## What the Laravel kit installs
+
+For a `laravel` track, `adopt` runs the plugin's kit installer
+([ADR 0116](decisions/0116-kit-installer-and-install-record.md)). It shows a plan first and
+writes after you agree. The installer starts no package manager; `adopt` then asks before it runs
+Composer for the packages the gates run on (Pest, Larastan, Pint and the kit's gate package).
+
+| Path                                                                                             | How it is applied                                                                                                                                                   |
+| ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tests/Unit/ArchTest.php`, `tests/Unit/CrossStackStandard/`, `tests/Feature/CrossStackStandard/` | The gate tests. The kit owns them: `upgrade` replaces one you have not edited.                                                                                      |
+| `.cross-stack/vendor/laravel/`                                                                   | The gate package (PHPStan rules and the checks the tests call), installed by Composer from this directory. Owned by the kit.                                        |
+| `.github/workflows/laravel.yml`                                                                  | The reusable CI workflow. Owned by the kit.                                                                                                                         |
+| `.github/workflows/quality.yml`                                                                  | The workflow that calls it, written when the project has none. Yours afterwards.                                                                                    |
+| `phpstan.neon.dist`, `pint.json`, `tests/Pest.php`                                               | Written when the project has none. Yours afterwards: the project tool's checks hold the PHPStan floor.                                                              |
+| `composer.json`                                                                                  | Merged: the `lint`, `format`, `analyse`, `standard`, `test`, `check`, `check:fast` and `baseline:update` scripts, and the gate package as a development dependency. |
+| `phpunit.xml`                                                                                    | Merged: the settings that make an incomplete or risky test fail the run, and `force="true"` on the test environment.                                                |
+| `.cross-stack/kit-files.json`                                                                    | The record of the files the kit owns and their hashes, which `upgrade` reads.                                                                                       |
+
+`composer check` then runs Pint, PHPStan, the project tool's checks and the test suite; the Stop
+gate runs `composer check:fast` before Claude ends a turn; and the workflow runs the same checks
+on every pull request. A script, a test or a configuration file that the project already has and
+defines differently is kept, and `adopt` asks what to do with it.
+
+A new project starts strict: PHPStan at level 8, strict types in every file, and no baseline or
+allowlist, so `adopt` fixes the few findings of the Laravel skeleton in code. An existing project
+starts at PHPStan level 6 with its current errors in a baseline, keeps its files as they are
+(Pint does not add `declare(strict_types=1)` to existing code), and records each remaining finding
+as a dated allowlist entry or fixes it, as you decide. The floor only rises from there.
+
+In an existing project the gates can write their findings to a file, and the installer turns the
+rules you choose into dated allowlist entries:
+
+```sh
+CROSS_STACK_STANDARD_RECORD_FINDINGS=/tmp/findings.jsonl php vendor/bin/pest tests/Unit/CrossStackStandard tests/Feature/CrossStackStandard
+node "<plugin root>/scripts/kit.mjs" allowlist --root . --findings /tmp/findings.jsonl
+node "<plugin root>/scripts/kit.mjs" allowlist --root . --findings /tmp/findings.jsonl --rule BE-001,SEC-013 --owner @your-team --expires 2027-06-30 --write
+```
+
+The first `allowlist` command prints how many findings each rule has and writes nothing. The
+second adds an entry for each finding of the rules it names, and keeps the entries a file already
+has. Recording changes no verdict: the gate fails until the entry exists, and again the day after
+the entry expires. API routes without authentication (SEC-005) are worth reading one by one before
+any of them is recorded: a route that is public by design belongs in `rules.SEC-005.publicRoutes`,
+and any other is a vulnerability.
+
+To see which gates a project has at any time:
+
+```sh
+node "<plugin root>/scripts/kit.mjs" status --root .
+```
+
+`/cross-stack-standard:doctor` runs it for you.
 
 ## Exceptions: allowlists with an expiry date
 
@@ -157,3 +218,11 @@ To pause the Standard, opt out ([README](../README.md#opting-out)). To remove it
 `.cross-stack/`, the managed block between its markers, the `.claude/rules/` files it added and its
 entries in `.claude/settings.json`, then disable or uninstall the plugin. Uninstalling the plugin
 does not touch files it wrote into your repository.
+
+```sh
+claude plugin uninstall cross-stack-standard@cross-stack-standard --scope project   # or --scope user
+claude plugin marketplace remove cross-stack-standard   # also uninstalls what you installed from it
+```
+
+Companions installed from the Standard's marketplace go with it when you remove the marketplace;
+reinstall any you want to keep from their own marketplaces.

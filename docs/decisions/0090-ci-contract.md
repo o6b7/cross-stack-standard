@@ -1,5 +1,6 @@
 ---
 status: accepted
+gates: planned
 date: 2026-09-25
 decision-makers: Qusai Abdullah
 ---
@@ -76,6 +77,10 @@ CI a failing check instead of a surprise.
   either is written.
 
 ### Confirmation
+
+> **Gates: planned.** The rules this record governs stay REVIEW until their gates ship. A FORCED
+> or GUARDED label below is the level a rule reaches when its gate ships with its fixtures
+> ([0004](0004-fail-then-pass.md)).
 
 - A CI-parity check splits each track's `check` script into its members and requires a quality-job
   step for each, without `continue-on-error`, or a call to the track's reusable workflow; it also

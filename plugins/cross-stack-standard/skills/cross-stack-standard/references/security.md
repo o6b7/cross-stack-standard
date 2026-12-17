@@ -102,7 +102,8 @@ commit SHAs with a version comment; MCP servers and CLI tools to exact versions;
 at a moving ref. Every quality job audits production dependencies
 (`composer audit --locked --no-dev`, `npm audit --omit=dev --audit-level=high`, or the lockfile's
 own tool); a finding that cannot be fixed yet is a dated exception, never a lowered threshold. The
-Next.js security floor is a separate gate because audit databases miss some advisories. Dependency
+Next.js security floor is a separate gate, the project tool's `check-next-floor`, because audit
+databases miss some advisories. Dependency
 updates are delayed after release, framework updates are grouped without automerge, and risky
 majors are held (CI-018); the adopter Renovate template that encodes this is planned.
 
@@ -127,10 +128,17 @@ stack-first.
 
 ## Status
 
-In 0.1.0 the rules in this file are REVIEW guidance: apply them, and do not describe them as
-enforced by a gate. The pinned-scanner CI step, the audit and pin checks, the storage boundaries and
-the sink lint rules arrive in later 0.x releases. `enforcement` in
-`${CLAUDE_PLUGIN_ROOT}/data/rules.json` is authoritative for each ID.
+SEC-074, the prompt before a browser companion leaves the development hosts or runs an unsafe action, is
+GUARDED by the plugin's companion hook ([companions.md](companions.md)). SEC-001, SEC-002, SEC-003,
+SEC-004, SEC-005, SEC-006, SEC-012, SEC-013 and SEC-014 are GUARDED by Pest tests and PHPStan rules
+in the Laravel kit ([laravel.md](laravel.md)), and CI-008 by the project tool's
+`check-workflows quality-audit`, which the Laravel kit's `composer standard` runs: it requires the
+Laravel workflow's blocking `composer audit --locked` step. They enforce only in a project that
+has the kit, which `adopt` installs into a Laravel app. The other rules in this file are REVIEW guidance
+today: apply them, and do not describe them as enforced by a gate. The pinned-scanner CI step, the
+audit checks for the web and mobile jobs, the pin checks, the storage boundaries and the sink lint
+rules arrive in later 0.x releases.
+`enforcement` in `${CLAUDE_PLUGIN_ROOT}/data/rules.json` is authoritative for each ID.
 
 ## Decision records
 

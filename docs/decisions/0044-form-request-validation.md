@@ -1,5 +1,6 @@
 ---
 status: accepted
+gates: planned
 date: 2026-09-25
 decision-makers: Qusai Abdullah
 ---
@@ -66,6 +67,10 @@ all understand, and removes the mapping step where aliases drift.
   (for example a concern trait used by both requests) rather than being copied.
 
 ### Confirmation
+
+> **Gates: planned.** The rules this record governs stay REVIEW until their gates ship. A FORCED
+> or GUARDED label below is the level a rule reaches when its gate ships with its fixtures
+> ([0004](0004-fail-then-pass.md)).
 
 - A route-table reflection test asserts that every `POST`, `PUT` and `PATCH` action has a parameter
   typed as a FormRequest subclass, with body-less writes allowlisted: FORCED.

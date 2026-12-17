@@ -1,0 +1,10 @@
+{
+  "$schema": "../../../../../schemas/fixture.schema.json",
+  "description": "A class Pint would reformat (a return type without its space, a brace on the signature's line, an operator without spaces): the workflow's format step, composer lint, fails. The step prints Pint's report, not the rule id, so the fixture matches the gate's verdict line.",
+  "hosts": [
+    "laravel"
+  ],
+  "expect": {
+    "idPattern": "^ci laravel-quality/format: the step failed \\(exit 1\\)"
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "$schema": "../../../../../schemas/fixture.schema.json",
+  "description": "A local phpstan.neon includes the kit's phpstan.neon.dist and excludes app/Legacy, which a dated entry of .cross-stack/allowlists/BE-004.json excuses: the effective level is the kit's 8, app, database, routes and tests are analysed, and unmatched ignores are reported.",
+  "hosts": [
+    "laravel"
+  ]
+}

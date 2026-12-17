@@ -15,7 +15,7 @@ import {
   main,
   parseJsonWithLines,
 } from "../../../plugins/cross-stack-standard/templates/shared/cross-stack/bin/cross-stack.mjs";
-import { BIN_TEMPLATE, VERSION, runNode, tempDir, write } from "./helpers.mjs";
+import { BIN_TEMPLATE, REPO_ROOT, VERSION, readJson, runNode, tempDir, write } from "./helpers.mjs";
 
 const SCHEMA_URL = `https://raw.githubusercontent.com/o6b7/cross-stack-standard/v${VERSION}/plugins/cross-stack-standard/data/standard.schema.json`;
 
@@ -281,6 +281,37 @@ describe("check-standard-config: every detected stack is covered", () => {
     });
     assert.equal(run("check-standard-config").status, 0);
     assert.equal(run("check-standard-config", "schema").status, 0);
+  });
+
+  test("PROC-001's listed evasion still gets through: manifests the search skips", (t) => {
+    const evades =
+      "a Laravel, web or mobile manifest more than four directory levels below the project root, or under a dependency, build or dot directory, which the search skips";
+    const rule = readJson(path.join(REPO_ROOT, "registry", "rules.json")).rules.find(
+      (candidate) => candidate.id === "PROC-001",
+    );
+    assert.deepEqual(rule.evasions, [evades], "the case quotes the registry's evasions");
+    const { run } = project(t, {
+      ".cross-stack/standard.json": manifest({ tracks: ["web"] }),
+      "package.json": web,
+      "services/billing/api/v2/app/composer.json": laravel,
+      "dist/admin/package.json": web.replace("next", "expo"),
+      ".devcontainer/api/composer.json": laravel,
+      "node_modules/@acme/api/composer.json": laravel,
+    });
+    assert.equal(run("check-standard-config", "schema").status, 0);
+  });
+
+  test("a search that stops early fails instead of passing what it did not see", (t) => {
+    const files = { ".cross-stack/standard.json": manifest({ tracks: ["laravel"] }) };
+    // More directories than the search reads (DETECT_LIMITS.maxDirs), above a Laravel app.
+    for (let index = 0; index < 2_001; index += 1) files[`generated/d${index}/.keep`] = "";
+    const { run } = project(t, { ...files, "composer.json": laravel });
+    const result = run("check-standard-config", "schema");
+    assert.equal(result.status, 1);
+    assert.match(
+      result.stdout,
+      /^check-standard-config:schema \.cross-stack\/standard\.json:1 the search for Laravel, web and mobile manifests stopped early \(too many directories\)/m,
+    );
   });
 
   test("an undeclared track or an unnamed directory is a finding at its field", (t) => {
@@ -558,6 +589,16 @@ describe("list-checks", () => {
       "check-standard-config",
       "check-standard-config:schema",
       "check-allowlists",
+      "check-next-floor",
+      "check-phpstan-config",
+      "check-phpstan-config:floor",
+      "check-phpstan-config:ignore-comments",
+      "check-baselines",
+      "check-baselines:phpstan",
+      "check-security-suites",
+      "check-security-suites:runner-flags",
+      "check-workflows",
+      "check-workflows:quality-audit",
     ]);
   });
 

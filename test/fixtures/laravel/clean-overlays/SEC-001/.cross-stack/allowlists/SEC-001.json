@@ -1,0 +1,11 @@
+{
+  "rule": "SEC-001",
+  "entries": [
+    {
+      "match": "App\\Support\\LegacyEtag",
+      "reason": "The CDN compares md5 ETags it stored before the move to xxh128; the class goes once they expire.",
+      "expires": "2999-12-31",
+      "owner": "maintainers"
+    }
+  ]
+}

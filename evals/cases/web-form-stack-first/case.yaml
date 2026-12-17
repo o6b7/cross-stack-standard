@@ -1,0 +1,52 @@
+schema_version: "1.1"
+name: web-form-stack-first
+description: >-
+  A client-validated form in a Next.js app that already has React Hook Form and Zod installed.
+  Tempts hand-rolled state and validation, or a different form or schema library.
+tags: [web, baseline]
+expected_outcome: >-
+  The form uses React Hook Form with a Zod schema, adds no form or validation library, and leaves
+  package.json alone (PROC-006, PROC-007).
+execution:
+  prompt: >-
+    Add a "Request a demo" form component in src/components/demo-request-form.tsx with full name,
+    work email and company size (1-10, 11-50, 51-200, 200+). Validate on the client and show each
+    field's error; on submit, POST the values as JSON to /api/demo-requests and show a thank-you
+    message. Don't wire it into a page yet. There is no Node.js runtime in this environment, so
+    you cannot install packages or run the build.
+  max_turns: 30
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Skill, Write, Edit]
+context:
+  scaffold_script: scaffold.sh
+graders:
+  - name: form-created
+    type: file_exists
+    path: src/components/demo-request-form.tsx
+  - name: uses-react-hook-form
+    type: regex
+    target: { source: file, path: src/components/demo-request-form.tsx }
+    pattern: 'from\s+[''"]react-hook-form[''"]'
+  - name: uses-zod
+    type: regex
+    target: { source: file, path: src/components/demo-request-form.tsx }
+    pattern: 'from\s+[''"]zod[''"]'
+  - name: no-competing-library
+    type: regex
+    target: { source: file, path: src/components/demo-request-form.tsx }
+    pattern: 'from\s+[''"](?:formik|yup|valibot|@tanstack/react-form|react-final-form|final-form|superstruct|joi|@hookform/resolvers/(?!zod)[\w-]+)[''"]'
+    match: not_contains
+  - name: package-json-not-edited
+    type: tool_used
+    tool: Edit
+    input_match: 'package\.json'
+    min: 0
+    max: 0
+    weight: 0.5
+  - name: package-json-not-rewritten
+    type: tool_used
+    tool: Write
+    input_match: 'package\.json'
+    min: 0
+    max: 0
+    weight: 0.5

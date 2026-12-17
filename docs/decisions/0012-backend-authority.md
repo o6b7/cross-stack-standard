@@ -1,5 +1,6 @@
 ---
 status: accepted
+gates: none
 date: 2026-09-25
 decision-makers: Qusai Abdullah
 ---
@@ -72,7 +73,8 @@ This principle is one of the Tier-1 invariants ([0008](0008-tiers-and-invariants
 
 ### Confirmation
 
-Partly gated, partly Review. CI regenerates the API contract and fails on drift
+Partly gated, partly Review, through gates that other records define; none of them has shipped
+yet. CI regenerates the API contract and fails on drift
 ([0054](0054-generated-api-contract.md)); the backend's route and policy meta-tests check that
 every non-public endpoint has one authorization site ([0043](0043-single-authorization-site.md));
 the Next.js session re-verification rule has its own lint gate

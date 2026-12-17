@@ -4,8 +4,10 @@
  * commands.
  *
  * Order:
- * 1. included hosts into their subdirectories, then the host's own files (`host.json` excluded);
- * 2. each layer in order: files, `rename`, `remove`, then `manifestOverlay`;
+ * 1. included hosts into their subdirectories, then the host's own files (`host.json` excluded),
+ *    then the kit files the host lists in `kit`, from the repository;
+ * 2. each layer in order: the kit paths it lists, its files, `rename`, `remove`, then
+ *    `manifestOverlay`;
  * 3. git hosts: `git init` and the initial commit; then every layer's `base/` in one commit and
  *    every layer's `head/` in one commit (when declared);
  * 4. `prepare` commands of included hosts (in their subdirectories), then of the host.
@@ -14,7 +16,7 @@
  */
 import fs from "node:fs";
 import path from "node:path";
-import { copyPath, copyTree, newCopyStats } from "./copy.mjs";
+import { copyFileFresh, copyPath, copyTree, newCopyStats } from "./copy.mjs";
 import { FIXTURE_FILE, layerSkipSet } from "./fixture-config.mjs";
 import { ScratchRepo } from "./git.mjs";
 import { HOST_FILE, placeholderValues } from "./host.mjs";
@@ -34,17 +36,19 @@ export const DEFAULT_COMMIT_MESSAGES = Object.freeze({
 });
 
 /**
- * Copy a host and the hosts it includes into `dest`.
+ * Copy a host and the hosts it includes into `dest`: each included host into its subdirectory,
+ * then the host's own files, then the kit files the host lists in `kit`.
  *
  * @param {import("./host.mjs").HostDefinition} host Host definition.
  * @param {string} dest Destination directory.
- * @param {{ stats: import("./copy.mjs").CopyStats, link?: (src: string, dest: string) => void }} options
- *   Statistics to update and an optional link function.
+ * @param {{ repoRoot: string, stats: import("./copy.mjs").CopyStats,
+ *   link?: (src: string, dest: string) => void }} options Repository root (where `kit.from` is
+ *   found), statistics to update and an optional link function.
  */
-export function copyHost(host, dest, { stats, link }) {
+export function copyHost(host, dest, { repoRoot, stats, link }) {
   for (const entry of host.include) {
     const target = resolveInside(dest, entry.into, `${host.label} include "${entry.into}"`);
-    copyHost(entry.host, target, { stats, link });
+    copyHost(entry.host, target, { repoRoot, stats, link });
   }
   copyTree(host.dir, dest, {
     hardlink: host.copy.hardlink,
@@ -54,6 +58,36 @@ export function copyHost(host, dest, { stats, link }) {
     stats,
     link,
   });
+  if (host.kit) copyKit(host.label, host.kit.from, host.kit.paths, dest, repoRoot, stats);
+}
+
+/**
+ * Copy kit files into a work directory. A kit directory merges into the directory of the same
+ * name; a kit file replaces the file at the same path.
+ *
+ * @param {string} label Host or layer label, for messages.
+ * @param {string} from Kit directory, relative to the repository root.
+ * @param {string[]} paths Paths inside the kit directory.
+ * @param {string} dest Destination directory.
+ * @param {string} repoRoot Repository root.
+ * @param {import("./copy.mjs").CopyStats} stats Statistics to update.
+ * @throws {Error} When a listed kit path does not exist.
+ */
+function copyKit(label, from, paths, dest, repoRoot, stats) {
+  const kitDir = path.join(repoRoot, ...from.split("/"));
+  for (const rel of paths) {
+    const src = path.join(kitDir, ...rel.split("/"));
+    let stat;
+    try {
+      stat = fs.statSync(src);
+    } catch (err) {
+      if (err.code !== "ENOENT") throw err;
+      throw new Error(`${label}: kit path "${from}/${rel}" does not exist`);
+    }
+    const target = path.join(dest, ...rel.split("/"));
+    if (stat.isDirectory()) copyTree(src, target, { stats });
+    else copyFileFresh(src, target, stats);
+  }
 }
 
 /**
@@ -83,17 +117,26 @@ export function applyManifestOverlay(workdir, overlay, label) {
 }
 
 /**
- * Apply a layer's files, renames, removals and manifest overlay.
+ * Apply a layer's kit paths, files, renames, removals and manifest overlay.
  *
  * @param {import("./fixture-config.mjs").Layer} layer Layer.
  * @param {string} workdir Work directory.
- * @param {import("./copy.mjs").CopyStats} stats Statistics to update.
+ * @param {{ host: import("./host.mjs").HostDefinition, repoRoot: string,
+ *   stats: import("./copy.mjs").CopyStats }} options The host whose kit directory the layer's
+ *   kit paths come from, the repository root and statistics to update.
+ * @throws {Error} When the layer lists kit paths and the host has no kit.
  */
-export function applyLayer(layer, workdir, stats) {
-  copyTree(layer.dir, workdir, { skip: layerSkipSet(layer), stats });
+export function applyLayer(layer, workdir, { host, repoRoot, stats }) {
   const config = layer.config;
-  if (!config) return;
   const where = `${layer.label}/${FIXTURE_FILE}`;
+  if (config && config.kit.length > 0) {
+    if (!host.kit) {
+      throw new Error(`${where}: kit needs a host with a kit, but host "${host.name}" has none`);
+    }
+    copyKit(where, host.kit.from, config.kit, workdir, repoRoot, stats);
+  }
+  copyTree(layer.dir, workdir, { skip: layerSkipSet(layer), stats });
+  if (!config) return;
   for (const [from, to] of Object.entries(config.rename)) {
     copyPath(
       resolveInside(layer.dir, from, `${where} rename source`),
@@ -191,8 +234,10 @@ export async function buildWorkdir(options) {
   const { host, layers, workdir, env, signal } = options;
   const stats = newCopyStats();
   fs.mkdirSync(workdir, { recursive: true });
-  copyHost(host, workdir, { stats, link: options.link });
-  for (const layer of layers) applyLayer(layer, workdir, stats);
+  copyHost(host, workdir, { repoRoot: options.repoRoot, stats, link: options.link });
+  for (const layer of layers) {
+    applyLayer(layer, workdir, { host, repoRoot: options.repoRoot, stats });
+  }
 
   const baseLayers = layers.filter((layer) => layer.config?.base);
   const headLayers = layers.filter((layer) => layer.config?.head);

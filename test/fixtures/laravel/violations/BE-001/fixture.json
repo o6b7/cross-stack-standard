@@ -1,0 +1,5 @@
+{
+  "$schema": "../../../../../schemas/fixture.schema.json",
+  "description": "app/Actions/CreateInvoice.php declares the App\\Actions namespace but not strict_types=1, so total('3', '250') would quietly become 750, and no allowlist entry names the file: the gate lists it.",
+  "hosts": ["laravel"]
+}

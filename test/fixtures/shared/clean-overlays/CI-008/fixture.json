@@ -1,0 +1,12 @@
+{
+  "$schema": "../../../../../schemas/fixture.schema.json",
+  "description": "The Laravel app as adoption leaves it, with the kit's quality workflows that the laravel host's prepare step copies into .github/workflows/: the laravel-quality job runs composer audit --locked --no-dev, and quality.yml calls it on every pull request.",
+  "hosts": [
+    "laravel"
+  ],
+  "manifestOverlay": {
+    "tracks": [
+      "laravel"
+    ]
+  }
+}

@@ -42,6 +42,7 @@ const HOST_KEYS = new Set([
   "setupTimeoutMs",
   "prepare",
   "copy",
+  "kit",
   "vars",
   "env",
   "timeoutMs",
@@ -49,6 +50,7 @@ const HOST_KEYS = new Set([
 ]);
 const GATE_KEYS = new Set(["argv", "cwd", "env", "stdin", "junit", "timeoutMs", "failExitCodes"]);
 const COPY_KEYS = new Set(["hardlink", "detach", "exclude"]);
+const KIT_KEYS = new Set(["from", "paths"]);
 
 /** Placeholders available before a work directory exists (host `setup`). */
 const STATIC_PLACEHOLDERS = ["hostDir", "repoRoot", "node"];
@@ -85,6 +87,9 @@ export class HostConfigError extends Error {
  * @property {number | null} setupTimeoutMs Timeout per setup command.
  * @property {ArgvTemplate[]} prepare Commands run in every work directory before the gate.
  * @property {{ hardlink: string[], detach: string[], exclude: string[] }} copy Copy strategy.
+ * @property {{ from: string, paths: string[] } | null} kit Kit files copied over the host's own
+ *   files: `paths` inside the repository directory `from`, so every run uses the files the kit
+ *   ships instead of a copy kept in the host.
  * @property {Record<string, string>} vars Host variables (templates over the static placeholders).
  * @property {Record<string, string>} env Environment templates for setup, prepare and gates.
  * @property {number | null} timeoutMs Default gate timeout for this host.
@@ -177,6 +182,19 @@ function validateCopy(label, value) {
     }
   }
   return { hardlink, detach, exclude };
+}
+
+function validateKit(label, value) {
+  if (value === undefined) return null;
+  if (!isObject(value)) fail(label, "kit must be an object");
+  checkKeys(label, "kit", value, KIT_KEYS);
+  if (!isSafeRelativePath(value.from)) {
+    fail(label, "kit.from must be a relative path from the repository root");
+  }
+  const paths = pathList(label, "kit.paths", value.paths, isSafeRelativePath);
+  if (paths.length === 0) fail(label, "kit.paths must name at least one path");
+  if (new Set(paths).size !== paths.length) fail(label, "kit.paths must not repeat a path");
+  return { from: value.from, paths };
 }
 
 function validateGates(label, value, allowed) {
@@ -298,6 +316,7 @@ export function validateHost(raw, { name, dir, label }) {
     setupTimeoutMs: positiveInt(label, "setupTimeoutMs", raw.setupTimeoutMs),
     prepare: commands("prepare", prepareAllowed),
     copy: validateCopy(label, raw.copy),
+    kit: validateKit(label, raw.kit),
     vars,
     env,
     timeoutMs: positiveInt(label, "timeoutMs", raw.timeoutMs),

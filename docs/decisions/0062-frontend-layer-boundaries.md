@@ -1,5 +1,6 @@
 ---
 status: accepted
+gates: planned
 date: 2026-09-25
 decision-makers: Qusai Abdullah
 ---
@@ -82,6 +83,10 @@ covers every boundary on the resolved graph and reports each violation once.
   ([0005](0005-explicit-exceptions.md)).
 
 ### Confirmation
+
+> **Gates: planned.** The rules this record governs stay REVIEW until their gates ship. A FORCED
+> or GUARDED label below is the level a rule reaches when its gate ships with its fixtures
+> ([0004](0004-fail-then-pass.md)).
 
 - dependency-cruiser rules over the resolved graph: feature surface only, shared layers import no
   features, nothing imports the route layer, no cycles, framework-free feature `lib/`. FORCED

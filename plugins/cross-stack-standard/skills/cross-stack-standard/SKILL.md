@@ -8,11 +8,17 @@ description: "Applies the Cross-Stack Standard, an enforceable engineering stand
 The Standard is a registry of rules. Each rule has an ID (`BE-`, `WEB-`, `MOB-`, `SEC-`, `I18N-`,
 `UI-`, `PROC-` or `CI-` and three digits), a track, a tier, an optional module and an honesty label.
 This skill tells you which rules apply to the project in front of you and how to work under them.
-Cite rules by ID; do not restate them from memory. Titles and current labels are in
-`${CLAUDE_PLUGIN_ROOT}/data/rules.json`; the full catalogue with rationale is the
-[rule index][rules], and every rule cites a decision record (ADR).
+Cite rules by ID; do not restate them from memory. Titles, current labels and Tier-1 invariant
+numbers are in `${CLAUDE_PLUGIN_ROOT}/data/rules.json`. For a rule's summary, adoption note, known
+evasions, configurable keys and decision record (ADR), run
+`node "${CLAUDE_PLUGIN_ROOT}/scripts/rules.mjs" show <ID>...`; it works offline. The
+[rule index][rules] has the same catalogue online.
 
-## Honesty labels and the 0.1.0 status
+A rule that names a configured value (a line limit, a coverage floor) reads it from the manifest
+once its key is in the schema. Until then use the default that `rules.mjs show` prints from the
+rule's summary, and ask the user when the summary states none.
+
+## Honesty labels and what is enforced
 
 - **FORCED**: a gate fails the build on every violation.
 - **GUARDED**: a gate fails the build on the direct form; the registry lists the known evasions.
@@ -20,18 +26,24 @@ Cite rules by ID; do not restate them from memory. Titles and current labels are
 
 A label is never ahead of its gate ([ADR 0002][0002]).
 
-In 0.1.0 the plugin ships its hooks, this skill, the user skills, the kit templates and the full
-registry, but most rules are REVIEW guidance: each records a planned gate and a target level, and
-the gates arrive in later 0.x releases. Therefore:
+The plugin ships its hooks, this skill, the user skills, the kit templates and the full registry.
+Most rules are still REVIEW guidance: each records a planned gate and a target level, and its gate
+arrives in a later 0.x release. The first gates on application code are the Laravel kit's, which
+`adopt` installs into a Laravel app; a web or mobile app has none yet. Therefore:
 
 - Apply every rule in scope, whatever its label.
 - Say a gate enforces a rule only when `enforcement` for that ID in
-  `${CLAUDE_PLUGIN_ROOT}/data/rules.json` is FORCED or GUARDED. Otherwise write "guidance (REVIEW)
-  in 0.1.0; gate planned".
-- What runs in 0.1.0: the hooks (session-start detection, format and lint feedback after each edit,
+  `${CLAUDE_PLUGIN_ROOT}/data/rules.json` is FORCED or GUARDED and the gate runs in this project:
+  a `hook` gate runs wherever the plugin is enabled, and a kit gate only in a project that has
+  it, which `node "${CLAUDE_PLUGIN_ROOT}/scripts/kit.mjs" status --root .` lists rule by rule.
+  Write "gated in the kit, not installed here" for a labelled gate the project lacks, "guidance
+  (REVIEW); gate planned" for a
+  REVIEW rule with a `gate` entry, and "guidance (REVIEW, checked in review by design)" when its
+  `gate` is null.
+- What runs today: the hooks (session-start detection, format and lint feedback after each edit,
   the `check:fast` Stop gate when the project has a manifest and defines that script, and a
-  confirmation prompt before gate files are edited or a gate-weakening command runs) plus whatever
-  checks the project itself defines.
+  confirmation prompt before gate files are edited, a gate-weakening command runs or a companion
+  takes a risky browser or Figma action) plus whatever checks the project itself defines.
 
 ## Step 0: standing
 
@@ -66,7 +78,7 @@ Do this before writing or changing application code ([ADR 0018][0018], [ADR 0009
    - its module, if it has one, is on;
    - its profile, if it has one, matches (Next.js-only rules carry `profiles: ["next"]`);
    - it is on by default. A rule with `defaultEnabled: false` waits for its per-rule switch, which
-     the 0.1.0 manifest does not offer yet; treat it as advice unless the user asks for it.
+     the manifest does not offer yet; treat it as advice unless the user asks for it.
 7. **Companions.** Use a companion plugin (caveman, impeccable, Figma MCP, Playwright MCP, Chrome DevTools MCP)
    only when the session-start status line, or
    `node "${CLAUDE_PLUGIN_ROOT}/scripts/companions.mjs" status --root . --data-dir "${CLAUDE_PLUGIN_DATA}"`,
@@ -88,6 +100,7 @@ Read the references for what is in scope:
 | Credentials, secrets, uploads, logging, supply chain        | [security.md](references/security.md)                                                                    |
 | Companion plugins, `design` or `browser-check`, UI checks   | [companions.md](references/companions.md); `/cross-stack-standard:playwright` for routine browser checks |
 | Adoption, upgrades, the manifest, CI and workflow templates | [adopting-and-upgrading.md](references/adopting-and-upgrading.md)                                        |
+| Subagents, delegation, which model runs a task              | [model-routing.md](references/model-routing.md)                                                          |
 
 ## Step 1: stack-first
 
@@ -118,13 +131,14 @@ tracks in scope. The installed library owns its concern ([ADR 0006][0006], [ADR 
 - Never add a library that competes with an installed one, test runners included (PROC-007). A
   concern under migration keeps the old library inside its declared legacy paths; new code imports
   only the winner (PROC-008).
-- A new runtime dependency lands with an ADR that names the alternatives considered (PROC-009).
+- Ask before adding a runtime dependency. In a Tier-2 project it lands with an ADR that names the
+  alternatives considered (PROC-009).
 - The Standard's gate tools are pre-exempted: Pest (it replaces the PHPUnit runner and runs existing
   PHPUnit classes, so it is not a second runner), Larastan, dependency-cruiser, knip, jscpd,
   lefthook, commitlint, gitleaks and the kit's vendored gate packages.
-- Record the table (PROC-005). In 0.1.0 the manifest's `stack` section accepts only
-  `competingGroups` and per-concern `deprecated` lists, so keep the full table in the pull request
-  description until the schema gains it.
+- A Tier-2 project records the table (PROC-005). The manifest's `stack` section accepts only
+  `competingGroups` and per-concern `deprecated` lists so far, so keep the full table in the pull
+  request description until the schema gains it.
 
 Details: [stack-first.md](references/stack-first.md).
 
@@ -134,7 +148,7 @@ Tier 1 applies to every adopting project ([ADR 0008][0008]). Invariants 5, 9 and
 module is on, and a rule that belongs to a module applies only with that module. Rule titles:
 [tiers-and-invariants.md](references/tiers-and-invariants.md).
 
-1. **Stack-first**: UI-005, PROC-005, PROC-006, PROC-007, PROC-008, PROC-009.
+1. **Stack-first**: UI-005, PROC-006, PROC-007, PROC-008.
 2. **Server authority**: SEC-003, SEC-004, SEC-005, SEC-034, SEC-058, PROC-010.
 3. **Credentials are short-lived, revocable and never script-readable**: SEC-010, SEC-011, SEC-036,
    SEC-038, SEC-046, SEC-049, SEC-050, SEC-052, SEC-053.
@@ -160,28 +174,37 @@ module is on, and a rule that belongs to a module applies only with that module.
 
 Tier 2 applies when the manifest declares `"tier": 2`. Its trigger is at least two of: the project
 is multi-tenant, more than one developer works on it, it is long-lived. When two hold and the
-manifest says `1`, say that declining Tier 2 needs a recorded reason (PROC-002). Tier 2 adds layer
-tables, file placement, service discipline, frontend patterns and a numbered ADR log (PROC-019): the
-tier-2 rules in each track reference.
+manifest says `1`, recommend Tier 2; the choice is the team's (PROC-002, which asks for a recorded
+reason, is off by default). Tier 2 adds layer tables, file placement, service discipline, frontend
+patterns, the stack table (PROC-005) and a numbered ADR log (PROC-019) with a record for each new
+runtime dependency (PROC-009): the tier-2 rules in each track reference.
 
 ## Working procedure
 
 Follow these steps on every change ([ADR 0014][0014]).
 
-1. **Name the rule.** State the pattern or rule ID you are following, in your plan and in the pull
-   request (PROC-020).
+1. **Name the rule.** State the pattern or rule ID you are following in your plan. Cite the same
+   IDs in the pull request when the project's template asks for them (PROC-028); requiring them in
+   every pull request is PROC-020, which is off by default.
 2. **Unknown territory.** When no rule covers the change, or a reference says to stop and ask: read
    the installed library's documentation, name two options with their trade-offs, stop and ask the
    user, then record the outcome as an ADR.
 3. **Self-check before claiming done** (PROC-021):
    - re-read the whole diff;
-   - run the project's check scripts: `check:fast`, and the full `check` when the change warrants it
-     (Composer and/or npm, per track); if the project defines neither, run the checks it has and say
-     which;
+   - run the project's check scripts (Composer and/or npm, per track): `check:fast`, and the full
+     `check` when the change touches more than one layer, a gate file, a migration or security
+     plumbing; if the project defines neither, run the checks it has and say which;
    - paste their real output verbatim;
    - never claim a check passed without running it; if one could not run, name it and say why.
 4. **Feedback loop.** Lint errors reported after an edit and a failing Stop gate come back to you
    (PROC-030, PROC-022). Fix the code; never weaken the gate.
+5. **Route by cost** ([ADR 0109][0109]). Deterministic work runs as a script or one inline
+   command (a single `git mv`). Read-heavy sweeps go to an Explore subagent, which the hook sets
+   to Haiku when the call names no model (in auto mode, name `model: "haiku"` yourself);
+   exact-spec bulk edits go to the `cross-stack-standard:mechanic` agent. A sweep that feeds a
+   security, tenancy or authorization decision, or must be exhaustive, names `model: "sonnet"` or
+   stronger, or runs inline. Keep planning, review and the self-check on your own model. Details:
+   [model-routing.md](references/model-routing.md).
 
 Details: [working-procedure.md](references/working-procedure.md).
 
@@ -221,7 +244,8 @@ One level deep; each lists its rules with registry titles, the sanctioned patter
 
 - Core: [stack-first.md](references/stack-first.md),
   [tiers-and-invariants.md](references/tiers-and-invariants.md),
-  [working-procedure.md](references/working-procedure.md).
+  [working-procedure.md](references/working-procedure.md),
+  [model-routing.md](references/model-routing.md).
 - Tracks: [laravel.md](references/laravel.md), [web.md](references/web.md),
   [mobile.md](references/mobile.md).
 - Modules: [api-contract.md](references/api-contract.md), [tenancy.md](references/tenancy.md),
@@ -243,3 +267,4 @@ One level deep; each lists its rules with registry titles, the sanctioned patter
 [0018]: https://github.com/o6b7/cross-stack-standard/blob/main/docs/decisions/0018-project-detection.md
 [0021]: https://github.com/o6b7/cross-stack-standard/blob/main/docs/decisions/0021-gate-file-protection.md
 [0023]: https://github.com/o6b7/cross-stack-standard/blob/main/docs/decisions/0023-adopter-manifest-and-upgrade.md
+[0109]: https://github.com/o6b7/cross-stack-standard/blob/main/docs/decisions/0109-model-routing.md

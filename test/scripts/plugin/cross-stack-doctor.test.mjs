@@ -34,6 +34,7 @@ const CHECK_IDS = [
   "rules-files",
   "plugin-enabled",
   "pre-commit",
+  "stop-gate",
   "php",
   "composer",
 ];
@@ -67,7 +68,11 @@ function healthyFiles(extra = {}) {
     "CLAUDE.md": `# Project\n\n${block()}\n`,
     ".claude/rules/web.md": "---\npaths: src/**/*.ts\n---\n\n# Web rules\n",
     ".claude/settings.json": teamSettings(),
-    "package.json": { name: "web", dependencies: { next: "16.3.6", react: "19.2.8" } },
+    "package.json": {
+      name: "web",
+      scripts: { "check:fast": "eslint ." },
+      dependencies: { next: "16.3.6", react: "19.2.8" },
+    },
     ...extra,
   };
 }
@@ -130,7 +135,7 @@ describe("runDoctor", () => {
     assert.equal(report.ok, true);
     assert.equal(byId(report, "php").status, "skip");
     assert.equal(byId(report, "pre-commit").status, "skip");
-    assert.match(report.summary, /^doctor: 0 failed, 0 warnings, 8 passed, 3 skipped$/);
+    assert.match(report.summary, /^doctor: 0 failed, 0 warnings, 9 passed, 3 skipped$/);
   });
 
   test("runs only local version queries, never an install", (t) => {
@@ -497,6 +502,74 @@ describe("pre-commit", () => {
   });
 });
 
+describe("stop-gate", () => {
+  const laravelIn = (dir, composer) => ({
+    ".cross-stack/standard.json": manifest({
+      tracks: ["laravel"],
+      ...(dir === "." ? {} : { trackRoots: { laravel: dir } }),
+    }),
+    [`${dir === "." ? "" : `${dir}/`}composer.json`]: composer,
+  });
+  const kitScripts = {
+    require: { "laravel/framework": "^13.0" },
+    scripts: { "check:fast": ["@lint", "@analyse", "@standard"] },
+  };
+
+  test("names the script the gate runs, in the track's directory", (t) => {
+    const web = byId(doctor(project(t, healthyFiles())), "stop-gate");
+    assert.equal(web.status, "ok");
+    assert.equal(web.message, "the Stop gate runs npm run check:fast");
+    assert.equal(web.rule, "PROC-022");
+    const root = byId(doctor(project(t, laravelIn(".", kitScripts))), "stop-gate");
+    assert.equal(root.message, "the Stop gate runs composer run-script check:fast");
+    const nested = byId(doctor(project(t, laravelIn("api", kitScripts))), "stop-gate");
+    assert.equal(nested.message, "the Stop gate runs composer run-script check:fast in api");
+  });
+
+  test("warns when no track defines the script, and says a turn ends unchecked", (t) => {
+    const bare = { require: { "laravel/framework": "^13.0" }, scripts: { test: "pest" } };
+    const check = byId(doctor(project(t, laravelIn("api", bare))), "stop-gate");
+    assert.equal(check.status, "warn");
+    assert.match(check.message, /^no check:fast script in api: the Stop gate has nothing to run/);
+    assert.match(check.message, /a turn ends unchecked/);
+    for (const empty of ["", [], ["@lint", ""], 7]) {
+      const composer = { ...bare, scripts: { "check:fast": empty } };
+      const status = byId(doctor(project(t, laravelIn(".", composer))), "stop-gate").status;
+      assert.equal(status, "warn", JSON.stringify(empty));
+    }
+  });
+
+  test("follows hooks.stop.command, and warns when the gate is switched off", (t) => {
+    const files = laravelIn(".", {
+      require: { "laravel/framework": "^13.0" },
+      scripts: { verify: "pint --test" },
+    });
+    const named = { ...files };
+    named[".cross-stack/standard.json"] = manifest({
+      tracks: ["laravel"],
+      hooks: { stop: { command: "verify" } },
+    });
+    assert.equal(
+      byId(doctor(project(t, named)), "stop-gate").message,
+      "the Stop gate runs composer run-script verify",
+    );
+    assert.match(byId(doctor(project(t, files)), "stop-gate").message, /^no check:fast script/);
+    const off = { ...files };
+    off[".cross-stack/standard.json"] = manifest({
+      tracks: ["laravel"],
+      hooks: { stop: { enabled: false } },
+    });
+    const check = byId(doctor(project(t, off)), "stop-gate");
+    assert.equal(check.status, "warn");
+    assert.match(check.message, /hooks\.stop\.enabled is false/);
+  });
+
+  test("is skipped without a manifest", (t) => {
+    const check = byId(doctor(project(t, { "package.json": { name: "x" } })), "stop-gate");
+    assert.equal(check.status, "skip");
+  });
+});
+
 describe("php and composer", () => {
   // A Laravel-only project: the manifest must cover every detected stack, so no web package.
   const laravel = () =>
@@ -504,7 +577,10 @@ describe("php and composer", () => {
       ".cross-stack/standard.json": manifest({ tracks: ["laravel"] }),
       ".claude/rules/laravel.md": "# Laravel rules\n",
       "package.json": { name: "api", private: true },
-      "composer.json": { require: { "laravel/framework": "^13.0" } },
+      "composer.json": {
+        require: { "laravel/framework": "^13.0" },
+        scripts: { "check:fast": ["@lint", "@analyse"] },
+      },
     });
 
   test("report versions for the laravel track", (t) => {

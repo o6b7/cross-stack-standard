@@ -1,5 +1,6 @@
 ---
 status: accepted
+gates: planned
 date: 2026-09-25
 decision-makers: Qusai Abdullah
 ---
@@ -87,6 +88,10 @@ include a right-to-left locale.
 - Bad, because stylesheets outside JavaScript and TypeScript files are not linted.
 
 ### Confirmation
+
+> **Gates: planned.** The rules this record governs stay REVIEW until their gates ship. A FORCED
+> or GUARDED label below is the level a rule reaches when its gate ships with its fixtures
+> ([0004](0004-fail-then-pass.md)).
 
 - `cross-stack/no-physical-direction` fails violation fixtures for each utility family, each
   prefix form, the deprecated inset names, inline-style keys and values, and mobile style objects.

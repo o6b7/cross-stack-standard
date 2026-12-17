@@ -1,0 +1,67 @@
+{
+  "name": "o6b7/cross-stack-standard-laravel",
+  "description": "Helpers for the Cross-Stack Standard's Pest gates and its PHPStan extension, for Laravel JSON APIs.",
+  "type": "library",
+  "license": "MIT",
+  "keywords": [
+    "laravel",
+    "pest",
+    "phpstan",
+    "architecture",
+    "standard"
+  ],
+  "homepage": "https://github.com/o6b7/cross-stack-standard",
+  "authors": [
+    {
+      "name": "Qusai Abdullah",
+      "email": "qusaii.abdullah@gmail.com",
+      "homepage": "https://github.com/o6b7"
+    }
+  ],
+  "support": {
+    "issues": "https://github.com/o6b7/cross-stack-standard/issues",
+    "source": "https://github.com/o6b7/cross-stack-standard/tree/main/packages/laravel"
+  },
+  "require": {
+    "php": "^8.3",
+    "nikic/php-parser": "^5.0"
+  },
+  "require-dev": {
+    "laravel/pint": "^1.27",
+    "pestphp/pest": "^5.3",
+    "phpstan/phpstan": "^2.3"
+  },
+  "autoload": {
+    "psr-4": {
+      "CrossStackStandard\\Laravel\\": "src/"
+    }
+  },
+  "autoload-dev": {
+    "classmap": [
+      "tests/PHPStan/data"
+    ]
+  },
+  "extra": {
+    "phpstan": {
+      "includes": [
+        "extension.neon"
+      ]
+    }
+  },
+  "scripts": {
+    "analyse": "phpstan analyse --no-progress --memory-limit=1G",
+    "lint": "pint --test",
+    "test": "pest"
+  },
+  "config": {
+    "allow-plugins": {
+      "pestphp/pest-plugin": true
+    },
+    "platform": {
+      "php": "8.4.1"
+    },
+    "sort-packages": true
+  },
+  "minimum-stability": "stable",
+  "prefer-stable": true
+}

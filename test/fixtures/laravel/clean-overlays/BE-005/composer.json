@@ -1,0 +1,11 @@
+{
+  "name": "acme/invoices",
+  "type": "project",
+  "require": {
+    "php": "^8.4",
+    "laravel/framework": "^13.0"
+  },
+  "require-dev": {
+    "larastan/larastan": "^3.0"
+  }
+}

@@ -79,11 +79,12 @@ prefixes.
 ### Next.js web app
 
 ```sh
-npx create-next-app@16.3.8 web --ts --eslint --tailwind --app --src-dir --import-alias "@/*" --use-npm --disable-git --yes
+npx create-next-app@16.4.6 web --ts --eslint --tailwind --app --src-dir --import-alias "@/*" --use-npm --disable-git --yes
 ```
 
 - `--yes` applies saved preferences before the defaults, so every option is passed explicitly.
-- It writes `AGENTS.md` and a `CLAUDE.md` that imports it; adoption merges into them.
+- It writes `AGENTS.md` but no `CLAUDE.md` (create-next-app 16.4 stopped writing one); adoption
+  creates `CLAUDE.md` with `@AGENTS.md` and the Standard's block.
 - `--disable-git` leaves version control to the project root (Step 4).
 
 ### Expo mobile app
@@ -116,6 +117,8 @@ user's answers.
 List each track with its directory and generator version, the commands that ran with their real
 result, anything that needs the user's attention (the `HasApiTokens` note, the Expo plugin entry,
 the Boost instructions in the Laravel agent files), and then the adoption report. State plainly
-that in 0.1.0 the Standard's rules are REVIEW guidance with planned gates: the new project's only
-automated checks are the ones its generators set up and the project tool's own checks, until the
-Standard's gates ship in later 0.x releases.
+what is enforced, as the adoption report does: the rules the plugin's hooks enforce (PROC-013,
+PROC-022, PROC-026, PROC-030, SEC-074, SEC-075), the Laravel kit's gates that `kit.mjs status`
+lists as `ok` for a `laravel` track, and every other rule as REVIEW guidance. A web or mobile
+app's only automated checks on its code are the ones its generator set up, until the kit has gate
+files for its track.

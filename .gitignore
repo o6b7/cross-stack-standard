@@ -31,3 +31,6 @@ CLAUDE.local.md
 *.zip
 .DS_Store
 *.log
+
+# Eval results (evals/run.sh): local reports, never committed
+evals/results/

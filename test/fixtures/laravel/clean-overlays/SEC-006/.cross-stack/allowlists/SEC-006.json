@@ -1,0 +1,11 @@
+{
+  "rule": "SEC-006",
+  "entries": [
+    {
+      "match": "POST api/v1/webhooks/payments",
+      "reason": "The payment provider signs each call and retries after a 429; a limit sized to its bursts comes with the next provider contract.",
+      "expires": "2999-12-31",
+      "owner": "maintainers"
+    }
+  ]
+}

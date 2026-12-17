@@ -1,5 +1,6 @@
 ---
 status: accepted
+gates: planned
 date: 2026-09-25
 decision-makers: Qusai Abdullah
 ---
@@ -71,6 +72,10 @@ dependencies explicit, and lets the Standard ship its gates without special plea
   library groups, and a library outside it passes.
 
 ### Confirmation
+
+> **Gates: planned.** The rules this record governs stay REVIEW until their gates ship. A FORCED
+> or GUARDED label below is the level a rule reaches when its gate ships with its fixtures
+> ([0004](0004-fail-then-pass.md)).
 
 Three script gates are planned in the registry: the table check (every named package is installed),
 the competing-library check over the curated catalogue, and a check that a pull request adding a

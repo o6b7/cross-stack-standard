@@ -1,5 +1,6 @@
 ---
 status: accepted
+gates: partial
 date: 2026-09-26
 decision-makers: Qusai Abdullah
 ---
@@ -76,11 +77,13 @@ leaving every tool the user's choice.
   `not-installed`, `disabled` or `unpinned`, plus any duplicate copy. The SessionStart hook reports
   it at startup, `companions.mjs status` on demand. A companion's first tool call is its health
   check: PostToolUse records success, PostToolUseFailure records the failure.
-- **Before each call, failing closed.** Only an explicit `true` in the consent record permits a
-  companion: `false`, a missing or invalid value, or a missing or unreadable manifest deny its MCP
-  tools, its skills (the Skill tool) and its shell installs and enables. The PreToolUse hook asks
-  before a call to a copy not at its pin, disabled, or beside another copy, including hand copies
-  in `~/.claude/skills` and `~/.claude/agents`. The core skill uses a
+- **Before each call, failing closed.** In a project with a manifest, only an explicit `true` in
+  the consent record permits a companion: `false`, a missing or invalid value, or an unreadable
+  manifest deny its MCP tools, its skills (the Skill tool) and its shell installs and enables. The
+  PreToolUse hook asks before a call to a copy not at its pin, disabled, or beside another copy,
+  including hand copies in `~/.claude/skills` and `~/.claude/agents`. A project without a manifest
+  has no consent record, so these checks do not apply there and a user-scope install leaves the
+  user's own copies usable; the least-privilege asks below apply in every project. The core skill uses a
   companion only when its state is `ready` or `unverified`, and only when the task needs it; the
   companions' skills and MCP tools load on demand.
 - **Least privilege.** The PreToolUse hook asks before the browser companion opens a page whose
@@ -104,7 +107,9 @@ leaving every tool the user's choice.
 - **caveman stays off until asked.** Without its hooks, caveman is on only after the user types
   `/caveman`. The Standard's UserPromptSubmit hook adds a reminder in plan mode that pauses it for
   the turn, because a plan is a conversation that needs complete prose, and caveman never shortens
-  pasted check output (PROC-021).
+  pasted check output (PROC-021). The reminder comes only when a copy of caveman is installed and
+  enabled, from the pin, another commit, another marketplace or by hand; consent does not decide
+  it, since a copy installed for the user answers `/caveman` in every project (added 2026-11-22).
 - **Rules.** SEC-074 and SEC-075 are GUARDED by the PreToolUse gates; UI-013 and UI-021 apply when
   their module is on; UI-022 and SEC-073 keep the planned project-tool doctor checks of the pins;
   SEC-048 keeps browser tooling on test accounts.
@@ -124,6 +129,9 @@ leaving every tool the user's choice.
 - Bad, because an existing copy from another marketplace stays installed until the user disables it.
 
 ### Confirmation
+
+> **Gates: partial.** Some rules this record governs have shipped gates; the rest stay REVIEW
+> until theirs ship. The [rule catalog](../rules/README.md) gives each rule's current label.
 
 - `test/hooks/companions.test.mjs`: the consent flow (only approved companions installed, every
   one answered once, no second install, duplicates offered for disabling), each status and health

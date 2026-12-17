@@ -1,5 +1,6 @@
 ---
 status: accepted
+gates: planned
 date: 2026-09-25
 decision-makers: Qusai Abdullah
 ---
@@ -75,6 +76,10 @@ sibling-subdomain requests without token plumbing, and a lint gate makes the che
 - Bad, because deployments must configure the ingress correctly, which no gate can see.
 
 ### Confirmation
+
+> **Gates: planned.** The rules this record governs stay REVIEW until their gates ship. A FORCED
+> or GUARDED label below is the level a rule reaches when its gate ships with its fixtures
+> ([0004](0004-fail-then-pass.md)).
 
 - Unit tests of `assertSameOrigin` cover `same-origin`, `same-site` and `cross-site` fetch
   metadata, an exact match, a sibling subdomain, a missing Origin and `Origin: null`. FORCED for

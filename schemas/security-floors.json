@@ -1,0 +1,7 @@
+{
+  "$comment": "The lowest patched release of each Next.js major line the Standard supports, from the framework's own advisories and security releases (ADR 0071). The Standard supports 16.x only (ADR 0072), so a release of an older line fails the check. Raise a floor in one chore(deps) pull request that also updates docs/maintainers/verified-versions.md with the advisory links. scripts/build-plugin-data.mjs copies this file to the plugin's data/ and embeds it in the kit's project tool, whose check-next-floor reads it.",
+  "checked": "2026-11-12",
+  "next": {
+    "16": "16.4.5"
+  }
+}

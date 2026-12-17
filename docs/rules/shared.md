@@ -4,7 +4,7 @@
 
 Rules that apply to every project, whatever its tracks: the project configuration, stack choices, exceptions, the agent hooks and CI.
 
-50 rules: 0 FORCED, 6 GUARDED, 44 REVIEW; 30 awaiting promotion to a gated level. Target levels: 2 FORCED, 34 GUARDED, 14 REVIEW. Back to the [rule index](README.md).
+50 rules: 1 FORCED, 8 GUARDED, 41 REVIEW; 27 awaiting promotion to a gated level. Target levels: 1 FORCED, 35 GUARDED, 14 REVIEW. Back to the [rule index](README.md).
 
 | ID | Title | Tier | Enforcement | Target |
 | --- | --- | --- | --- | --- |
@@ -21,19 +21,19 @@ Rules that apply to every project, whatever its tracks: the project configuratio
 | [I18N-041](#i18n-041) | Name in place any shortcut that is safe only while a locale cannot reach that screen | 2 | REVIEW | REVIEW |
 | [UI-021](#ui-021) | Run impeccable's audit, critique and polish commands on UI changes before calling them done | 2 | REVIEW | REVIEW |
 | [UI-022](#ui-022) | Install impeccable only from the pinned companion plugin, without its hooks | 2 | REVIEW | GUARDED |
-| [PROC-001](#proc-001) | Declare tracks, tier and modules in a schema-valid manifest that covers every detected stack | 1 | REVIEW | FORCED |
+| [PROC-001](#proc-001) | Declare tracks, tier and modules in a schema-valid manifest that covers every detected stack | 1 | GUARDED | GUARDED |
 | [PROC-002](#proc-002) | Declare Tier 2 when at least two tier triggers hold, or record why it is declined | 1 | REVIEW | GUARDED |
 | [PROC-003](#proc-003) | Install each declared track and module as a complete unit, and leave no substrate of the others | 1 | REVIEW | GUARDED |
 | [PROC-004](#proc-004) | Enable the Standard's plugin in the repository's committed .claude/settings.json | 2 | REVIEW | GUARDED |
-| [PROC-005](#proc-005) | Record the stack table in the manifest, every concern filled and every named package installed | 1 | REVIEW | GUARDED |
+| [PROC-005](#proc-005) | Record the stack table in the manifest, every concern filled and every named package installed | 2 | REVIEW | GUARDED |
 | [PROC-006](#proc-006) | Prefer the installed library's idiomatic API, then its escape hatch, and explain hand-written code | 1 | REVIEW | REVIEW |
 | [PROC-007](#proc-007) | Install at most one library per concern, test runners included | 1 | REVIEW | GUARDED |
-| [PROC-009](#proc-009) | Land each new runtime dependency with an ADR that names the alternatives considered | 1 | REVIEW | GUARDED |
+| [PROC-009](#proc-009) | Land each new runtime dependency with an ADR that names the alternatives considered | 2 | REVIEW | GUARDED |
 | [PROC-010](#proc-010) | Keep business rules on the backend, and name and test the source of any deliberate client mirror | 1 | REVIEW | REVIEW |
 | [PROC-011](#proc-011) | Keep copied gate files equal to the adopted templates, except inside declared configuration regions | 1 | REVIEW | GUARDED |
 | [PROC-012](#proc-012) | Never delete or weaken a gate to get green; fix the code, record a dated exception or a waiver | 1 | REVIEW | REVIEW |
 | [PROC-013](#proc-013) | Ask the user before an agent edits gate files, baselines, allowlists or CI workflows | 1 | GUARDED | GUARDED |
-| [PROC-014](#proc-014) | Give every allowlist entry a reason and an expiry date, and fail CI once the date has passed | 1 | REVIEW | FORCED |
+| [PROC-014](#proc-014) | Give every allowlist entry a reason and an expiry date, and fail CI once the date has passed | 1 | FORCED | FORCED |
 | [PROC-017](#proc-017) | Trust a gate only after seeing it fail on a minimal violation and pass on clean code | 1 | REVIEW | REVIEW |
 | [PROC-018](#proc-018) | Keep every enabled gate with a shipped probe failing on that probe after adopting or upgrading | 1 | REVIEW | GUARDED |
 | [PROC-019](#proc-019) | Keep a numbered ADR log in the configured decisions directory in a Tier-2 project | 2 | REVIEW | GUARDED |
@@ -49,7 +49,7 @@ Rules that apply to every project, whatever its tracks: the project configuratio
 | [PROC-034](#proc-034) | Never let the jscpd duplication baseline grow | 1 | REVIEW | GUARDED |
 | [CI-006](#ci-006) | Regenerate the client API types from the exported contract in CI and fail on any diff | 1 | REVIEW | GUARDED |
 | [CI-007](#ci-007) | Pin the backend's published OpenAPI artifact in a standalone client and fail CI on type drift | 1 | REVIEW | GUARDED |
-| [CI-008](#ci-008) | Audit production dependencies for known vulnerabilities in every quality job | 1 | REVIEW | GUARDED |
+| [CI-008](#ci-008) | Audit production dependencies for known vulnerabilities in every quality job | 1 | GUARDED | GUARDED |
 | [CI-009](#ci-009) | Run every member of each track's check script as its own named CI step | 1 | REVIEW | GUARDED |
 | [CI-011](#ci-011) | Make every build, deploy or release job depend on the quality job | 1 | REVIEW | GUARDED |
 | [CI-012](#ci-012) | Reuse one quality workflow per track instead of copying its steps | 2 | REVIEW | GUARDED |
@@ -207,7 +207,7 @@ Known evasions:
 
 **Ask before browser companions leave development hosts or run unsafe actions.**
 
-On every browser MCP action the PreToolUse hook asks unless the explicit URL opened, or the session's known current page, is http(s) on a local or browserHosts host; back navigation, page scripts, Playwright server-side code, uploads, request details and unknown tools always ask, and every call is denied without an explicit true in the consent record.
+On every browser MCP action the PreToolUse hook asks unless the explicit URL opened, or the session's known current page, is http(s) on a local or browserHosts host; back navigation, page scripts, Playwright server-side code, uploads, request details and unknown tools always ask, and in a project with a manifest every call is denied without an explicit true in the consent record.
 
 | Property | Value |
 | --- | --- |
@@ -369,22 +369,26 @@ Known evasions:
 
 **Declare tracks, tier and modules in a schema-valid manifest that covers every detected stack.**
 
-The project records its tracks, tier, modules and locales in .cross-stack/standard.json, which validates against the published schema and names a track root under trackRoots for every Laravel, web or mobile manifest in the repository.
+The project records its tracks, tier, modules and locales in .cross-stack/standard.json, which check-standard-config validates against the published schema; it requires a track root under trackRoots for every Laravel, web or mobile manifest its search finds, and fails when that search stops early.
 
 | Property | Value |
 | --- | --- |
-| Enforcement | REVIEW |
-| Target enforcement | FORCED |
-| Gate | planned — script: `check-standard-config` / `schema` |
+| Enforcement | GUARDED |
+| Target enforcement | GUARDED |
+| Gate | script: `check-standard-config` / `schema` |
 | Tier | 1 — invariant 7: The project is declared and green |
 | Module | core |
 | Profiles | n/a |
 | Enabled by default | yes |
-| Configurable | `trackRoots.<track>` (planned) |
+| Configurable | `trackRoots.laravel`, `trackRoots.web`, `trackRoots.mobile` |
 | Decision | [ADR 0023](../decisions/0023-adopter-manifest-and-upgrade.md) |
 | Since | 0.1.0 |
-| Violation fixture | planned — `test/fixtures/shared/violations/PROC-001/` |
+| Violation fixture | `test/fixtures/shared/violations/PROC-001/` |
 | Adoption | Nothing needed: adopt writes the manifest with a track root for every detected manifest, so the check passes from the first run. |
+
+Known evasions:
+
+- a Laravel, web or mobile manifest more than four directory levels below the project root, or under a dependency, build or dot directory, which the search skips
 
 ## PROC-002
 
@@ -400,12 +404,12 @@ When at least two of the declared tier triggers hold (multi-tenant, more than on
 | Tier | 1 — invariant 7: The project is declared and green |
 | Module | core |
 | Profiles | n/a |
-| Enabled by default | yes |
-| Configurable | `rules.PROC-002.triggers` (planned), `decisions.<name>` (planned) |
+| Enabled by default | no (opt-in) |
+| Configurable | `rules.PROC-002.enabled` (planned), `rules.PROC-002.triggers` (planned), `decisions.<name>` (planned) |
 | Decision | [ADR 0008](../decisions/0008-tiers-and-invariants.md) |
 | Since | 0.1.0 |
 | Violation fixture | planned — `test/fixtures/shared/violations/PROC-002/` |
-| Adoption | Nothing needed: adopt asks for the triggers and records tier 2, or writes the decision record that declines it and references it from the manifest. |
+| Adoption | Opt-in: a project that turns it on with rules.PROC-002.enabled declares its triggers, then records tier 2 or the decision record that declines it. |
 
 Known evasions:
 
@@ -475,7 +479,7 @@ The manifest's stack section names the installed library for each configured con
 | Enforcement | REVIEW |
 | Target enforcement | GUARDED |
 | Gate | planned — script: `check-standard-config` / `stack-table` |
-| Tier | 1 — invariant 1: Stack-first |
+| Tier | 2 |
 | Module | core |
 | Profiles | n/a |
 | Enabled by default | yes |
@@ -548,7 +552,7 @@ Each package added to the production dependencies of a package.json or composer.
 | Enforcement | REVIEW |
 | Target enforcement | GUARDED |
 | Gate | planned — script: `check-new-deps-adr` |
-| Tier | 1 — invariant 1: Stack-first |
+| Tier | 2 |
 | Module | core |
 | Profiles | n/a |
 | Enabled by default | yes |
@@ -665,9 +669,9 @@ Entries in .cross-stack/allowlists/ validate against a schema that requires a no
 
 | Property | Value |
 | --- | --- |
-| Enforcement | REVIEW |
+| Enforcement | FORCED |
 | Target enforcement | FORCED |
-| Gate | planned — script: `check-allowlists` |
+| Gate | script: `check-allowlists` |
 | Tier | 1 — invariant 8: Gates are never weakened |
 | Module | core |
 | Profiles | n/a |
@@ -675,7 +679,7 @@ Entries in .cross-stack/allowlists/ validate against a schema that requires a no
 | Configurable | `allowlistsDir`, `allowlistMaxDays` |
 | Decision | [ADR 0005](../decisions/0005-explicit-exceptions.md) |
 | Since | 0.1.0 |
-| Violation fixture | planned — `test/fixtures/shared/violations/PROC-014/` |
+| Violation fixture | `test/fixtures/shared/violations/PROC-014/` |
 | Adoption | Allowlist: adopt writes an entry with a reason and an expiry date inside allowlistMaxDays for each existing exception that a gate without a native baseline reports. |
 
 ## PROC-017
@@ -821,7 +825,7 @@ Known evasions:
 
 - the stop gate is turned off in the project config or with CROSS_STACK_STANDARD_STOP_GATE=0
 - a check that runs past the time budget fails open
-- the loop guard lets the next stop through when nothing changed since a blocked one
+- a stop goes through when nothing changed since the gate last blocked one: silently while Claude continues after the block, with a notice on a later turn
 - a project without a manifest or a check:fast script is skipped
 - a script whose tool (npm, Composer or PHP) is not installed is skipped with a notice
 - the project opts out or switches the hooks off (the opt-out line, "disabled": true in the manifest, CROSS_STACK_STANDARD_DISABLE, or the plugin disabled in Claude Code settings), or Node.js is missing, so no hook runs
@@ -950,7 +954,7 @@ Known evasions:
 
 **Report lint errors in a file back to the agent right after it edits the file.**
 
-After an agent edits or writes a file, the project's installed formatter formats it and file-scoped ESLint runs from the track root within a time budget, and lint errors go back to the agent as file:line rule message lines, so they are fixed while the file is still in context.
+After an agent edits or writes a file, the installed formatter formats it and file-scoped ESLint runs from the track root within a time budget. Errors on the lines the edit wrote, and parse errors anywhere, go back to the agent as file:line rule message lines while the file is in context; errors on other lines and warnings go back as one line that does not block.
 
 | Property | Value |
 | --- | --- |
@@ -965,14 +969,16 @@ After an agent edits or writes a file, the project's installed formatter formats
 | Decision | [ADR 0020](../decisions/0020-feedback-hooks.md) |
 | Since | 0.1.0 |
 | Violation fixture | `test/fixtures/shared/violations/PROC-030/` |
-| Adoption | Nothing needed: the hook only reports, and a project without a formatter or ESLint installed is skipped. |
+| Adoption | Nothing needed: adopt writes the manifest the hooks require before they run a project's own tools; the hook only reports, and a project without a formatter or ESLint installed is skipped. |
 
 Known evasions:
 
 - the hook cannot undo or block the edit, so reported errors remain until the agent fixes them or the Stop gate runs
+- a project without .cross-stack/standard.json gets no lint feedback, because the hooks run a project's own tools only once it is adopted
 - a formatter or linter that is not installed is skipped silently
 - a linter that crashes or rejects its configuration leaves a notice for the user instead of feedback
 - a run past the time budget fails open
+- an error the edit causes on a line it did not write, such as an import it left unused, is reported in the line that does not block
 - a file changed through a shell command rather than an edit tool is not checked
 - PHP files get lint feedback only when hooks.postToolUse.phpstan is true
 - the project opts out or switches the hooks off (the opt-out line, "disabled": true in the manifest, CROSS_STACK_STANDARD_DISABLE, or the plugin disabled in Claude Code settings), or Node.js is missing, so no hook runs
@@ -1059,27 +1065,29 @@ Known evasions:
 
 **Audit production dependencies for known vulnerabilities in every quality job.**
 
-A workflow check requires each declared track's quality job to run a blocking production-only audit at high severity (composer audit --locked --no-dev, npm audit --omit=dev --audit-level=high or the lockfile's equivalent) without continue-on-error, in CI only because audits need the network.
+A workflow check requires the Laravel quality job to run composer audit --locked as a step of its own, with nothing that changes its exit code, lockfile or whether it runs, in a workflow every pull request reaches; web and mobile quality jobs join when their kits ship workflows. The audit runs in CI only, because it needs the network.
 
 | Property | Value |
 | --- | --- |
-| Enforcement | REVIEW |
+| Enforcement | GUARDED |
 | Target enforcement | GUARDED |
-| Gate | planned — script: `check-workflows` / `quality-audit` |
+| Gate | script: `check-workflows` / `quality-audit` |
 | Tier | 1 — invariant 6: Secrets and the supply chain are protected |
 | Module | core |
 | Profiles | n/a |
 | Enabled by default | yes |
-| Configurable | `rules.CI-009.qualityJob` (planned) |
+| Configurable | — |
 | Decision | [ADR 0084](../decisions/0084-secret-scanning-and-dependency-audits.md) |
 | Since | 0.1.0 |
-| Violation fixture | planned — `test/fixtures/shared/violations/CI-008/` |
+| Violation fixture | `test/fixtures/shared/violations/CI-008/` |
 | Adoption | Allowlist: a finding that cannot be fixed yet becomes a dated, reasoned exception, never a lowered threshold. |
 
 Known evasions:
 
 - the threshold lowered through package-manager configuration the check does not read, such as an audit level in .npmrc
 - a finding silenced through the package manager's own ignore settings instead of a dated exception
+- an earlier step of the quality job, or its default working directory, that changes which lockfile the audit reads or the environment it runs in
+- a branches or paths filter on the pull request trigger that leaves a change out
 
 ## CI-009
 

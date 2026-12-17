@@ -1,5 +1,6 @@
 ---
 status: accepted
+gates: planned
 date: 2026-09-25
 decision-makers: Qusai Abdullah
 ---
@@ -39,7 +40,9 @@ because it is the only option whose template has explicit places for rejected op
 
 - **Format.** Records follow the MADR 4.0.0 template: YAML front matter (`status`, `date`,
   `decision-makers`), then Context and Problem Statement, Considered Options, Decision Outcome
-  with Consequences and Confirmation, and the optional sections where they help.
+  with Consequences and Confirmation, and the optional sections where they help. The front matter
+  also carries `gates`, which says whether the gates of the record's rules have shipped (see the
+  [index](README.md)).
 - **Files.** `docs/decisions/NNNN-title-with-dashes.md`: a four-digit number, lowercase, dashes.
 - **Stable numbers.** A number is never reused. The status is `proposed`, `accepted`,
   `rejected`, `deprecated` or `superseded by NNNN`. A replaced record keeps its number and file,
@@ -67,11 +70,17 @@ because it is the only option whose template has explicit places for rejected op
 
 ### Confirmation
 
+> **Gates: planned.** The rules this record governs stay REVIEW until their gates ship. A FORCED
+> or GUARDED label below is the level a rule reaches when its gate ships with its fixtures
+> ([0004](0004-fail-then-pass.md)).
+
 `node scripts/check-registry.mjs` runs in CI. The registry schema makes `decision` required on
-every rule. A FORCED or GUARDED rule whose number has no `docs/decisions/NNNN-*.md`, or has two
-files with that number, fails the check; a REVIEW rule gets a warning, so it can land before its
-record exists but cannot be promoted without one. The shape of each record (front matter, sections,
-never reusing a number) is checked in review; markdownlint checks only the Markdown.
+every rule. A rule whose number has no `docs/decisions/NNNN-*.md`, has two files with that number,
+or names a rejected, deprecated or superseded record fails the check; a FORCED or GUARDED rule that
+cites a proposed record gets a warning. `node scripts/check-decisions.mjs` fails when a record's
+`gates` value, its Confirmation note or the index disagrees with the registry. The rest of each
+record's shape (sections, never reusing a number) is checked in review; markdownlint checks only
+the Markdown.
 
 ## Pros and Cons of the Options
 

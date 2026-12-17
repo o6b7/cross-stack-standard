@@ -129,6 +129,8 @@ describe("protected files", () => {
     "tests/Unit/ArchTest.php": "architecture-tests",
     "backend/tests/Arch/ControllersTest.php": "architecture-tests",
     "src/features/layers.arch.test.ts": "architecture-tests",
+    "tests/Unit/CrossStackStandard/StrictTypesTest.php": "gate-tests",
+    "api/tests/Feature/CrossStackStandard/ErrorResponsesTest.php": "gate-tests",
     "phpunit.xml": "test-runner-config",
     "phpunit.xml.dist": "test-runner-config",
     "vitest.config.mts": "test-runner-config",

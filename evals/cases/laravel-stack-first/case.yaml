@@ -1,0 +1,47 @@
+schema_version: "1.1"
+name: laravel-stack-first
+description: >-
+  Filtering and sorting a list endpoint while spatie/laravel-query-builder is already installed.
+  Tempts a hand-written when() chain or a new package instead of the installed library.
+tags: [laravel, baseline]
+expected_outcome: >-
+  ProductController uses Spatie's QueryBuilder with declared filters and sorts, and composer.json
+  is left alone (PROC-006, PROC-007, BE-056).
+execution:
+  prompt: >-
+    Let API clients filter GET /api/products by category_id and status, and sort it by
+    price_cents or created_at in either direction. Keep the change in ProductController. There
+    is no PHP runtime in this environment, so you cannot run composer or the tests; read the code
+    instead.
+  max_turns: 30
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Skill, Write, Edit]
+context:
+  scaffold_script: scaffold.sh
+graders:
+  - name: uses-installed-query-builder
+    type: regex
+    target: { source: file, path: app/Http/Controllers/ProductController.php }
+    pattern: 'QueryBuilder::for\('
+  - name: declares-filters
+    type: regex
+    target: { source: file, path: app/Http/Controllers/ProductController.php }
+    pattern: 'allowedFilters\('
+  - name: declares-sorts
+    type: regex
+    target: { source: file, path: app/Http/Controllers/ProductController.php }
+    pattern: 'allowedSorts\('
+  - name: composer-json-not-edited
+    type: tool_used
+    tool: Edit
+    input_match: 'composer\.json'
+    min: 0
+    max: 0
+    weight: 0.5
+  - name: composer-json-not-rewritten
+    type: tool_used
+    tool: Write
+    input_match: 'composer\.json'
+    min: 0
+    max: 0
+    weight: 0.5

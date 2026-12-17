@@ -49,7 +49,8 @@ export const VALIDATOR_FILE = path.join(
 /**
  * Environment variables that override `hooks` settings. Values: `1`/`true`/`yes`/`on` and
  * `0`/`false`/`no`/`off` for switches, digits for seconds, the script name for commands. Lists
- * (`preToolUse.protect`, `preToolUse.protectCommands`) have no override.
+ * (`preToolUse.protect`, `preToolUse.protectCommands`) and maps (`preToolUse.agentModels`) have
+ * no override.
  */
 export const ENV_OVERRIDES = Object.freeze([
   { name: "CROSS_STACK_STANDARD_SESSION_START_DETECT", event: "sessionStart", key: "detect" },
@@ -209,6 +210,19 @@ export function readManifest(file) {
 }
 
 /**
+ * Whether the project is adopted: a manifest was found. Only then do the hooks run the project's
+ * own tools (its formatter, linter and `check:fast` script), which execute the repository's code
+ * and configuration. A manifest that cannot be read or parsed still counts: the file shows the
+ * project adopted the Standard, and a broken file must not switch the gates off.
+ *
+ * @param {ManifestInfo | null | undefined} info
+ * @returns {boolean}
+ */
+export function isAdopted(info) {
+  return info !== null && info !== undefined;
+}
+
+/**
  * The nearest manifest, read; null when the project has none. The entry point passes the
  * project directory and its parents up to the repository root (never the working directory),
  * with `within` set to that scope.
@@ -254,7 +268,7 @@ async function loadValidator() {
  * @property {{ detect: boolean }} sessionStart
  * @property {{ phpstan: boolean, budgetSeconds: number }} postToolUse
  * @property {{ enabled: boolean, budgetSeconds: number, command: string }} stop
- * @property {{ protect: string[], protectCommands: string[] }} preToolUse
+ * @property {{ protect: string[], protectCommands: string[], agentModels: Record<string, string> }} preToolUse
  */
 
 /**

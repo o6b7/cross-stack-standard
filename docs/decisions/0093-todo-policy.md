@@ -1,5 +1,6 @@
 ---
 status: accepted
+gates: planned
 date: 2026-09-25
 decision-makers: Qusai Abdullah
 ---
@@ -65,6 +66,10 @@ keeps debt visible and owned without rewarding the author who hides it.
 - Bad, because a team without a tracker has to choose a reference scheme, such as issue numbers.
 
 ### Confirmation
+
+> **Gates: planned.** The rules this record governs stay REVIEW until their gates ship. A FORCED
+> or GUARDED label below is the level a rule reaches when its gate ships with its fixtures
+> ([0004](0004-fail-then-pass.md)).
 
 GUARDED. The PHPStan rule and the ESLint rule each have a clean fixture (`TODO(ABC-123): …`) and a
 violation fixture (`TODO: …`) that must fail with the rule ID ([0004](0004-fail-then-pass.md)).

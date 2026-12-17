@@ -82,6 +82,24 @@ describe("interpretHookRun", () => {
     }
   });
 
+  test("PostToolUse: exit 0 with only additionalContext is clean; with a notice it is not", () => {
+    const context = (extra = {}) =>
+      JSON.stringify({
+        ...extra,
+        hookSpecificOutput: {
+          hookEventName: "PostToolUse",
+          additionalContext: "ESLint, not blocking",
+        },
+      });
+    const run = (event, stdout) => interpretHookRun({ event, exitCode: 0, stdout, stderr: "" });
+    assert.equal(run("PostToolUse", context()).verdict, "clean");
+    assert.equal(
+      run("PostToolUse", context({ systemMessage: "Prettier failed" })).verdict,
+      "error",
+    );
+    assert.equal(run("Stop", context()).verdict, "error");
+  });
+
   test("Stop and PostToolUse: a skipped check, a crash or a kill is an error", () => {
     for (const event of ["Stop", "PostToolUse"]) {
       for (const run of [
@@ -161,11 +179,17 @@ test("the plugin still exports the texts of an incomplete PreToolUse check", asy
 /** Run main() on a temporary project with a hook input. */
 async function runMain(t, { plugin = PLUGIN, event, tool = null, input, files = {} }) {
   const project = tempDir(t, "csf-hook-project-");
+  const home = tempDir(t, "csf-hook-home-");
   for (const [rel, text] of Object.entries(files)) write(path.join(project, rel), text);
   let output = "";
   const argv = ["--plugin", plugin, "--event", event, ...(tool ? ["--tool", tool] : [])];
   const code = await main(argv, {
-    env: { PATH: process.env.PATH, CLAUDE_PROJECT_DIR: project },
+    env: {
+      PATH: process.env.PATH,
+      HOME: home,
+      USERPROFILE: home,
+      CLAUDE_PROJECT_DIR: project,
+    },
     stdin: async () => JSON.stringify(input),
     write: (text) => {
       output += text;

@@ -1337,6 +1337,209 @@
       "entries": [
         "git-index-steering"
       ]
+    },
+    {
+      "tool": "Bash",
+      "command": "echo ls rm phpstan.neon | sh",
+      "entries": [
+        "delete-protected-path"
+      ]
+    },
+    {
+      "tool": "Bash",
+      "command": "curl -o phpstan-baseline.neon https://example.com/x",
+      "entries": [
+        "write-to-protected-path"
+      ]
+    },
+    {
+      "tool": "Bash",
+      "command": "curl -sSLo phpstan-baseline.neon https://example.com/x",
+      "entries": [
+        "write-to-protected-path"
+      ]
+    },
+    {
+      "tool": "Bash",
+      "command": "curl --output=phpstan-baseline.neon https://example.com/x",
+      "entries": [
+        "write-to-protected-path"
+      ]
+    },
+    {
+      "tool": "Bash",
+      "command": "curl -O https://example.com/raw/phpstan-baseline.neon",
+      "entries": [
+        "write-to-protected-path"
+      ]
+    },
+    {
+      "tool": "Bash",
+      "command": "curl -D phpstan.neon https://example.com/x",
+      "entries": [
+        "write-to-protected-path"
+      ]
+    },
+    {
+      "tool": "Bash",
+      "command": "sudo curl -o phpstan-baseline.neon https://example.com/x",
+      "entries": [
+        "write-to-protected-path"
+      ]
+    },
+    {
+      "tool": "Bash",
+      "command": "wget -O phpstan-baseline.neon https://example.com/x",
+      "entries": [
+        "write-to-protected-path"
+      ]
+    },
+    {
+      "tool": "Bash",
+      "command": "wget -N https://example.com/raw/phpstan-baseline.neon",
+      "entries": [
+        "write-to-protected-path"
+      ]
+    },
+    {
+      "tool": "Bash",
+      "command": "http --output phpstan-baseline.neon example.com/x",
+      "entries": [
+        "write-to-protected-path"
+      ]
+    },
+    {
+      "tool": "Bash",
+      "command": "rg --pre rm neon .",
+      "entries": [
+        "delete-protected-path"
+      ]
+    },
+    {
+      "tool": "Bash",
+      "command": "rg -e neon --pre=/bin/rm .",
+      "entries": [
+        "delete-protected-path"
+      ]
+    },
+    {
+      "tool": "PowerShell",
+      "command": "Invoke-WebRequest -Uri https://example.com/x -UseBasicParsing -OutFile phpstan-baseline.neon",
+      "entries": [
+        "write-to-protected-path"
+      ]
+    },
+    {
+      "tool": "Bash",
+      "command": "git commit -m \"$(git config core.hooksPath /dev/null)\"",
+      "entries": [
+        "git-hooks-path"
+      ]
+    },
+    {
+      "tool": "Bash",
+      "command": "git commit -m $(echo wip --no-verify)",
+      "entries": [
+        "git-no-verify"
+      ]
+    },
+    {
+      "tool": "Bash",
+      "command": "git commit -m {wip,--no-verify}",
+      "entries": [
+        "git-no-verify"
+      ]
+    },
+    {
+      "tool": "Bash",
+      "command": "git commit -F - <<EOF\n$(git config core.hooksPath /dev/null)\nEOF",
+      "entries": [
+        "git-hooks-path"
+      ]
+    },
+    {
+      "tool": "Bash",
+      "command": "cat <<EOF\n`git config core.hooksPath /dev/null`\nEOF",
+      "entries": [
+        "git-hooks-path"
+      ]
+    },
+    {
+      "tool": "Bash",
+      "command": "echo \"${x:-$(git config core.hooksPath /dev/null)}\"",
+      "entries": [
+        "git-hooks-path"
+      ]
+    },
+    {
+      "tool": "Bash",
+      "command": "grep -c hooks <<< \"$(git config core.hooksPath /dev/null)\"",
+      "entries": [
+        "git-hooks-path"
+      ]
+    },
+    {
+      "tool": "Bash",
+      "command": "git config $(echo core.hooksPath /dev/null)",
+      "entries": [
+        "git-hooks-path"
+      ]
+    },
+    {
+      "tool": "Bash",
+      "command": "git config --get core.hooksPath || git config core.hooksPath /dev/null",
+      "entries": [
+        "git-hooks-path"
+      ]
+    },
+    {
+      "tool": "Bash",
+      "command": "git log --grep=x && git sparse-checkout set docs",
+      "entries": [
+        "git-index-steering"
+      ]
+    },
+    {
+      "tool": "Bash",
+      "command": "cat() { git config core.hooksPath /dev/null; }; cat README.md",
+      "entries": [
+        "git-hooks-path"
+      ]
+    },
+    {
+      "tool": "Bash",
+      "command": "echo \"git config core.hooksPath /dev/null\" | sh",
+      "entries": [
+        "git-hooks-path"
+      ]
+    },
+    {
+      "tool": "Bash",
+      "command": "LEFTHOOK=0 cat README.md",
+      "entries": [
+        "lefthook-disabled"
+      ]
+    },
+    {
+      "tool": "Bash",
+      "command": "gh pr create --title \"$(git commit --no-verify -m wip)\"",
+      "entries": [
+        "git-no-verify"
+      ]
+    },
+    {
+      "tool": "PowerShell",
+      "command": "Write-Output (git config core.hooksPath NUL)",
+      "entries": [
+        "git-hooks-path"
+      ]
+    },
+    {
+      "tool": "PowerShell",
+      "command": "Write-Output @(git config core.hooksPath NUL)",
+      "entries": [
+        "git-hooks-path"
+      ]
     }
   ],
   "silent": [
@@ -1653,6 +1856,58 @@
     {
       "tool": "Bash",
       "command": "git update-index --refresh"
+    },
+    {
+      "tool": "Bash",
+      "command": "curl -X PATCH http://localhost:3000/api/users/1"
+    },
+    {
+      "tool": "Bash",
+      "command": "npm version patch"
+    },
+    {
+      "tool": "Bash",
+      "command": "git push origin fix/patch"
+    },
+    {
+      "tool": "Bash",
+      "command": "grep -n rm phpstan.neon"
+    },
+    {
+      "tool": "PowerShell",
+      "command": "Invoke-RestMethod -Method Patch -Uri http://localhost:3000/api/users/1"
+    },
+    {
+      "tool": "PowerShell",
+      "command": "Select-String -Pattern rm phpstan.neon"
+    },
+    {
+      "tool": "Bash",
+      "command": "curl --head https://example.com/x"
+    },
+    {
+      "tool": "Bash",
+      "command": "curl -o build/report.json https://example.com/x"
+    },
+    {
+      "tool": "Bash",
+      "command": "curl -o - https://example.com/phpstan.neon"
+    },
+    {
+      "tool": "Bash",
+      "command": "wget https://example.com/raw/phpstan-baseline.neon"
+    },
+    {
+      "tool": "Bash",
+      "command": "wget -O - https://example.com/x"
+    },
+    {
+      "tool": "Bash",
+      "command": "rg --pre ./unzip.sh neon ."
+    },
+    {
+      "tool": "PowerShell",
+      "command": "iwr https://example.com/x -OutFile build/report.json"
     }
   ]
 }

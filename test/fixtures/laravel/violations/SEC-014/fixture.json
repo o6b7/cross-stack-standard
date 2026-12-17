@@ -1,0 +1,5 @@
+{
+  "$schema": "../../../../../schemas/fixture.schema.json",
+  "description": "bootstrap/app.php no longer prepends StripServerOwnedFields to the api group, so POST api/v1/notes passes a user_id from the request through to validation and the action while Note guards only its key: the gate finds a write route of a key-only model that does not strip the server-owned fields.",
+  "hosts": ["laravel"]
+}

@@ -12,9 +12,10 @@ opt-out switches, team rollout and organisation-wide managed settings.
 | `.claude/rules/<track>.md`               | Path-scoped rules that load when Claude reads a matching file                     |
 | `.claude/settings.json`                  | Plugin enablement for the team and permission rules for gate files                |
 
-**Status in 0.1.0.** This release ships the plugin, its hooks, the skills, the templates, the
-portable Agent Skill and the full rule registry. Six rules are GUARDED and 379 are REVIEW. Most
-rules have a target level of FORCED or GUARDED, and their gates arrive in later 0.x releases; the
+**Status.** The Standard ships the plugin, its hooks, the skills, the templates, the portable Agent
+Skill and the full rule registry. Three rules are FORCED, 23 are GUARDED and 359 are REVIEW;
+twenty of the gated rules have gates in the Laravel kit, which `adopt` installs into a Laravel app. Most rules
+have a target level of FORCED or GUARDED, and their gates arrive in later 0.x releases; the
 rest stay review rules by design. Where this page names a rule, read it as guidance, not as a
 build-failing gate, unless the [rule catalogue](rules/README.md) labels it FORCED or GUARDED. How a
 rule moves from REVIEW to a gate is described in
@@ -51,7 +52,9 @@ node .cross-stack/bin/cross-stack.mjs check-standard-config
 
 Besides the schema, the check requires canonical locale tags, command patterns that compile, a
 `$schema` URL that points at the recorded `version`, and a `version` no newer than the tool
-itself. It prints one finding per line and exits `1` on a problem (PROC-001, REVIEW in 0.1.0).
+itself, and every Laravel, web or mobile manifest it finds to sit at a declared track root; a
+search for them that stops early fails too. It prints one finding per line and exits `1` on a
+problem (PROC-001, GUARDED where the Laravel kit's `composer check` runs it).
 
 ### Fields
 
@@ -69,6 +72,7 @@ itself. It prints one finding per line and exits `1` on a problem (PROC-001, REV
 | `hooks`            | hook settings, see [Hooks](#hooks)                                | see [Hooks](#hooks)       |
 | `allowlistsDir`    | project-relative directory of the allowlist files                 | `.cross-stack/allowlists` |
 | `allowlistMaxDays` | furthest an allowlist expiry may lie ahead, 1 to 3650 days        | `365`                     |
+| `rules`            | options of individual rules, keyed by rule ID, see below          | none                      |
 | `stack`            | the one-library-per-concern settings, see below                   | none                      |
 | `trackRoots`       | project-relative directory (or list) of each track, see below     | the project root          |
 
@@ -86,6 +90,37 @@ itself. It prints one finding per line and exits `1` on a problem (PROC-001, REV
   locale through one hard-coded list of right-to-left languages (I18N-044), so `ar` gets RTL
   without a separate switch. Required when the `i18n` module is on.
 - **`allowlistsDir`**: no leading `/`, no `..` segment and no glob characters.
+- **`rules`**: options of individual rules, each added to the schema with the gate that reads it.
+  Today BE-004, the PHPStan floor
+  ([ADR 0038](decisions/0038-larastan-levels-shrink-only-baseline.md)), has an option; so has
+  SEC-005, authentication on API routes, which SEC-006, rate limits on unauthenticated API routes,
+  reads too ([ADR 0112](decisions/0112-route-gates.md)), and SEC-014, models that guard only their
+  key ([ADR 0115](decisions/0115-key-only-guarded-models.md)):
+  - `rules.BE-004.minLevel`: the lowest PHPStan level `check-phpstan-config` accepts, 6 to 10,
+    8 by default; `adopt` will set 6 for an existing project that starts with a baseline. `max`
+    meets any floor. The level only rises: raise this value with the configuration, never lower
+    it.
+  - `rules.SEC-005.publicRoutes`: the API routes that are public by design, such as login, each as
+    an HTTP method and the route's URI as `php artisan route:list` shows it (`"POST api/v1/login"`;
+    a GET also covers its HEAD, and a route with a domain is named with it, as in
+    `"GET {account}.example.com/api/status"`). A JSON fallback route in `routes/api.php` is
+    `"GET api/{fallbackPlaceholder}"`. They need no authentication, but SEC-006 still requires them
+    to be throttled, and an entry that names no unauthenticated API route of the app fails the gate.
+    A route that should require authentication but does not yet belongs in SEC-005's dated
+    allowlist instead.
+  - `rules.SEC-005.authMiddleware`: the project's own authentication middleware, such as an API
+    key check, by fully qualified class name; their subclasses count too. A middleware that
+    implements the framework's `AuthenticatesRequests` contract, such as `auth:sanctum`, counts
+    without being listed. Each must answer 401 to a request without credentials.
+  - `rules.SEC-014.serverOwnedFields`: the columns the server owns, each with the attribute of the
+    authenticated user that supplies it, as in `{ "user_id": "id", "tenant_id": "tenant_id" }`.
+    Required once a model guards only its key or nothing: every write route then strips these
+    fields from its input, and creating such a model stamps each of them that its table has from
+    the authenticated user. A column that the server sets another way, such as a status, does not
+    belong here.
+  - `rules.SEC-014.stripMiddleware`: the middleware that strips those fields, taking them as its
+    parameters; `App\Http\Middleware\StripServerOwnedFields`, the kit's, by default. Its
+    subclasses count too, and the gate sends each field to every write route's copy of it.
 - **`stack`**: settings of the check that allows one library per concern (PROC-007).
   - `stack.competingGroups`: extra groups of competing packages, each
     `{ "concern": "charts", "packages": ["recharts", "chart.js"] }`, added to the curated
@@ -106,9 +141,9 @@ itself. It prints one finding per line and exits `1` on a problem (PROC-001, REV
 
 A field is added to the schema in the release that ships the gate reading it, and not before
 ([ADR 0023](decisions/0023-adopter-manifest-and-upgrade.md)). The rule catalogue lists some keys
-as planned, for example `rules.<RULE-ID>.<option>` (per-rule options), `decisions.<name>` (references
-to the project's own decision records), `stack.<concern>.use` and module options such as
-`modules.api-contract.openapiPath`. The 0.1.0 schema rejects them, so leave them out until a
+as planned, for example options of other rules under `rules.<RULE-ID>`, `decisions.<name>`
+(references to the project's own decision records), `stack.<concern>.use` and module options such
+as `modules.api-contract.openapiPath`. The current schema rejects them, so leave them out until a
 release adds them.
 
 ## Modules
@@ -117,10 +152,10 @@ Modules are optional capabilities, each installed or removed as a whole unit: fi
 registration, gates and tests ([ADR 0010](decisions/0010-opt-in-modules.md)). A module is `true`,
 `false`, or an object whose `enabled` defaults to `true`, such as `{ "enabled": false }`.
 
-The 0.1.0 defaults below follow [ADR 0011](decisions/0011-default-module-set.md). They depend only
+The defaults below follow [ADR 0011](decisions/0011-default-module-set.md). They depend only
 on manifest facts (tracks, profile, locales), and an explicit value in the manifest always wins.
 
-| Module          | What it covers                                                                                 | 0.1.0 default                                         | Decision                                                                                                                                          |
+| Module          | What it covers                                                                                 | Default                                               | Decision                                                                                                                                          |
 | --------------- | ---------------------------------------------------------------------------------------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `api-contract`  | Resource success shape without double wrapping, RFC 9457 problem details, a generated contract | on when `tracks` includes `laravel`                   | [0052](decisions/0052-api-success-shape.md), [0053](decisions/0053-rfc-9457-problem-details.md), [0054](decisions/0054-generated-api-contract.md) |
 | `i18n`          | Configured locales, server-localized messages, locale parity, right-to-left layout             | on when `locales` lists more than one locale          | [0077](decisions/0077-i18n-module.md)                                                                                                             |
@@ -134,7 +169,7 @@ on manifest facts (tracks, profile, locales), and an explicit value in the manif
   and `i18n` needs `locales`.
 - The published schema does not carry these defaults yet. Write every module explicitly, as
   `adopt` does, so the manifest itself states what is on and every tool reads the same set.
-- A module's rules apply once the module is on. In 0.1.0 every module rule is REVIEW; their gates
+- A module's rules apply once the module is on. Every module rule is still REVIEW; their gates
   are planned.
 - Switching a default on in a later release is a MAJOR change, because it can fail the build of
   every project whose manifest omits that module ([ADR 0024](decisions/0024-versioning.md)).
@@ -242,14 +277,15 @@ scripts that the hooks run behave as they always do, network access included. Th
 `node` on `PATH`; without it, Claude Code reports a non-blocking hook error and the hooks stay
 inactive.
 
-| Event              | What it does                                                                                                                                                                     | Rule (0.1.0 label)                             |
-| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
-| SessionStart       | Adds factual session context: the tracks, tier, a reminder to use the core skill, and an `adopt` hint when a stack is found without a manifest.                                  | none                                           |
-| PostToolUse        | After Claude edits a file, formats it with the project's formatter (Pint, Prettier) and lints it with ESLint; lint errors go back to Claude. PHPStan per file only when enabled. | PROC-030 (GUARDED)                             |
-| Stop               | When Claude finishes a turn, runs the project's fast check script within a time budget; a failure keeps Claude working, with the failing command and the end of its output.      | PROC-022 (GUARDED)                             |
-| PreToolUse         | Asks before Claude edits protected gate files or runs a shell command that skips or weakens a gate; also asks before risky browser or Figma companion actions.                   | PROC-013, PROC-026, SEC-074, SEC-075 (GUARDED) |
-| UserPromptSubmit   | Suspends the caveman companion's clipped prose while Claude is in plan mode.                                                                                                     | none                                           |
-| PostToolUseFailure | Records failed companion MCP calls and gives Claude the failure plus a fallback to offer the user.                                                                               | none                                           |
+| Event              | What it does                                                                                                                                                                                                                                           | Rule (current label)                           |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------- |
+| SessionStart       | Adds factual session context: the tracks, tier, a reminder to use the core skill, and an `adopt` hint when a stack is found without a manifest. At startup in an adopted project, one notice tells you which of the project's own tools the hooks run. | none                                           |
+| PostToolUse        | In an adopted project, after Claude edits a file, formats it with the project's formatter (Pint, Prettier) and lints it with ESLint; errors on the lines the edit wrote go back to Claude, the rest in one line. PHPStan per file only when enabled.   | PROC-030 (GUARDED)                             |
+| Stop               | When Claude finishes a turn, runs the project's fast check script within a time budget; a failure keeps Claude working, with the failing command and the end of its output.                                                                            | PROC-022 (GUARDED)                             |
+| PreToolUse         | Asks before Claude edits protected gate files or runs a shell command that skips or weakens a gate; also asks before risky browser or Figma companion actions.                                                                                         | PROC-013, PROC-026, SEC-074, SEC-075 (GUARDED) |
+| PreToolUse (Agent) | In a project with a manifest, gives a subagent call that names no model the project's default for its type (Explore on Haiku), with no permission decision; in auto mode it only asks Claude to name the model. Fails open.                            | none                                           |
+| UserPromptSubmit   | Suspends the caveman companion's clipped prose while Claude is in plan mode, when caveman is installed.                                                                                                                                                | none                                           |
+| PostToolUseFailure | Records failed companion MCP calls and gives Claude the failure plus a fallback to offer the user.                                                                                                                                                     | none                                           |
 
 The Stop hook runs the script named by `hooks.stop.command` with Composer
 (`composer run-script <name>`) and npm (`npm run <name>`), wherever the project's `composer.json`
@@ -263,20 +299,29 @@ Settings live under `hooks` in the manifest. An environment variable overrides t
 the manifest overrides the default. A value that fails validation is ignored in favour of the
 default; it never stops a hook.
 
-| Setting                            | Values                             | Default      | Environment variable                                |
-| ---------------------------------- | ---------------------------------- | ------------ | --------------------------------------------------- |
-| `hooks.sessionStart.detect`        | boolean                            | `true`       | `CROSS_STACK_STANDARD_SESSION_START_DETECT`         |
-| `hooks.postToolUse.phpstan`        | boolean                            | `false`      | `CROSS_STACK_STANDARD_POST_TOOL_USE_PHPSTAN`        |
-| `hooks.postToolUse.budgetSeconds`  | integer, 1 to 600                  | `20`         | `CROSS_STACK_STANDARD_POST_TOOL_USE_BUDGET_SECONDS` |
-| `hooks.stop.enabled`               | boolean                            | `true`       | `CROSS_STACK_STANDARD_STOP_GATE`                    |
-| `hooks.stop.budgetSeconds`         | integer, 1 to 600                  | `90`         | `CROSS_STACK_STANDARD_STOP_BUDGET_SECONDS`          |
-| `hooks.stop.command`               | a script name, not a shell command | `check:fast` | `CROSS_STACK_STANDARD_STOP_COMMAND`                 |
-| `hooks.preToolUse.protect`         | project-relative globs             | none         | none                                                |
-| `hooks.preToolUse.protectCommands` | JavaScript regular expressions     | none         | none                                                |
-| `hooks.preToolUse.decision`        | `ask` or `deny`                    | `ask`        | none                                                |
-| `hooks.preToolUse.browserHosts`    | host names, `*.` for subdomains    | none         | none                                                |
+| Setting                            | Values                                                | Default                | Environment variable                                |
+| ---------------------------------- | ----------------------------------------------------- | ---------------------- | --------------------------------------------------- |
+| `hooks.sessionStart.detect`        | boolean                                               | `true`                 | `CROSS_STACK_STANDARD_SESSION_START_DETECT`         |
+| `hooks.postToolUse.phpstan`        | boolean                                               | `false`                | `CROSS_STACK_STANDARD_POST_TOOL_USE_PHPSTAN`        |
+| `hooks.postToolUse.budgetSeconds`  | integer, 1 to 600                                     | `20`                   | `CROSS_STACK_STANDARD_POST_TOOL_USE_BUDGET_SECONDS` |
+| `hooks.stop.enabled`               | boolean                                               | `true`                 | `CROSS_STACK_STANDARD_STOP_GATE`                    |
+| `hooks.stop.budgetSeconds`         | integer, 1 to 600                                     | `90`                   | `CROSS_STACK_STANDARD_STOP_BUDGET_SECONDS`          |
+| `hooks.stop.command`               | a script name, not a shell command                    | `check:fast`           | `CROSS_STACK_STANDARD_STOP_COMMAND`                 |
+| `hooks.preToolUse.protect`         | project-relative globs                                | none                   | none                                                |
+| `hooks.preToolUse.protectCommands` | JavaScript regular expressions                        | none                   | none                                                |
+| `hooks.preToolUse.decision`        | `ask` or `deny`                                       | `ask`                  | none                                                |
+| `hooks.preToolUse.browserHosts`    | host names, `*.` for subdomains                       | none                   | none                                                |
+| `hooks.preToolUse.agentModels`     | subagent type to `haiku`, `sonnet`, `opus` or `fable` | `{"Explore": "haiku"}` | none                                                |
 
 - The PostToolUse budget default is set by the hook; the schema declares none.
+- `hooks.preToolUse.agentModels` (0.2.0 and later) applies only in a project with a manifest,
+  only to Agent calls that name no model, and never to a fork. A project's map replaces the
+  default rather than merging with it, and `{}` turns the defaults off. A call without a subagent
+  type counts as `general-purpose`. The listed model is set on the call, so it also takes
+  precedence over a `model` in that subagent's own definition. In auto mode the hook does not
+  change the call, because auto mode can deny a call whose input a hook changed after review; it
+  asks Claude to name the model instead. Routing guidance is in the core skill's
+  `references/model-routing.md` ([ADR 0109](decisions/0109-model-routing.md)).
 - `hooks.stop.command` must match `^[A-Za-z0-9][A-Za-z0-9:._-]*$`: a script name such as
   `check:fast`, never a command line.
 - Boolean environment variables accept `1`, `true`, `yes` or `on`, and `0`, `false`, `no` or
@@ -325,7 +370,8 @@ A project extends the list; it cannot shorten it:
   character and `{a,b}` matches either alternative.
 - `protectCommands` are JavaScript regular expressions, compiled with the `u` flag. They are
   tested against the raw Bash or PowerShell command and against a normalised form with quotes
-  removed and compound commands split into segments.
+  removed and compound commands split into segments. Each test has a 250 ms limit: a pattern that
+  runs past it makes the hook ask and names it, so rewrite nested repetition such as `(a+)+`.
 - The sanctioned `<tool>:baseline:update` scripts, which regenerate a baseline and fail when it
   grows, are not inspected: for example `npm run eslint:baseline:update`.
 
@@ -359,8 +405,9 @@ validated by [`schemas/allowlist.schema.json`](../schemas/allowlist.schema.json)
 - `rule` is the rule ID and must equal the file name without `.json`; the file name must be
   exactly `<RULE-ID>.json`.
 - Every entry needs `match` (in the form the rule's gate documents, such as a project-relative
-  path or glob), a non-blank `reason`, an `owner` (a GitHub handle, team or email address) and
-  `expires` (`YYYY-MM-DD`, UTC).
+  path or glob, a class name, or a route's method and URI as `route:list` shows it, like
+  `GET api/v1/reports`), a non-blank
+  `reason`, an `owner` (a GitHub handle, team or email address) and `expires` (`YYYY-MM-DD`, UTC).
 - An entry is valid through its `expires` date and fails the day after. An expiry further ahead
   than `allowlistMaxDays` (default 365) is a finding, so an exception cannot be made permanent.
   Duplicate `match` values are findings too.
@@ -369,8 +416,8 @@ validated by [`schemas/allowlist.schema.json`](../schemas/allowlist.schema.json)
 node .cross-stack/bin/cross-stack.mjs check-allowlists
 ```
 
-The check ships in the project tool; the rule it holds, PROC-014, is REVIEW in 0.1.0 until its
-fixtures prove it.
+The check ships in the project tool, and the Laravel kit's `composer check` runs it, where it
+holds PROC-014 (FORCED) in a Laravel app that adopted the kit.
 
 Gates that have a native baseline use it instead, and every baseline is shrink-only: ESLint bulk
 suppressions (`eslint-suppressions.json`, PROC-015), the PHPStan baseline
@@ -473,7 +520,7 @@ the gate-file permission rules to it):
 - When several settings files declare the same marketplace name, the highest-precedence entry wins
   whole; fields are not merged. A user opts out of a project-enabled plugin with `false` in
   `.claude/settings.local.json`.
-- The Standard's own rule for this is PROC-004 (REVIEW in 0.1.0).
+- The Standard's own rule for this is PROC-004 (still REVIEW).
 
 ## Managed settings
 

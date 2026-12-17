@@ -51,6 +51,14 @@
         }
       }
     },
+    "kit": {
+      "description": "Paths copied from the host's kit directory (kit.from in host.json) before this layer's own files, for a template that adoption copies only into a project that needs it.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/relativePath"
+      }
+    },
     "remove": {
       "description": "Work-directory paths deleted after this layer is applied (for presence rules whose violation is a missing file).",
       "type": "array",

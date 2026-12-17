@@ -1,0 +1,5 @@
+{
+  "$schema": "../../../../../schemas/fixture.schema.json",
+  "description": "Brownfield and the gate's scope. lang/en/ holds strings for the app locale only, which is not locale plumbing. A migration adds users.locale, which the mobile app's push notifications read, and a dated entry in .cross-stack/allowlists/I18N-009.json excuses the column until the i18n module is turned on. The entry is dated far ahead so that the fixture never expires; check-allowlists would refuse that date in a project.",
+  "hosts": ["laravel"]
+}

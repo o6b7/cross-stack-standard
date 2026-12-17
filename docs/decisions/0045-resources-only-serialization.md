@@ -1,5 +1,6 @@
 ---
 status: accepted
+gates: planned
 date: 2026-09-25
 decision-makers: Qusai Abdullah
 ---
@@ -65,6 +66,10 @@ and one class per shape makes each shape reviewable.
   a review item.
 
 ### Confirmation
+
+> **Gates: planned.** The rules this record governs stay REVIEW until their gates ship. A FORCED
+> or GUARDED label below is the level a rule reaches when its gate ships with its fixtures
+> ([0004](0004-fail-then-pass.md)).
 
 - A type-aware custom PHPStan rule fails `toArray()`, `toJson()`, `jsonSerialize()` and
   `attributesToArray()` on model or Eloquent collection types, and `json_encode()` of them, in

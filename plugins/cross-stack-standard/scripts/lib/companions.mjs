@@ -852,8 +852,9 @@ export function checkBrowserUrl(url, browserHosts) {
 /**
  * The permission gate for one companion MCP tool call. Fails closed:
  *
- * - {@link companionGate}: consent not an explicit `true` denies; a copy not at the pin, not
- *   enabled, or beside another copy asks.
+ * - {@link companionGate}, in a project with a manifest: consent not an explicit `true` denies; a
+ *   copy not at the pin, not enabled, or beside another copy asks. A project without a manifest
+ *   has no consent record, so only the checks below apply.
  * - Both browser MCP companions, on every action: a navigation to a URL or a new page needs an explicit
  *   http(s) URL on a local or configured host; every other action, a reload included, needs the
  *   session's current page to be known and on such a host; back and forward, a page script, a
@@ -868,6 +869,7 @@ export function checkBrowserUrl(url, browserHosts) {
  * @param {CompanionStatus[]} options.statuses
  * @param {string[]} [options.browserHosts]
  * @param {string | null} [options.currentPage] The browser companion's current page URL.
+ * @param {boolean} [options.hasManifest] False when the project has no manifest.
  * @returns {{ companion: string, decision: "ask" | "deny" | null, reason: string, context: string } | null}
  */
 export function gateToolCall({
@@ -877,6 +879,7 @@ export function gateToolCall({
   statuses,
   browserHosts = [],
   currentPage = null,
+  hasManifest = true,
 }) {
   const companion = companionForTool(toolName, companions);
   if (companion === null) return null;
@@ -893,7 +896,7 @@ export function gateToolCall({
     context: `${reason} Tell the user plainly when a companion is unavailable, and offer the fallback: ${companion.fallback}`,
   });
 
-  const gate = companionGate(companion, status, rule);
+  const gate = hasManifest ? companionGate(companion, status, rule) : null;
   if (gate !== null) return result(gate.decision, gate.reason);
 
   if (companion.name === "chrome-devtools-mcp") {

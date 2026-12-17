@@ -78,10 +78,12 @@ export const DEFAULT_LOCATIONS = Object.freeze({
       { file: `${VENDOR}/{id}/bin/{id}.mjs`, listArgs: ["--list-checks"] },
     ],
     // The check chains an adopter runs (`check`, `check:fast`, pre-commit): a script gate is
-    // shipped only when one of them runs it.
+    // shipped only when one of them runs it. A kit that merges its scripts into the project's
+    // composer.json ships them in composer.merge.json.
     chains: [
       `${TEMPLATES}/{track}/package.json`,
       `${TEMPLATES}/{track}/composer.json`,
+      `${TEMPLATES}/{track}/composer.merge.json`,
       `${TEMPLATES}/{track}/lefthook.yml`,
     ],
     binNames: ["cross-stack.mjs", "{id}.mjs"],

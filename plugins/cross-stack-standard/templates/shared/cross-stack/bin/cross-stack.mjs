@@ -1,4 +1,4 @@
-// cross-stack-standard v0.1.0
+// cross-stack-standard v0.2.0-dev.0
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Qusai Abdullah
 //
@@ -687,6 +687,17 @@ function trackCoverageFindings(root, document, invalid, id) {
   const add = (pointer, message) =>
     findings.push({ id, path: MANIFEST_PATH, line: lineOf(document.lines, pointer), message });
   const detection = detectTracks(root);
+  if (detection.truncated !== null) {
+    add(
+      "",
+      `the search for Laravel, web and mobile manifests stopped early (${
+        { dirs: "too many directories", entries: "too many entries", time: "out of time" }[
+          detection.truncated
+        ]
+      }), so a manifest beyond it is not checked; move generated or vendored directories out ` +
+        "of the project, or into a directory the search skips",
+    );
+  }
   for (const track of detection.tracks) {
     const sources = detection.sources[track];
     if (!manifest.tracks.includes(track)) {
@@ -1244,6 +1255,2555 @@ export function detectReport({ root }) {
     truncated: detection.truncated,
     manifest: { path: MANIFEST_PATH, tracks: declaredTracks(root) },
   };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Next.js security floor
+// ---------------------------------------------------------------------------------------------
+//
+// SEC-045: a project that depends on Next.js resolves it at or above the lowest patched release of
+// its major line. The floors are the Standard's schemas/security-floors.json, embedded in the
+// generated block. Two things decide the installed version, and the check reads both: the
+// lockfile, which a frozen install (npm ci) installs exactly, and the range package.json declares,
+// which an install that rewrites the lockfile resolves again. Every release the range allows must
+// meet the floor, so neither kind of install can land below it.
+
+/** Lockfiles the floor check reads, in the order it reports them. */
+export const LOCKFILES = Object.freeze([
+  "package-lock.json",
+  "npm-shrinkwrap.json",
+  "pnpm-lock.yaml",
+  "yarn.lock",
+  "bun.lock",
+  "bun.lockb",
+]);
+
+/** Largest lockfile the floor check reads, in bytes. */
+const MAX_LOCKFILE_BYTES = 64 * 1024 * 1024;
+
+/** Dependency blocks that install `next`; a package that only peers on it installs nothing. */
+const INSTALLING_BLOCKS = ["dependencies", "devDependencies", "optionalDependencies"];
+
+const RELEASE_VERSION = /^\d+\.\d+\.\d+$/;
+const PRERELEASE_VERSION = /^\d+\.\d+\.\d+-[0-9A-Za-z.-]+$/;
+
+/** A registry tarball of next, as npm and Yarn 1 record it in `resolved`. */
+const NEXT_TARBALL = /\/next\/-\/next-[^/]+\.tgz(?:[?#].*)?$/;
+
+/**
+ * One `next` entry of a lockfile: the version it resolves and the line of the entry. `alias`
+ * names the package an alias installs under the name `next`; `from` is a source other than a
+ * registry release (a Git repository, a tarball URL, a local directory).
+ *
+ * @typedef {{ version: string, line: number, alias?: string, from?: string }} LockedNext
+ * @typedef {{ versions: LockedNext[] } | { error: string, line: number }} LockRead
+ */
+
+function stripBom(text) {
+  return text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
+}
+
+function textLines(text) {
+  return stripBom(text).split(/\r?\n/);
+}
+
+/**
+ * The `next` entries of an npm lockfile (package-lock.json or npm-shrinkwrap.json): the
+ * `node_modules/next` packages of lockfileVersion 2 and 3, or the nested `dependencies` of
+ * lockfileVersion 1.
+ *
+ * @param {string} text
+ * @returns {LockRead}
+ */
+export function npmLockNextVersions(text) {
+  const source = stripBom(text);
+  let lock;
+  try {
+    lock = JSON.parse(source);
+  } catch (error) {
+    const { line, message } = describeJsonError(source, error);
+    return { error: message, line };
+  }
+  const lines = textLines(source);
+  const versions = [];
+  if (isPlainObject(lock?.packages)) {
+    const lineOfKey = new Map();
+    lines.forEach((line, index) => {
+      const key = /^\s*"([^"]*node_modules\/next)"\s*:/.exec(line)?.[1];
+      if (key !== undefined && !lineOfKey.has(key)) lineOfKey.set(key, index + 1);
+    });
+    for (const [key, entry] of Object.entries(lock.packages)) {
+      if (!/(?:^|\/)node_modules\/next$/.test(key) || !isPlainObject(entry)) continue;
+      const line = lineOfKey.get(key) ?? 1;
+      const version = typeof entry.version === "string" ? entry.version : "";
+      const resolved = typeof entry.resolved === "string" ? entry.resolved : null;
+      if (typeof entry.name === "string" && entry.name !== "next") {
+        versions.push({ version, line, alias: entry.name });
+      } else if (entry.link === true) {
+        versions.push({ version, line, from: resolved ?? "a linked directory" });
+      } else if (resolved !== null && !NEXT_TARBALL.test(resolved)) {
+        versions.push({ version, line, from: resolved });
+      } else {
+        versions.push({ version, line });
+      }
+    }
+  } else if (isPlainObject(lock?.dependencies)) {
+    // lockfileVersion 1 nests `dependencies` objects keyed by package name; a depth-first walk
+    // meets the `next` entries in the order they appear in the text. A Git or file dependency
+    // records its source as the version, which is then not a release.
+    const entryLines = [];
+    lines.forEach((line, index) => {
+      if (/^\s*"next"\s*:\s*\{/.test(line)) entryLines.push(index + 1);
+    });
+    let seen = 0;
+    const visit = (dependencies) => {
+      for (const [name, entry] of Object.entries(dependencies)) {
+        if (!isPlainObject(entry)) continue;
+        if (name === "next") {
+          const line = entryLines[seen] ?? 1;
+          seen += 1;
+          const version = typeof entry.version === "string" ? entry.version : "";
+          const alias = /^npm:((?:@[^/@]+\/)?[^@/]+)@(.+)$/.exec(version);
+          if (alias === null) versions.push({ version, line });
+          else if (alias[1] === "next") versions.push({ version: alias[2], line });
+          else versions.push({ version: alias[2], line, alias: alias[1] });
+        }
+        if (isPlainObject(entry.dependencies)) visit(entry.dependencies);
+      }
+    };
+    visit(lock.dependencies);
+  }
+  return { versions };
+}
+
+/**
+ * The `next` entries of a pnpm-lock.yaml: the `next@…` keys of its `packages` and `snapshots`
+ * sections (`/next@…` and `/next/…` in older lockfile versions), including a snapshot written on
+ * one line as `next@…: {}`. A key that names no release, such as a Git tarball, keeps its text
+ * as the version.
+ *
+ * @param {string} text
+ * @returns {LockRead}
+ */
+export function pnpmLockNextVersions(text) {
+  const versions = [];
+  let section = null;
+  textLines(text).forEach((line, index) => {
+    const top = /^([A-Za-z][\w-]*):/.exec(line);
+    if (top) {
+      section = top[1];
+      return;
+    }
+    if (section !== "packages" && section !== "snapshots") return;
+    const key = /^ {2}(['"]?)\/?next[@/](.+?)\1:(?:\s+\{\})?\s*$/.exec(line);
+    if (key === null) return;
+    const release = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?=[(_]|$)/.exec(key[2]);
+    versions.push({ version: release === null ? key[2] : release[0], line: index + 1 });
+  });
+  return { versions };
+}
+
+/** What a yarn.lock descriptor after `next@` installs: next itself, an alias, or another source. */
+function yarnDescriptorKind(range) {
+  const alias = /^npm:((?:@[^/@]+\/)?[^@/]+)@/.exec(range);
+  if (alias !== null)
+    return alias[1] === "next" ? { kind: "next" } : { kind: "alias", name: alias[1] };
+  if (range.startsWith("npm:") || range.startsWith("patch:next@npm%3A") || !/[:/]/.test(range)) {
+    return { kind: "next" };
+  }
+  return { kind: "from", source: range };
+}
+
+/**
+ * The `next` entries of a yarn.lock (Yarn 1 and Yarn Berry): the `version` line of every entry
+ * whose header names a `next@` descriptor. A registry range, a dist-tag and a Yarn patch of a
+ * registry release are next itself; `next@npm:<package>@<range>` is an alias; any other protocol
+ * or URL is another source.
+ *
+ * @param {string} text
+ * @returns {LockRead}
+ */
+export function yarnLockNextVersions(text) {
+  const versions = [];
+  let entry = null;
+  const finish = () => {
+    if (entry?.version !== undefined) {
+      const { kind } = entry;
+      versions.push({
+        version: entry.version,
+        line: entry.line,
+        ...(kind.kind === "alias" ? { alias: kind.name } : {}),
+        ...(kind.kind === "from" ? { from: kind.source } : {}),
+      });
+    }
+    entry = null;
+  };
+  textLines(text).forEach((line, index) => {
+    if (line.trim() === "" || line.startsWith("#")) return;
+    if (!/^\s/.test(line)) {
+      finish();
+      const kinds = line
+        .replace(/:\s*$/, "")
+        .split(/,\s*/)
+        .map((descriptor) => descriptor.trim().replace(/^"|"$/g, ""))
+        .filter((descriptor) => descriptor.startsWith("next@"))
+        .map((descriptor) => yarnDescriptorKind(descriptor.slice("next@".length)));
+      if (kinds.length > 0) {
+        entry = { kind: kinds.find((kind) => kind.kind === "next") ?? kinds[0], line: index + 1 };
+      }
+      return;
+    }
+    if (entry === null || entry.version !== undefined) return;
+    const match = /^\s+version:?\s+"?([^"\s]+)"?\s*$/.exec(line);
+    if (match) {
+      entry.version = match[1];
+      entry.line = index + 1;
+    }
+  });
+  finish();
+  return { versions };
+}
+
+/**
+ * The `next` entries of a text bun.lock: its `packages` entries `"next": ["next@…", …]`,
+ * workspace-scoped keys (`"<workspace>/next"`) included. A scoped package whose name ends in
+ * `/next` is another package.
+ *
+ * @param {string} text
+ * @returns {LockRead}
+ */
+export function bunLockNextVersions(text) {
+  const versions = [];
+  textLines(text).forEach((line, index) => {
+    const match = /^\s*"((?:[^"]*\/)?)next"\s*:\s*\[\s*"((?:@[^@"/]+\/)?[^@"]+)@([^"]*)"/.exec(
+      line,
+    );
+    if (match === null || /^@[^/]+\/$/.test(match[1])) return;
+    const [, , name, version] = match;
+    versions.push({ version, line: index + 1, ...(name === "next" ? {} : { alias: name }) });
+  });
+  return { versions };
+}
+
+/** Floor majors in ascending order and the floor of the newest one. */
+function floorLines(floors) {
+  const majors = Object.keys(floors)
+    .map(Number)
+    .sort((a, b) => a - b);
+  return { majors, newest: majors.length === 0 ? null : floors[String(majors.at(-1))] };
+}
+
+/**
+ * What the floor says about one resolved version: null when it passes, else the problem. The
+ * floors name the lines the Standard supports: a release on a line newer than every floor passes
+ * (the data predates it); one on an older line, or between floors, fails. A prerelease fails: a
+ * canary of a later minor can predate the fix, and the floors name releases only.
+ *
+ * @param {string} version
+ * @param {Record<string, string>} floors  Lowest patched release per major, keyed by the major.
+ * @returns {string | null}
+ */
+export function nextFloorProblem(version, floors) {
+  const { majors, newest } = floorLines(floors);
+  if (newest === null) return null;
+  const major = Number(version.split(".")[0]);
+  const floor = floors[String(major)] ?? newest;
+  if (PRERELEASE_VERSION.test(version)) {
+    return `next ${version} is a prerelease, which the security floor does not cover; pin a release at or above ${floor}`;
+  }
+  if (!RELEASE_VERSION.test(version)) {
+    return `next resolves to "${version}", which is not a release version, so the security floor cannot be checked; pin a release at or above ${floor}`;
+  }
+  if (Object.hasOwn(floors, String(major))) {
+    if (compareVersions(version, floor) >= 0) return null;
+    return `next ${version} is below the security floor ${floor} for Next.js ${major}.x; upgrade next to ${floor} or later`;
+  }
+  if (major > majors.at(-1)) return null;
+  return `next ${version} is on Next.js ${major}.x, which the Standard does not support; upgrade next to ${newest} or later`;
+}
+
+/** The problem with one lockfile entry, or null. */
+function lockedNextProblem(locked, floors) {
+  if (locked.alias !== undefined) {
+    return `installs ${locked.alias}@${locked.version} under the name next, so the security floor cannot be checked; depend on next itself`;
+  }
+  if (locked.from !== undefined) {
+    return `installs next from ${locked.from}, not from a registry release, so the security floor cannot be checked; depend on a release of next`;
+  }
+  return nextFloorProblem(locked.version, floors);
+}
+
+// Version ranges, as npm reads them (https://docs.npmjs.com/cli/v11/using-npm/semver), reduced
+// to the releases they allow. A release is [major, minor, patch]; an interval has a `lo` bound
+// and a `hi` bound (null when unbounded), each inclusive or not.
+
+const PARTIAL_VERSION =
+  /^v?(\*|x|X|0|[1-9]\d*)(?:\.(\*|x|X|0|[1-9]\d*)(?:\.(\*|x|X|0|[1-9]\d*)(-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?)?)?$/;
+
+function compareReleases(a, b) {
+  return a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
+}
+
+/** The first release after the span of a partial version: [16, 4] at 1 is 16.5.0. */
+function bumpPart(parts, index) {
+  const release = [0, 0, 0];
+  for (let i = 0; i < index; i += 1) release[i] = parts[i];
+  release[index] = parts[index] + 1;
+  return release;
+}
+
+/** `16`, `16.4`, `16.4.x` or `16.4.5`: the numbers before the first wildcard. */
+function parsePartialVersion(text) {
+  const match = PARTIAL_VERSION.exec(text);
+  if (match === null) return null;
+  const parts = [];
+  for (const part of match.slice(1, 4)) {
+    if (part === undefined || /^[*xX]$/.test(part)) break;
+    parts.push(Number(part));
+  }
+  return { parts, prerelease: match[4] !== undefined };
+}
+
+/** The bounds one comparator sets: `{ lo?, hi? }`, or null when it allows nothing (`<*`). */
+function comparatorBounds(operator, parts) {
+  const n = parts.length;
+  const at = [parts[0] ?? 0, parts[1] ?? 0, parts[2] ?? 0];
+  const from = { at, inclusive: true };
+  if (n === 0) return operator === "<" || operator === ">" ? null : {};
+  const after = { at: bumpPart(parts, n - 1), inclusive: false };
+  switch (operator) {
+    case "":
+    case "=":
+      return { lo: from, hi: n === 3 ? { at, inclusive: true } : after };
+    case ">=":
+      return { lo: from };
+    case ">":
+      return { lo: n === 3 ? { at, inclusive: false } : { at: after.at, inclusive: true } };
+    case "<":
+      return { hi: { at, inclusive: false } };
+    case "<=":
+      return { hi: n === 3 ? { at, inclusive: true } : after };
+    case "~":
+    case "~>":
+      return { lo: from, hi: { at: bumpPart(parts, n === 1 ? 0 : 1), inclusive: false } };
+    default: {
+      // "^" allows changes that keep the left-most non-zero part (the last part when all are 0).
+      const index = parts.findIndex((part) => part !== 0);
+      return {
+        lo: from,
+        hi: { at: bumpPart(parts, index === -1 ? n - 1 : index), inclusive: false },
+      };
+    }
+  }
+}
+
+/**
+ * The intervals a range allows, one per `||` alternative that allows anything, and whether any
+ * comparator names a prerelease; null when the text is not a range (a dist-tag, a protocol, a
+ * URL or a typo).
+ */
+function parseVersionRange(range) {
+  const intervals = [];
+  let prerelease = false;
+  for (const alternative of range.split("||").map((part) => part.trim())) {
+    const comparators = [];
+    const hyphen = /^(\S+)\s+-\s+(\S+)$/.exec(alternative);
+    if (hyphen) {
+      const first = parsePartialVersion(hyphen[1]);
+      const last = parsePartialVersion(hyphen[2]);
+      if (first === null || last === null) return null;
+      comparators.push([">=", first], ["<=", last]);
+    } else if (alternative !== "") {
+      for (const token of alternative.replace(/(<=|>=|~>|[<>=~^])\s+/g, "$1").split(/\s+/)) {
+        const [, operator = "", version] = /^(<=|>=|~>|[<>=~^])?(.*)$/.exec(token);
+        const partial = parsePartialVersion(version);
+        if (partial === null) return null;
+        comparators.push([operator, partial]);
+      }
+    }
+    let lo = { at: [0, 0, 0], inclusive: true };
+    let hi = null;
+    let empty = false;
+    for (const [operator, partial] of comparators) {
+      prerelease ||= partial.prerelease;
+      const bounds = comparatorBounds(operator, partial.parts);
+      if (bounds === null) {
+        empty = true;
+        continue;
+      }
+      if (bounds.lo) {
+        const order = compareReleases(bounds.lo.at, lo.at);
+        if (order > 0 || (order === 0 && !bounds.lo.inclusive)) lo = bounds.lo;
+      }
+      if (bounds.hi) {
+        const order = hi === null ? -1 : compareReleases(bounds.hi.at, hi.at);
+        if (order < 0 || (order === 0 && !bounds.hi.inclusive)) hi = bounds.hi;
+      }
+    }
+    if (!empty) intervals.push({ lo, hi });
+  }
+  return { intervals, prerelease };
+}
+
+function allowsRelease(interval, release) {
+  const low = compareReleases(release, interval.lo.at);
+  if (low < 0 || (low === 0 && !interval.lo.inclusive)) return false;
+  if (interval.hi === null) return true;
+  const high = compareReleases(release, interval.hi.at);
+  return high < 0 || (high === 0 && interval.hi.inclusive);
+}
+
+/**
+ * The lowest release an interval allows below the floor of its major line, or on an older line
+ * the floors do not name, or null when every release it allows meets the floor.
+ */
+function lowestReleaseBelowFloor(interval, floors, majors) {
+  const { at, inclusive } = interval.lo;
+  const lowest = inclusive ? at : [at[0], at[1], at[2] + 1];
+  for (let major = lowest[0]; major <= majors.at(-1); major += 1) {
+    const release = major === lowest[0] ? lowest : [major, 0, 0];
+    if (!allowsRelease(interval, release)) return null;
+    const floor = floors[String(major)];
+    if (floor === undefined || compareReleases(release, floor.split(".").map(Number)) < 0) {
+      return { release: release.join("."), major, floor: floor ?? null };
+    }
+  }
+  return null;
+}
+
+/**
+ * What the floor says about the `next` range a package.json declares: null when every release
+ * the range allows meets the floor of its major line, else the problem. A dist-tag, an alias of
+ * another package, a protocol and a URL are left to the lockfile, which records what they
+ * installed; `npm:next@<range>` is read as `<range>`.
+ *
+ * @param {string} spec
+ * @param {Record<string, string>} floors
+ * @returns {string | null}
+ */
+export function nextRangeProblem(spec, floors) {
+  const { majors, newest } = floorLines(floors);
+  if (newest === null) return null;
+  const trimmed = spec.trim();
+  const range = trimmed.startsWith("npm:next@") ? trimmed.slice("npm:next@".length) : trimmed;
+  const parsed = parseVersionRange(range);
+  if (parsed === null) {
+    if (/^[A-Za-z][0-9A-Za-z._-]*$/.test(range) || /[:/#]/.test(range)) return null;
+    return `declares next "${spec}", which is not a version range this check can read; declare a release at or above ${newest}, or a range that starts there`;
+  }
+  if (parsed.prerelease) {
+    return `declares next "${spec}", which allows prereleases, which the security floor does not cover; declare a release at or above ${newest}`;
+  }
+  for (const interval of parsed.intervals) {
+    const below = lowestReleaseBelowFloor(interval, floors, majors);
+    if (below === null) continue;
+    // An exact pin names the one release it allows; a range names the lowest one below the floor.
+    const pinned = parsed.intervals.length === 1 && allowsOnly(interval, below.release);
+    const declared = pinned
+      ? `declares next ${below.release}`
+      : `declares next "${spec}", which allows ${below.release}`;
+    const raise = pinned ? "raise it" : "raise its lowest version";
+    return below.floor === null
+      ? `${declared}, on Next.js ${below.major}.x, which the Standard does not support; ${raise} to ${newest} or later`
+      : `${declared}, below the security floor ${below.floor} for Next.js ${below.major}.x; ${raise} to ${below.floor} or later`;
+  }
+  return null;
+}
+
+/** True when an interval allows exactly one release, `release` (`16.4.4` or `=16.4.4`). */
+function allowsOnly(interval, release) {
+  return (
+    interval.hi !== null &&
+    interval.lo.inclusive &&
+    interval.hi.inclusive &&
+    compareReleases(interval.lo.at, interval.hi.at) === 0 &&
+    interval.lo.at.join(".") === release
+  );
+}
+
+/** Reads one lockfile and returns its `next` entries, or why it cannot be read. */
+function readLockfile(root, relativePath) {
+  const name = path.posix.basename(relativePath);
+  const absolute = path.join(root, ...relativePath.split("/"));
+  if (name === "bun.lockb") {
+    return {
+      error:
+        "is a binary lockfile, so its resolved next version cannot be read; save a text " +
+        "lockfile with bun install --save-text-lockfile",
+      line: 1,
+    };
+  }
+  let text;
+  try {
+    if (fs.statSync(absolute).size > MAX_LOCKFILE_BYTES) {
+      return {
+        error: `is larger than ${MAX_LOCKFILE_BYTES / 1024 / 1024} MB, the most this check reads`,
+        line: 1,
+      };
+    }
+    text = fs.readFileSync(absolute, "utf8");
+  } catch (error) {
+    return { error: `cannot be read (${error.code ?? error.message})`, line: 1 };
+  }
+  if (name === "pnpm-lock.yaml") return pnpmLockNextVersions(text);
+  if (name === "yarn.lock") return yarnLockNextVersions(text);
+  if (name === "bun.lock") return bunLockNextVersions(text);
+  return npmLockNextVersions(text);
+}
+
+/**
+ * The `next` specs a package.json declares, with the JSON Pointer of each: its installing
+ * dependency blocks and the overrides npm, pnpm and Yarn apply (`overrides`, `pnpm.overrides`,
+ * `resolutions`). npm's `$next` refers back to the dependency's own spec and adds nothing.
+ */
+function declaredNextSpecs(pkg) {
+  const specs = [];
+  const add = (pointer, spec) => {
+    if (typeof spec === "string" && !spec.startsWith("$")) specs.push({ pointer, spec });
+  };
+  for (const block of INSTALLING_BLOCKS) {
+    if (isPlainObject(pkg[block])) add(`/${block}/next`, pkg[block].next);
+  }
+  const npmOverride = isPlainObject(pkg.overrides) ? pkg.overrides.next : undefined;
+  if (isPlainObject(npmOverride)) add("/overrides/next/.", npmOverride["."]);
+  else add("/overrides/next", npmOverride);
+  if (isPlainObject(pkg.pnpm) && isPlainObject(pkg.pnpm.overrides)) {
+    add("/pnpm/overrides/next", pkg.pnpm.overrides.next);
+  }
+  if (isPlainObject(pkg.resolutions)) {
+    for (const key of ["next", "**/next"]) {
+      add(`/resolutions/${pointerToken(key)}`, pkg.resolutions[key]);
+    }
+  }
+  return specs;
+}
+
+/**
+ * The packages that depend on Next.js: every web manifest detection finds, and the package.json
+ * of every declared web track root. `installs` is false for a package that names next only under
+ * peerDependencies, such as a shared library; `declared` lists the specs it declares.
+ */
+function nextPackages(root) {
+  const detection = detectTracks(root);
+  const candidates = new Set(detection.sources.web);
+  const manifestText = readSmallText(path.join(root, ...MANIFEST_PATH.split("/")), 1024 * 1024);
+  const manifest = manifestText === null ? null : parseJsonWithLines(manifestText);
+  if (manifest?.ok && isPlainObject(manifest.value) && Array.isArray(manifest.value.tracks)) {
+    if (manifest.value.tracks.includes("web")) {
+      for (const dir of trackRootDirs(manifest.value, "web")) {
+        if (isSafeProjectDir(dir)) {
+          candidates.add(dir === "." ? "package.json" : `${dir}/package.json`);
+        }
+      }
+    }
+  }
+  const packages = [];
+  for (const packageJson of [...candidates].sort()) {
+    const text = readSmallText(
+      path.join(root, ...packageJson.split("/")),
+      DETECT_LIMITS.maxManifestBytes,
+    );
+    if (text === null) continue;
+    const parsed = parseJsonWithLines(text);
+    if (!parsed.ok || !isPlainObject(parsed.value) || !usesNext(parsed.value)) continue;
+    const pkg = parsed.value;
+    const block =
+      INSTALLING_BLOCKS.find(
+        (name) => isPlainObject(pkg[name]) && Object.hasOwn(pkg[name], "next"),
+      ) ?? null;
+    packages.push({
+      packageJson,
+      dir: path.posix.dirname(packageJson),
+      line: lineOf(parsed.lines, `/${block ?? "peerDependencies"}/next`),
+      installs: block !== null,
+      declared: declaredNextSpecs(pkg).map(({ pointer, spec }) => ({
+        spec,
+        line: lineOf(parsed.lines, pointer),
+      })),
+    });
+  }
+  return { packages, truncated: detection.truncated };
+}
+
+function isSafeProjectDir(dir) {
+  return dir === "." || (!path.posix.isAbsolute(dir) && !dir.split("/").includes(".."));
+}
+
+/** The lockfiles nearest to a package: those in its directory, else in the closest parent. */
+function nearestLockfiles(root, dir) {
+  let current = dir;
+  for (;;) {
+    const found = LOCKFILES.map((name) => (current === "." ? name : `${current}/${name}`)).filter(
+      (relativePath) => {
+        try {
+          return fs.statSync(path.join(root, ...relativePath.split("/"))).isFile();
+        } catch {
+          return false;
+        }
+      },
+    );
+    if (found.length > 0 || current === ".") return found;
+    current = path.posix.dirname(current);
+  }
+}
+
+/**
+ * check-next-floor (SEC-045): every package that installs Next.js declares a `next` range whose
+ * every release meets the lowest patched release of its major line, and every lockfile that
+ * serves it resolves `next` at or above that floor. A missing lockfile, one that cannot be read,
+ * one that records no `next` for such a package, an alias and a source other than a registry
+ * release are findings too, because then the installed version is unknown. The floors default
+ * to the embedded data; tests pass their own.
+ *
+ * @param {{ root: string, floors?: Record<string, string> }} options
+ * @returns {CheckResult}
+ */
+export function checkNextFloor({ root, floors = GENERATED.securityFloors.next }) {
+  const id = "check-next-floor";
+  const findings = [];
+  const add = (relativePath, line, message) =>
+    findings.push({ id, path: relativePath, line, message });
+  const { packages, truncated } = nextPackages(root);
+  if (packages.length === 0) {
+    return {
+      findings,
+      summary: `${id}: no package.json depends on next; nothing to check`,
+      details: { floors, checked: GENERATED.securityFloors.checked, truncated },
+    };
+  }
+  /** @type {Map<string, Array<{ packageJson: string, installs: boolean }>>} */
+  const served = new Map();
+  for (const pkg of packages) {
+    for (const { spec, line } of pkg.declared) {
+      const problem = nextRangeProblem(spec, floors);
+      if (problem !== null) add(pkg.packageJson, line, problem);
+    }
+    const lockfiles = nearestLockfiles(root, pkg.dir);
+    if (lockfiles.length === 0 && pkg.installs) {
+      const where = pkg.dir === "." ? "the project root" : `${pkg.dir} or a parent directory`;
+      add(
+        pkg.packageJson,
+        pkg.line,
+        `depends on next, but no lockfile was found in ${where}; commit the lockfile, so the ` +
+          "resolved version can be checked",
+      );
+    }
+    for (const lockfile of lockfiles) {
+      served.set(lockfile, [...(served.get(lockfile) ?? []), pkg]);
+    }
+  }
+  const lockfiles = [];
+  for (const [lockfile, users] of [...served].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
+    const read = readLockfile(root, lockfile);
+    if ("error" in read) {
+      add(lockfile, read.line, read.error);
+      continue;
+    }
+    const entries = new Map();
+    for (const locked of read.versions) {
+      const key = `${locked.alias ?? ""}@${locked.version}@${locked.from ?? ""}`;
+      if (!entries.has(key)) entries.set(key, locked);
+    }
+    const versions = [...entries.values()]
+      .filter((locked) => locked.alias === undefined && locked.from === undefined)
+      .map((locked) => locked.version);
+    lockfiles.push({ path: lockfile, packages: users.map((user) => user.packageJson), versions });
+    const installers = users.filter((user) => user.installs).map((user) => user.packageJson);
+    if (entries.size === 0 && installers.length > 0) {
+      add(
+        lockfile,
+        1,
+        `records no next, though ${installers.join(" and ")} depends on it; run the install so ` +
+          "the lockfile records the version it resolves",
+      );
+    }
+    for (const locked of entries.values()) {
+      const problem = lockedNextProblem(locked, floors);
+      if (problem !== null) add(lockfile, locked.line, problem);
+    }
+  }
+  const sorted = sortFindings(findings);
+  const versions = [...new Set(lockfiles.flatMap((entry) => entry.versions))];
+  let summary;
+  if (sorted.length > 0) {
+    summary = `${id}: ${plural(sorted.length, "problem")} with the Next.js security floor`;
+  } else if (versions.length === 0) {
+    summary = `${id}: no lockfile records next; only peer dependencies name it`;
+  } else {
+    summary = `${id}: next ${versions.join(", ")} meets the security floor (${plural(lockfiles.length, "lockfile")})`;
+  }
+  return {
+    findings: sorted,
+    summary,
+    details: {
+      floors,
+      checked: GENERATED.securityFloors.checked,
+      packages: packages.map((pkg) => ({
+        path: pkg.packageJson,
+        installs: pkg.installs,
+        declared: pkg.declared.map((entry) => entry.spec),
+      })),
+      lockfiles,
+      truncated,
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Laravel configuration checks
+// ---------------------------------------------------------------------------------------------
+//
+// The checks that keep the Laravel analysis and test floor from being lowered by configuration:
+// the PHPStan floor and inline ignores (BE-004, BE-098), the PHPStan error budget (BE-005) and the
+// test runner's failure flags (BE-107). Each runs in every Laravel app of the project: the
+// manifest's laravel track roots, or the apps detection finds when the manifest names none.
+
+/** PHPStan's configuration files, in the order PHPStan picks the first that exists. */
+export const PHPSTAN_CONFIG_FILES = Object.freeze([
+  "phpstan.neon",
+  "phpstan.neon.dist",
+  "phpstan.dist.neon",
+]);
+
+/** PHPUnit's configuration files, in the order PHPUnit picks the first that exists. */
+export const PHPUNIT_CONFIG_FILES = Object.freeze([
+  "phpunit.xml",
+  "phpunit.xml.dist",
+  "phpunit.dist.xml",
+]);
+
+/** Directories of a Laravel app that PHPStan analyses at every level (ADR 0038). */
+export const PHPSTAN_REQUIRED_DIRS = Object.freeze(["app", "database", "routes", "tests"]);
+
+/** Directories a scan of an app's PHP files never enters. */
+const PHP_SCAN_PRUNED = new Set(["vendor", "node_modules", "storage", ".git"]);
+
+/** Most PHP files a scan of one analysed path reads; a longer scan fails instead of passing. */
+const MAX_PHP_SCAN_FILES = 200_000;
+
+/** Largest PHP file a scan reads; a larger one fails the scan instead of being skipped. */
+const MAX_PHP_SCAN_BYTES = 16 * 1024 * 1024;
+
+/** Time limit of a PHPStan or git run, in milliseconds. */
+const LARAVEL_TOOL_TIMEOUT_MS = 120_000;
+
+/** Sub-checks of check-phpstan-config, each run on its own with `check-phpstan-config <name>`. */
+export const PHPSTAN_CONFIG_SUB_CHECKS = Object.freeze({
+  floor:
+    "The effective PHPStan level meets rules.BE-004.minLevel, app, database, routes and tests are analysed, every exclusion has a dated allowlist entry, unmatched ignores are reported, and the composer analyse script does not narrow the run.",
+  "ignore-comments":
+    "The effective configuration rejects an inline ignore without a reason, and no analysed file uses @phpstan-ignore-line or @phpstan-ignore-next-line.",
+});
+
+/** Sub-checks of check-baselines, one per tool whose ignores form an error budget. */
+export const BASELINE_SUB_CHECKS = Object.freeze({
+  phpstan:
+    "The PHPStan error budget (baseline counts, other ignoreErrors entries and inline ignores) has a count for every baseline entry and, with --base, did not grow.",
+});
+
+/** Sub-checks of check-security-suites. */
+export const SECURITY_SUITES_SUB_CHECKS = Object.freeze({
+  "runner-flags":
+    "PHPUnit's configuration fails on incomplete and risky tests, the composer test script passes --fail-on-incomplete, and no composer script or workflow passes a --do-not-fail-on flag.",
+});
+
+function selectSubChecks(check, table, subCheck) {
+  if (subCheck === null) return Object.keys(table);
+  if (!Object.hasOwn(table, subCheck)) {
+    throw new UsageError(
+      `${check} has no sub-check "${subCheck}"; it has ${Object.keys(table).join(", ")}`,
+    );
+  }
+  return [subCheck];
+}
+
+/** The manifest's value, or null when it is missing or not JSON (check-standard-config says why). */
+function readManifestQuietly(root) {
+  const text = readSmallText(path.join(root, ...MANIFEST_PATH.split("/")), 1024 * 1024);
+  if (text === null) return null;
+  const parsed = parseJsonWithLines(text);
+  return parsed.ok && isPlainObject(parsed.value) ? parsed.value : null;
+}
+
+/**
+ * A rule option from the manifest's `rules.<RULE-ID>.<option>`, or the schema's default when the
+ * manifest does not set it or sets a value the schema rejects (check-standard-config reports it).
+ */
+function manifestRuleOption(root, ruleId, option) {
+  const schema = GENERATED.standardSchema.properties.rules.properties[ruleId].properties[option];
+  const manifest = readManifestQuietly(root);
+  const rules = isPlainObject(manifest?.rules) ? manifest.rules : {};
+  const options = isPlainObject(rules[ruleId]) ? rules[ruleId] : {};
+  const value = options[option];
+  if (value !== undefined && validateAgainstSchema(schema, value).length === 0) return value;
+  return schema.default;
+}
+
+/**
+ * The project's Laravel apps, as root-relative directories (`.` for the root): the manifest's
+ * laravel track roots when it declares the track, otherwise the directories of the Laravel
+ * composer.json files detection finds. A directory without a composer.json is left out.
+ *
+ * @param {string} root
+ * @returns {string[]}
+ */
+export function laravelAppDirs(root) {
+  const manifest = readManifestQuietly(root);
+  const declared = Array.isArray(manifest?.tracks) && manifest.tracks.includes("laravel");
+  const dirs = declared
+    ? trackRootDirs(manifest, "laravel")
+    : detectTracks(root).sources.laravel.map((source) => path.posix.dirname(source));
+  return [...new Set(dirs)]
+    .filter((dir) => isSafeProjectDir(dir))
+    .filter((dir) => fs.existsSync(path.join(root, ...dir.split("/"), "composer.json")))
+    .sort();
+}
+
+/** `dir/name` for a root-relative directory, without a leading `./`. */
+function inDir(dir, name) {
+  return dir === "." ? name : `${dir}/${name}`;
+}
+
+/** The first of `names` that exists as a file in `dir` (root-relative), or null. */
+function firstFile(root, dir, names) {
+  for (const name of names) {
+    const rel = inDir(dir, name);
+    try {
+      if (fs.statSync(path.join(root, ...rel.split("/"))).isFile()) return rel;
+    } catch {
+      // Not there; try the next name.
+    }
+  }
+  return null;
+}
+
+/** 1-based line of the first line of `text` that `pattern` matches, or 1. */
+function lineMatching(text, pattern) {
+  const index = text.split("\n").findIndex((line) => pattern.test(line));
+  return index === -1 ? 1 : index + 1;
+}
+
+/**
+ * Splits a command line into words the way a POSIX shell does for plain words and quoted strings;
+ * expansions and operators are kept as text.
+ *
+ * @param {string} command
+ * @returns {string[]}
+ */
+export function splitCommandWords(command) {
+  const words = [];
+  let word = "";
+  let started = false;
+  let quote = null;
+  for (const char of command) {
+    if (quote !== null) {
+      if (char === quote) quote = null;
+      else word += char;
+    } else if (char === "'" || char === '"') {
+      quote = char;
+      started = true;
+    } else if (/\s/.test(char)) {
+      if (started) words.push(word);
+      word = "";
+      started = false;
+    } else {
+      word += char;
+      started = true;
+    }
+  }
+  if (started) words.push(word);
+  return words;
+}
+
+/**
+ * The commands a composer script runs, with the JSON pointer of each: script references
+ * (`@name`) are followed once each; `@php` and `@composer` become `php` and `composer`.
+ *
+ * @param {Record<string, unknown>} scripts composer.json's `scripts`
+ * @param {string} name
+ * @returns {Array<{ command: string, pointer: string }>}
+ */
+export function composerScriptCommands(scripts, name, seen = new Set()) {
+  if (!Object.hasOwn(scripts, name) || seen.has(name)) return [];
+  seen.add(name);
+  const value = scripts[name];
+  const list = Array.isArray(value) ? value : [value];
+  const commands = [];
+  list.forEach((entry, index) => {
+    if (typeof entry !== "string") return;
+    const pointer = `/scripts/${pointerToken(name)}${Array.isArray(value) ? `/${index}` : ""}`;
+    const reference = /^@([^\s]+)(?:\s|$)/.exec(entry.trim());
+    if (reference && !["php", "composer", "putenv"].includes(reference[1])) {
+      commands.push(...composerScriptCommands(scripts, reference[1], seen));
+      return;
+    }
+    commands.push({ command: entry.trim().replace(/^@(php|composer)\b/, "$1"), pointer });
+  });
+  return commands;
+}
+
+/** PHPStan options that take their value as the next word. */
+const PHPSTAN_VALUE_OPTIONS = new Set([
+  "--memory-limit",
+  "--error-format",
+  "--autoload-file",
+  "-a",
+  "--tmp-file",
+  "--instead-of",
+]);
+
+/**
+ * What in a command narrows a PHPStan analysis: `--level`, `-l`, `-c` and `--configuration`, and
+ * paths after `analyse`. An empty list for a command that does not run `phpstan analyse`.
+ *
+ * @param {string} command
+ * @returns {string[]}
+ */
+export function phpstanNarrowing(command) {
+  const words = splitCommandWords(command);
+  const binary = words.findIndex((word) => /(?:^|[\\/])phpstan(?:\.phar)?$/.test(word));
+  if (binary === -1) return [];
+  const verb = words.findIndex(
+    (word, index) => index > binary && (word === "analyse" || word === "analyze"),
+  );
+  if (verb === -1) return [];
+  const problems = [];
+  for (let index = verb + 1; index < words.length; index += 1) {
+    const word = words[index];
+    if (word === "--") {
+      problems.push(...words.slice(index + 1).map((rest) => `the path ${rest}`));
+      break;
+    }
+    if (word === "--level" || word.startsWith("--level=") || /^-l/.test(word)) {
+      problems.push(`${word.split("=")[0].replace(/^-l.+$/, "-l")}`);
+      if (word === "--level" || word === "-l") index += 1;
+    } else if (word === "--configuration" || word.startsWith("--configuration=")) {
+      problems.push("--configuration");
+      if (word === "--configuration") index += 1;
+    } else if (/^-c/.test(word)) {
+      problems.push("-c");
+      if (word === "-c") index += 1;
+    } else if (PHPSTAN_VALUE_OPTIONS.has(word)) {
+      index += 1;
+    } else if (word.startsWith("-") || /^@(?:no_)?additional_args$/.test(word)) {
+      continue;
+    } else if (/^(?:&&|\|\||;|\||>|2>|<)$/.test(word)) {
+      break;
+    } else {
+      problems.push(`the path ${word}`);
+    }
+  }
+  return problems;
+}
+
+/**
+ * Runs PHPStan's `dump-parameters` in an app and returns the effective, merged parameters, or
+ * the reason it could not.
+ *
+ * @param {string} appAbs
+ * @returns {{ parameters: Record<string, unknown>, config: string | null } | { error: string }}
+ */
+function phpstanParameters(appAbs) {
+  if (!fs.existsSync(path.join(appAbs, "vendor", "bin", "phpstan"))) {
+    return {
+      error:
+        "PHPStan is not installed (vendor/bin/phpstan is missing); run composer install so " +
+        "the effective configuration can be read",
+    };
+  }
+  const php = process.env.PHP_BINARY || "php";
+  const result = spawnSync(
+    php,
+    ["vendor/bin/phpstan", "dump-parameters", "--json", "--no-interaction"],
+    {
+      cwd: appAbs,
+      encoding: "utf8",
+      timeout: LARAVEL_TOOL_TIMEOUT_MS,
+      windowsHide: true,
+      maxBuffer: 64 * 1024 * 1024,
+      stdio: ["ignore", "pipe", "pipe"],
+    },
+  );
+  if (result.error) {
+    return {
+      error: `could not run ${php} vendor/bin/phpstan dump-parameters (${result.error.code})`,
+    };
+  }
+  const note = /Using configuration file (.+?)\.?\s*$/m.exec(result.stderr ?? "");
+  if (result.status !== 0) {
+    const reason = (result.stderr ?? "")
+      .split("\n")
+      .map((line) => line.trim())
+      .filter((line) => line !== "" && !line.startsWith("Note: "));
+    return {
+      error: `PHPStan could not read its configuration: ${reason.slice(0, 3).join(" ") || `exit ${result.status}`}`,
+    };
+  }
+  for (const text of [result.stdout, restoreConsoleEscapes(result.stdout)]) {
+    try {
+      const parameters = JSON.parse(text);
+      if (!isPlainObject(parameters)) break;
+      return { parameters, config: note ? note[1] : null };
+    } catch {
+      // Try the restored text, then give up.
+    }
+  }
+  return { error: "PHPStan's dump-parameters did not print JSON" };
+}
+
+/**
+ * PHPStan prints the dump through Symfony Console's formatter, which turns `\<` into `<` and
+ * `\>` into `>`. Inside a JSON string that eats one backslash of an escaped backslash before an
+ * angle bracket, as in the baseline pattern `Collection\<int\>`, and leaves an escape JSON does
+ * not have. This puts that backslash back; text the formatter left valid comes out unchanged.
+ *
+ * @param {string} json
+ * @returns {string}
+ */
+export function restoreConsoleEscapes(json) {
+  let out = "";
+  let inString = false;
+  for (let index = 0; index < json.length; index += 1) {
+    const char = json[index];
+    if (!inString) {
+      inString = char === '"';
+      out += char;
+    } else if (char === "\\") {
+      const next = json[index + 1] ?? "";
+      // A valid escape is copied as a pair, so the second backslash of an escaped backslash
+      // never starts an escape of its own.
+      out += next === "<" || next === ">" ? "\\\\" : char + next;
+      if (next !== "<" && next !== ">") index += 1;
+    } else {
+      inString = char !== '"';
+      out += char;
+    }
+  }
+  return out;
+}
+
+/** The rule's allowlist entries that are in force today, each with its line. */
+function activeAllowlistEntries(root, ruleId, today) {
+  const rel = `${allowlistsDirOf(root)}/${ruleId}.json`;
+  const read = readProjectJson(root, rel, "allowlist");
+  const value = read.document?.value;
+  if (!isPlainObject(value) || !Array.isArray(value.entries)) return { path: rel, entries: [] };
+  const entries = [];
+  value.entries.forEach((entry, index) => {
+    if (!isPlainObject(entry) || typeof entry.match !== "string") return;
+    if (typeof entry.expires !== "string" || !isCalendarDate(entry.expires)) return;
+    if (entry.expires < today) return;
+    entries.push({ match: entry.match, line: lineOf(read.document.lines, `/entries/${index}`) });
+  });
+  return { path: rel, entries };
+}
+
+/** A path PHPStan reports (absolute, maybe a glob) relative to the project root, with `/`. */
+function projectPath(root, absolute) {
+  const rel = path.relative(root, absolute).split(path.sep).join("/");
+  return rel === "" ? "." : rel;
+}
+
+function phpstanLevelValue(level) {
+  if (level === "max") return Number.POSITIVE_INFINITY;
+  if (typeof level === "number") return level;
+  if (typeof level === "string" && /^\d+$/.test(level)) return Number(level);
+  return null;
+}
+
+/** Every exclusion of PHPStan's excludePaths, in its list or its analyse/analyseAndScan form. */
+function excludedPaths(exclude) {
+  const excluded = [];
+  if (Array.isArray(exclude)) excluded.push(...exclude);
+  else if (isPlainObject(exclude)) {
+    for (const list of Object.values(exclude)) if (Array.isArray(list)) excluded.push(...list);
+  }
+  return [...new Set(excluded.filter((item) => typeof item === "string"))];
+}
+
+/** The directories Symfony Finder's ignoreVCS() leaves out besides the dot directories. */
+const PHPSTAN_VCS_DIRECTORIES = new Set(["_svn", "CVS", "_darcs"]);
+
+/**
+ * PHP's fnmatch() as PHPStan calls it on an exclusion: no flags on POSIX, so `*` and `?` also
+ * match `/` and a backslash escapes; FNM_NOESCAPE and FNM_CASEFOLD on Windows.
+ */
+function fnmatchRegExp(pattern, windows) {
+  const literal = (char) => char.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
+  let source = "";
+  for (let index = 0; index < pattern.length; index += 1) {
+    const char = pattern[index];
+    if (char === "*") source += "[\\s\\S]*";
+    else if (char === "?") source += "[\\s\\S]";
+    else if (char === "\\" && !windows && index + 1 < pattern.length) {
+      index += 1;
+      source += literal(pattern[index]);
+    } else if (char === "[") {
+      let start = index + 1;
+      if (pattern[start] === "!" || pattern[start] === "^") start += 1;
+      if (pattern[start] === "]") start += 1;
+      const close = pattern.indexOf("]", start);
+      if (close === -1) {
+        source += "\\[";
+        continue;
+      }
+      let body = pattern.slice(index + 1, close);
+      const negate = body.startsWith("!") || body.startsWith("^");
+      if (negate) body = body.slice(1);
+      source += `[${negate ? "^" : ""}${body.replace(/[\\\]^]/g, "\\$&")}]`;
+      index = close;
+    } else source += literal(char);
+  }
+  return new RegExp(`^${source}$`, windows ? "i" : "");
+}
+
+/**
+ * PHPStan's FileExcluder: an exclusion with `*`, `?`, `[` or `]` is an fnmatch() pattern, an
+ * existing file excludes itself, an existing directory every file under it, and anything else
+ * nothing. Returns the test for a file and the directories a walk can skip.
+ */
+function phpstanExcluder(excludes) {
+  const windows = process.platform === "win32";
+  const normalize = (entry) => (windows ? entry.replaceAll("\\", "/") : entry);
+  const files = new Set();
+  const dirs = [];
+  const patterns = [];
+  for (const entry of excludes) {
+    const trailing = /[\\/]$/.test(entry);
+    let resolved = normalize(path.resolve(entry));
+    if (trailing && !resolved.endsWith("/")) resolved += "/";
+    if (/[*?[\]]/.test(resolved)) {
+      patterns.push(fnmatchRegExp(resolved, windows));
+      continue;
+    }
+    let stat = null;
+    try {
+      stat = fs.statSync(resolved);
+    } catch {
+      continue;
+    }
+    if (stat.isFile()) files.add(resolved);
+    else if (stat.isDirectory()) dirs.push(resolved.endsWith("/") ? resolved : `${resolved}/`);
+  }
+  return {
+    file(fileAbs) {
+      const file = normalize(fileAbs);
+      return (
+        files.has(file) ||
+        dirs.some((dir) => file.startsWith(dir)) ||
+        patterns.some((pattern) => pattern.test(file))
+      );
+    },
+    dir(dirAbs) {
+      const dir = `${normalize(dirAbs)}/`;
+      return dirs.some((prefix) => dir.startsWith(prefix));
+    },
+  };
+}
+
+/**
+ * The files PHPStan analyses, found the way its FileFinder finds them: a path that is a file
+ * counts whatever its extension; a directory is walked for the configured file extensions,
+ * following symbolic links (a link back into its own walk ends there) and leaving out dot files and
+ * VCS directories; then the analyse exclusions apply. A directory it cannot list is returned, so
+ * the caller can fail on it.
+ */
+function phpstanAnalysedFiles(paths, excludes, extensions) {
+  const excluder = phpstanExcluder(excludes);
+  const suffixes = extensions.map((extension) => `.${extension}`);
+  const files = new Set();
+  const unreadable = [];
+  let truncated = false;
+  const add = (file) => {
+    if (excluder.file(file) || files.has(file)) return;
+    if (files.size >= MAX_PHP_SCAN_FILES) truncated = true;
+    else files.add(file);
+  };
+  for (const entry of paths) {
+    const start = path.resolve(entry);
+    let stat;
+    try {
+      stat = fs.statSync(start);
+    } catch {
+      continue;
+    }
+    if (stat.isFile()) {
+      add(start);
+      continue;
+    }
+    const stack = [{ dir: start, ancestors: new Set() }];
+    while (stack.length > 0 && !truncated) {
+      const { dir, ancestors } = stack.pop();
+      let real;
+      let listing;
+      try {
+        real = fs.realpathSync(dir);
+        if (ancestors.has(real)) continue;
+        listing = fs.readdirSync(dir, { withFileTypes: true });
+      } catch {
+        unreadable.push(dir);
+        continue;
+      }
+      const within = new Set(ancestors).add(real);
+      for (const item of listing) {
+        if (item.name.startsWith(".") || PHPSTAN_VCS_DIRECTORIES.has(item.name)) continue;
+        const full = path.join(dir, item.name);
+        let kind = item;
+        if (item.isSymbolicLink()) {
+          try {
+            kind = fs.statSync(full);
+          } catch {
+            continue;
+          }
+        }
+        if (kind.isDirectory()) {
+          if (!excluder.dir(full)) stack.push({ dir: full, ancestors: within });
+        } else if (suffixes.some((suffix) => item.name.endsWith(suffix))) {
+          add(full);
+        }
+      }
+    }
+  }
+  return { files: [...files].sort(), truncated, unreadable: unreadable.sort() };
+}
+
+/** Root-relative PHP files under `dirAbs`, skipping vendor and generated directories. */
+function phpFilesUnder(root, dirAbs) {
+  const files = [];
+  let truncated = false;
+  const stack = [dirAbs];
+  while (stack.length > 0) {
+    const dir = stack.pop();
+    let listing;
+    try {
+      listing = fs.readdirSync(dir, { withFileTypes: true });
+    } catch {
+      continue;
+    }
+    for (const entry of listing) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        const rel = projectPath(root, full);
+        if (!PHP_SCAN_PRUNED.has(entry.name) && !rel.endsWith("bootstrap/cache")) stack.push(full);
+      } else if (entry.isFile() && entry.name.endsWith(".php")) {
+        if (files.length >= MAX_PHP_SCAN_FILES) {
+          truncated = true;
+          break;
+        }
+        files.push(full);
+      }
+    }
+  }
+  return { files: files.sort(), truncated };
+}
+
+/**
+ * check-phpstan-config (BE-004, BE-098): reads each Laravel app's effective PHPStan parameters
+ * with `phpstan dump-parameters`, so a local phpstan.neon that overrides phpstan.neon.dist is
+ * read too. `floor` fails when the level is below `rules.BE-004.minLevel` (8 by default), when
+ * app, database, routes or tests is not analysed, when an exclusion has no allowlist entry in
+ * force (an entry that excuses no exclusion fails too), when reportUnmatchedIgnoredErrors is off,
+ * and when the composer analyse script passes --level, -l, -c, --configuration or paths.
+ * `ignore-comments` fails when reportIgnoresWithoutComments is off and on each
+ * `@phpstan-ignore-line` or `@phpstan-ignore-next-line` in an analysed PHP file; a scan it cannot
+ * finish fails too. Tests pass their own `dump` in place of PHPStan.
+ *
+ * @param {{ root: string, subCheck?: string | null, today?: string,
+ *   dump?: (appAbs: string) => ReturnType<typeof phpstanParameters> }} options
+ * @returns {CheckResult}
+ */
+export function checkPhpstanConfig({
+  root,
+  subCheck = null,
+  today = todayUtc(),
+  dump = phpstanParameters,
+}) {
+  const check = "check-phpstan-config";
+  const subChecks = selectSubChecks(check, PHPSTAN_CONFIG_SUB_CHECKS, subCheck);
+  const findings = [];
+  const apps = laravelAppDirs(root);
+  const minLevel = manifestRuleOption(root, "BE-004", "minLevel");
+  const details = { minLevel, apps: [] };
+  const allowlist = activeAllowlistEntries(root, "BE-004", today);
+  const used = new Set();
+  for (const app of apps) {
+    const appAbs = path.join(root, ...app.split("/"));
+    const composerJson = inDir(app, "composer.json");
+    const read = dump(appAbs);
+    if ("error" in read) {
+      for (const sub of subChecks) {
+        findings.push({ id: `${check}:${sub}`, path: composerJson, line: 1, message: read.error });
+      }
+      continue;
+    }
+    const { parameters } = read;
+    const config = read.config
+      ? projectPath(root, read.config)
+      : firstFile(root, app, PHPSTAN_CONFIG_FILES);
+    const configText = config
+      ? (readSmallText(path.join(root, ...config.split("/")), MAX_TEXT_BYTES) ?? "")
+      : "";
+    const where = config ?? composerJson;
+    const lineOfKey = (key) => lineMatching(configText, new RegExp(`^\\s*${key}\\s*:`));
+    const paths = Array.isArray(parameters.paths)
+      ? parameters.paths.filter((entry) => typeof entry === "string")
+      : [];
+    details.apps.push({ app, config, level: parameters.level ?? null, paths: paths.length });
+
+    if (subChecks.includes("floor")) {
+      const id = `${check}:floor`;
+      const level = phpstanLevelValue(parameters.level);
+      if (level === null) {
+        findings.push({
+          id,
+          path: where,
+          line: lineOfKey("level"),
+          message: `sets no PHPStan level; set level ${minLevel} or higher (rules.BE-004.minLevel)`,
+        });
+      } else if (level < minLevel) {
+        findings.push({
+          id,
+          path: where,
+          line: lineOfKey("level"),
+          message:
+            `level ${parameters.level} is below the floor ${minLevel} (rules.BE-004.minLevel); ` +
+            "the level only rises: fix the errors, or move them into the baseline",
+        });
+      }
+      for (const dir of PHPSTAN_REQUIRED_DIRS) {
+        const dirAbs = path.join(appAbs, dir);
+        if (!fs.existsSync(dirAbs)) continue;
+        const covered = paths.some((entry) => {
+          const relative = path.relative(path.resolve(entry), dirAbs);
+          return relative === "" || (!relative.startsWith("..") && !path.isAbsolute(relative));
+        });
+        if (!covered) {
+          findings.push({
+            id,
+            path: where,
+            line: lineOfKey("paths"),
+            message: `does not analyse ${inDir(app, dir)}; list ${dir} under paths`,
+          });
+        }
+      }
+      for (const entry of excludedPaths(parameters.excludePaths)) {
+        const match = projectPath(root, path.resolve(entry));
+        const excuse = allowlist.entries.find((candidate) => candidate.match === match);
+        if (excuse) {
+          used.add(excuse.match);
+          continue;
+        }
+        findings.push({
+          id,
+          path: where,
+          line: lineOfKey("excludePaths"),
+          message:
+            `excludes ${match} from the analysis without an allowlist entry in force; add a ` +
+            `dated entry whose match is "${match}" to ${allowlist.path}, or analyse it`,
+        });
+      }
+      if (parameters.reportUnmatchedIgnoredErrors !== true) {
+        findings.push({
+          id,
+          path: where,
+          line: lineOfKey("reportUnmatchedIgnoredErrors"),
+          message:
+            "turns reportUnmatchedIgnoredErrors off, so a baseline entry that no longer matches " +
+            "stays; set it to true",
+        });
+      }
+      const composer = readProjectJson(root, composerJson, id);
+      findings.push(...composer.findings);
+      const scripts = isPlainObject(composer.document?.value?.scripts)
+        ? composer.document.value.scripts
+        : {};
+      for (const { command, pointer } of composerScriptCommands(scripts, "analyse")) {
+        const narrowing = phpstanNarrowing(command);
+        if (narrowing.length === 0) continue;
+        findings.push({
+          id,
+          path: composerJson,
+          line: lineOf(composer.document.lines, pointer),
+          message:
+            `the analyse script passes ${narrowing.join(", ")} to PHPStan, which overrides the ` +
+            `configuration the floor reads; set them in ${config ?? "phpstan.neon.dist"} instead`,
+        });
+      }
+    }
+
+    if (subChecks.includes("ignore-comments")) {
+      const id = `${check}:ignore-comments`;
+      if (parameters.reportIgnoresWithoutComments !== true) {
+        findings.push({
+          id,
+          path: where,
+          line: lineOfKey("reportIgnoresWithoutComments"),
+          message:
+            "turns reportIgnoresWithoutComments off, so an inline ignore needs no reason; set it " +
+            "to true",
+        });
+      }
+      const extensions = Array.isArray(parameters.fileExtensions)
+        ? parameters.fileExtensions.filter((item) => typeof item === "string" && item !== "")
+        : [];
+      const scan = phpstanAnalysedFiles(
+        paths,
+        excludedPaths(parameters.excludePaths),
+        extensions.length > 0 ? extensions : ["php"],
+      );
+      if (scan.truncated) {
+        findings.push({
+          id,
+          path: where,
+          line: lineOfKey("paths"),
+          message: `analyses more than ${MAX_PHP_SCAN_FILES} files, so the scan for ignore comments stopped`,
+        });
+      }
+      for (const dir of scan.unreadable) {
+        findings.push({
+          id,
+          path: projectPath(root, dir),
+          line: 1,
+          message: "cannot be listed, so it was not scanned for ignore comments",
+        });
+      }
+      for (const file of scan.files) {
+        const text = readSmallText(file, MAX_PHP_SCAN_BYTES);
+        if (text === null) {
+          findings.push({
+            id,
+            path: projectPath(root, file),
+            line: 1,
+            message: "cannot be read, so it was not scanned for ignore comments",
+          });
+          continue;
+        }
+        text.split("\n").forEach((line, index) => {
+          const legacy = /@phpstan-ignore-(?:next-)?line\b/.exec(line);
+          if (!legacy) return;
+          findings.push({
+            id,
+            path: projectPath(root, file),
+            line: index + 1,
+            message:
+              `${legacy[0]} ignores every error on the line without naming one; write ` +
+              "@phpstan-ignore <identifier> (<reason>) instead",
+          });
+        });
+      }
+    }
+  }
+  if (subChecks.includes("floor")) {
+    for (const entry of allowlist.entries) {
+      if (used.has(entry.match)) continue;
+      findings.push({
+        id: `${check}:floor`,
+        path: allowlist.path,
+        line: entry.line,
+        message: `the entry for "${entry.match}" excuses no exclusion; remove it`,
+      });
+    }
+  }
+  const sorted = sortFindings(findings);
+  const scope = subCheck === null ? check : `${check}:${subCheck}`;
+  let summary;
+  if (apps.length === 0) summary = `${scope}: no Laravel app; nothing to check`;
+  else if (sorted.length > 0) summary = `${scope}: ${plural(sorted.length, "problem")}`;
+  else summary = `${scope}: the PHPStan floor holds in ${plural(apps.length, "Laravel app")}`;
+  return { findings: sorted, summary, details };
+}
+
+// ----- check-baselines -----------------------------------------------------------------------
+
+/** Width of a line's leading whitespace, a tab counting four. */
+function indentWidth(line) {
+  let width = 0;
+  for (const char of line) {
+    if (char === " ") width += 1;
+    else if (char === "\t") width += 4;
+    else break;
+  }
+  return width;
+}
+
+/**
+ * The items of a NEON list under `key:` (block form `- item`, or an inline `[a, b]`), each with
+ * its text and 1-based line. Enough of NEON for `includes` and `ignoreErrors`.
+ *
+ * @param {string} text
+ * @param {string} key
+ * @returns {Array<{ text: string, line: number }>}
+ */
+export function neonListItems(text, key) {
+  const lines = text.split(/\r?\n/);
+  const items = [];
+  const keyPattern = new RegExp(`^[ \\t]*${key}:[ \\t]*(.*?)[ \\t]*(?:#.*)?$`);
+  for (let index = 0; index < lines.length; index += 1) {
+    const match = keyPattern.exec(lines[index]);
+    if (!match) continue;
+    const inline = /^\[(.*)\]$/.exec(match[1]);
+    if (inline) {
+      for (const part of inline[1].split(",")) {
+        if (part.trim() !== "") items.push({ text: part.trim(), line: index + 1 });
+      }
+      continue;
+    }
+    if (match[1] !== "") continue;
+    const indent = indentWidth(lines[index]);
+    let itemIndent = null;
+    let current = null;
+    for (let next = index + 1; next < lines.length; next += 1) {
+      const line = lines[next];
+      if (/^\s*(?:#.*)?$/.test(line)) continue;
+      const width = indentWidth(line);
+      if (width <= indent) break;
+      const trimmed = line.trim();
+      if (/^-(?:\s|$)/.test(trimmed) && (itemIndent === null || width === itemIndent)) {
+        itemIndent = width;
+        current = { text: trimmed.slice(1).trim(), line: next + 1 };
+        items.push(current);
+      } else if (current !== null) {
+        current.text += `\n${trimmed}`;
+      }
+    }
+  }
+  return items;
+}
+
+/** The errors an ignoreErrors item ignores: its `count`, or null when it has none. */
+function ignoreItemCount(text) {
+  const match = /(?:^|[\n{,]\s*)count\s*:\s*(\d+)/.exec(text);
+  return match ? Number(match[1]) : null;
+}
+
+/** A NEON include path without quotes and comments. */
+function neonIncludePath(text) {
+  return text
+    .replace(/\s+#.*$/, "")
+    .trim()
+    .replace(/^(['"])(.*)\1$/, "$2");
+}
+
+function gitRun(root, args) {
+  const result = spawnSync("git", args, {
+    cwd: root,
+    encoding: "utf8",
+    timeout: LARAVEL_TOOL_TIMEOUT_MS,
+    windowsHide: true,
+    maxBuffer: 256 * 1024 * 1024,
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  return {
+    ok: !result.error && result.status === 0,
+    status: result.error ? null : result.status,
+    stdout: result.stdout ?? "",
+    stderr: result.stderr ?? "",
+  };
+}
+
+/**
+ * Where the budget is read: the working tree, or a commit (`rev`). In a git work tree the inline
+ * ignores are counted with `git grep`, so files .gitignore keeps out are not counted.
+ */
+function budgetSource(root, rev, useGit) {
+  return {
+    rev,
+    read(rel) {
+      if (rev === null) return readSmallText(path.join(root, ...rel.split("/")), MAX_TEXT_BYTES);
+      const shown = gitRun(root, ["show", `${rev}:./${rel}`]);
+      return shown.ok ? shown.stdout : null;
+    },
+    /** Lines with an inline ignore, per root-relative PHP file under `app`. */
+    inlineIgnores(app) {
+      const counts = new Map();
+      const keep = (rel) =>
+        rel.endsWith(".php") &&
+        !rel.split("/").some((part) => PHP_SCAN_PRUNED.has(part)) &&
+        !rel.includes("bootstrap/cache/");
+      if (rev === null && !useGit) {
+        const appAbs = path.join(root, ...app.split("/"));
+        for (const file of phpFilesUnder(root, appAbs).files) {
+          const text = readSmallText(file, MAX_TEXT_BYTES) ?? "";
+          const lines = text.split("\n").filter((line) => line.includes("@phpstan-ignore")).length;
+          if (lines > 0) counts.set(projectPath(root, file), lines);
+        }
+        return counts;
+      }
+      const args = ["grep", "-c", "-I", "--no-color", "-F", "-e", "@phpstan-ignore"];
+      if (rev === null) args.push("--untracked");
+      else args.push(rev);
+      args.push("--", app === "." ? "." : app);
+      const run = gitRun(root, args);
+      if (run.status !== 0 && run.status !== 1) {
+        throw new UsageError(`git grep failed: ${run.stderr.trim().split("\n")[0]}`);
+      }
+      for (const line of run.stdout.split("\n")) {
+        const text = rev === null ? line : line.slice(rev.length + 1);
+        const split = text.lastIndexOf(":");
+        if (split === -1) continue;
+        const rel = text.slice(0, split);
+        if (keep(rel)) counts.set(rel, Number(text.slice(split + 1)));
+      }
+      return counts;
+    },
+  };
+}
+
+/**
+ * An app's PHPStan error budget at a source: the configuration PHPStan picks and the files it
+ * includes from inside the app (not vendor), each `ignoreErrors` item counting its `count` (or one
+ * without), and every line of an app PHP file with `@phpstan-ignore`.
+ */
+function phpstanBudget(root, app, source) {
+  const config = PHPSTAN_CONFIG_FILES.map((name) => inDir(app, name)).find(
+    (rel) => source.read(rel) !== null,
+  );
+  if (config === undefined) return null;
+  const budget = { config, baseline: 0, ignoreErrors: 0, inline: 0, uncounted: [], files: [] };
+  const queue = [config];
+  const seen = new Set();
+  const appAbs = path.join(root, ...app.split("/"));
+  while (queue.length > 0) {
+    const rel = queue.shift();
+    if (seen.has(rel)) continue;
+    seen.add(rel);
+    const text = source.read(rel);
+    if (text === null) continue;
+    budget.files.push(rel);
+    const isBaseline = /baseline/i.test(path.posix.basename(rel));
+    if (rel.endsWith(".php")) {
+      const entries = text.split(/\$ignoreErrors\[\]\s*=/).slice(1);
+      for (const entry of entries) {
+        const count = /'count'\s*=>\s*(\d+)/.exec(entry);
+        budget[isBaseline ? "baseline" : "ignoreErrors"] += count ? Number(count[1]) : 1;
+      }
+      continue;
+    }
+    for (const item of neonListItems(text, "ignoreErrors")) {
+      const count = ignoreItemCount(item.text);
+      budget[isBaseline ? "baseline" : "ignoreErrors"] += count ?? 1;
+      if (count === null && isBaseline) budget.uncounted.push({ path: rel, line: item.line });
+    }
+    for (const item of neonListItems(text, "includes")) {
+      const include = neonIncludePath(item.text);
+      // A %parameter% path resolves to no file here, so what it includes is not counted.
+      if (include === "") continue;
+      const target = path.resolve(path.dirname(path.join(root, ...rel.split("/"))), include);
+      const fromApp = path.relative(appAbs, target);
+      if (fromApp.startsWith("..") || path.isAbsolute(fromApp)) continue;
+      if (fromApp.split(path.sep).includes("vendor")) continue;
+      queue.push(projectPath(root, target));
+    }
+  }
+  for (const lines of source.inlineIgnores(app).values()) budget.inline += lines;
+  budget.total = budget.baseline + budget.ignoreErrors + budget.inline;
+  return budget;
+}
+
+function describeBudget(budget) {
+  return (
+    `${budget.total} (baseline ${budget.baseline}, other ignoreErrors ${budget.ignoreErrors}, ` +
+    `inline ignores ${budget.inline})`
+  );
+}
+
+/**
+ * check-baselines (BE-005): the `phpstan` sub-check counts each Laravel app's PHPStan error
+ * budget, the sum of the baseline's `count` entries, the other `ignoreErrors` entries and the
+ * lines with an inline `@phpstan-ignore`, and fails on a baseline entry without a count. It also
+ * fails when the budget grew since `base` (a commit, such as the pull request's base branch), or
+ * without one since the last commit, so `composer check` and the Stop gate catch a baseline grown
+ * in the working tree; outside git it compares nothing. An app with no PHPStan configuration at the
+ * base starts its budget here, and so does a project whose base has no manifest: adopting the
+ * Standard raises the level and adds its rules, so the change that adopts it sets the budget.
+ * `head` reads a commit instead of the working tree.
+ *
+ * @param {{ root: string, subCheck?: string | null, base?: string | null, head?: string | null }} options
+ * @returns {CheckResult}
+ */
+export function checkBaselines({ root, subCheck = null, base = null, head = null }) {
+  const check = "check-baselines";
+  selectSubChecks(check, BASELINE_SUB_CHECKS, subCheck);
+  const id = `${check}:phpstan`;
+  if (head !== null && base === null) throw new UsageError(`${check}: --head needs --base`);
+  for (const rev of [base, head]) {
+    if (rev === null) continue;
+    if (!gitRun(root, ["rev-parse", "--verify", "--quiet", `${rev}^{commit}`]).ok) {
+      throw new UsageError(`${check}: ${rev} is not a commit of the git repository at --root`);
+    }
+  }
+  const since =
+    base ??
+    (gitRun(root, ["rev-parse", "--verify", "--quiet", "HEAD^{commit}"]).ok ? "HEAD" : null);
+  const comparing = since !== null;
+  const headSource = budgetSource(root, head, comparing);
+  const baseSource = comparing ? budgetSource(root, since, true) : null;
+  // A base without the manifest is the project before it adopted the Standard.
+  const adoptedAtBase = baseSource !== null && baseSource.read(MANIFEST_PATH) !== null;
+  const findings = [];
+  const apps = laravelAppDirs(root);
+  const details = { base: since, head, apps: [] };
+  for (const app of apps) {
+    const current = phpstanBudget(root, app, headSource);
+    if (current === null) continue;
+    for (const entry of current.uncounted) {
+      findings.push({
+        id,
+        path: entry.path,
+        line: entry.line,
+        message:
+          "this baseline entry has no count, so it ignores the error any number of times; " +
+          "regenerate the baseline with composer baseline:update",
+      });
+    }
+    const previous = adoptedAtBase ? phpstanBudget(root, app, baseSource) : null;
+    details.apps.push({
+      app,
+      head: describeBudget(current),
+      base: previous === null ? null : describeBudget(previous),
+    });
+    if (previous !== null && current.total > previous.total) {
+      findings.push({
+        id,
+        path: current.config,
+        line: 1,
+        message:
+          `the PHPStan error budget grew from ${describeBudget(previous)} at ${since} to ` +
+          `${describeBudget(current)}; fix the new errors instead of ignoring them (the ` +
+          "baseline only shrinks)",
+      });
+    }
+  }
+  const sorted = sortFindings(findings);
+  const scope = subCheck === null ? check : id;
+  let summary;
+  if (details.apps.length === 0) {
+    summary = `${scope}: no Laravel app with a PHPStan configuration; nothing to check`;
+  } else if (sorted.length > 0) {
+    summary = `${scope}: ${plural(sorted.length, "problem")}`;
+  } else {
+    const budgets = details.apps
+      .map((entry) => (entry.app === "." ? entry.head : `${entry.app} ${entry.head}`))
+      .join("; ");
+    let verdict = "every baseline entry is counted";
+    if (comparing && !adoptedAtBase) {
+      verdict = `the budget starts here, since ${since} has no manifest`;
+    } else if (comparing) {
+      verdict = base !== null ? "no growth since the base" : "no growth since the last commit";
+    }
+    summary = `${scope}: ${verdict}: ${budgets}`;
+  }
+  return { findings: sorted, summary, details };
+}
+
+// ----- check-security-suites -----------------------------------------------------------------
+
+const PHPUNIT_DISABLE_FLAG = /--do-not-fail-on-(?:incomplete|risky)\b/;
+
+/** The attributes of a PHPUnit configuration's root element, and its line. */
+export function phpunitRootAttributes(text) {
+  const masked = text.replace(/<!--[\s\S]*?-->/g, (comment) => comment.replace(/[^\n]/g, " "));
+  const element = /<phpunit\b([^>]*)>/.exec(masked);
+  if (!element) return null;
+  const attributes = {};
+  for (const match of element[1].matchAll(/([\w:.-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) {
+    attributes[match[1]] = match[2] ?? match[3];
+  }
+  return { attributes, line: lineAt(masked, element.index) };
+}
+
+/** The configuration file a PHPUnit or Pest command names with -c or --configuration, if any. */
+function namedPhpunitConfig(command) {
+  const words = splitCommandWords(command);
+  for (let index = 0; index < words.length; index += 1) {
+    const word = words[index];
+    if (word === "-c" || word === "--configuration") return words[index + 1] ?? null;
+    if (word.startsWith("--configuration=")) return word.slice("--configuration=".length);
+    if (/^-c./.test(word)) return word.slice(2);
+  }
+  return null;
+}
+
+/**
+ * check-security-suites (BE-107): the `runner-flags` sub-check fails unless each Laravel app's
+ * PHPUnit configuration (the one the composer test script names, else phpunit.xml,
+ * phpunit.xml.dist or phpunit.dist.xml) sets failOnIncomplete and failOnRisky on its root
+ * element and the test script passes --fail-on-incomplete, and it fails on --do-not-fail-on-
+ * incomplete or --do-not-fail-on-risky in any composer script or GitHub Actions workflow.
+ *
+ * @param {{ root: string, subCheck?: string | null }} options
+ * @returns {CheckResult}
+ */
+export function checkSecuritySuites({ root, subCheck = null }) {
+  const check = "check-security-suites";
+  selectSubChecks(check, SECURITY_SUITES_SUB_CHECKS, subCheck);
+  const id = `${check}:runner-flags`;
+  const findings = [];
+  const apps = laravelAppDirs(root);
+  for (const app of apps) {
+    const composerJson = inDir(app, "composer.json");
+    const composer = readProjectJson(root, composerJson, id);
+    findings.push(...composer.findings);
+    const scripts = isPlainObject(composer.document?.value?.scripts)
+      ? composer.document.value.scripts
+      : {};
+    const testCommands = composerScriptCommands(scripts, "test");
+    if (!testCommands.some(({ command }) => /(?:^|\s)--fail-on-incomplete\b/.test(command))) {
+      findings.push({
+        id,
+        path: composerJson,
+        line: composer.document ? lineOf(composer.document.lines, "/scripts/test") : 1,
+        message:
+          testCommands.length === 0
+            ? "has no test script; add one that runs the suite with --fail-on-incomplete"
+            : "the test script does not pass --fail-on-incomplete to the test runner",
+      });
+    }
+    for (const [name, value] of Object.entries(scripts)) {
+      const list = Array.isArray(value) ? value : [value];
+      list.forEach((entry, index) => {
+        if (typeof entry !== "string") return;
+        const flag = PHPUNIT_DISABLE_FLAG.exec(entry);
+        if (!flag) return;
+        const pointer = `/scripts/${pointerToken(name)}${Array.isArray(value) ? `/${index}` : ""}`;
+        findings.push({
+          id,
+          path: composerJson,
+          line: lineOf(composer.document.lines, pointer),
+          message: `the ${name} script passes ${flag[0]}, so such a test passes the run`,
+        });
+      });
+    }
+    const named = testCommands.map(({ command }) => namedPhpunitConfig(command)).find(Boolean);
+    const config = named ? inDir(app, named) : firstFile(root, app, PHPUNIT_CONFIG_FILES);
+    if (config === null) {
+      findings.push({
+        id,
+        path: composerJson,
+        line: 1,
+        message: "the app has no phpunit.xml, phpunit.xml.dist or phpunit.dist.xml",
+      });
+      continue;
+    }
+    const text = readSmallText(path.join(root, ...config.split("/")), MAX_TEXT_BYTES);
+    const phpunit = text === null ? null : phpunitRootAttributes(text);
+    if (phpunit === null) {
+      findings.push({
+        id,
+        path: config,
+        line: 1,
+        message: text === null ? "cannot be read" : "has no <phpunit> root element",
+      });
+      continue;
+    }
+    for (const attribute of ["failOnIncomplete", "failOnRisky"]) {
+      const value = phpunit.attributes[attribute];
+      if (typeof value === "string" && value.trim().toLowerCase() === "true") continue;
+      findings.push({
+        id,
+        path: config,
+        line: phpunit.line,
+        message:
+          `the <phpunit> element ${value === undefined ? "does not set" : `sets ${attribute}="${value}" instead of`} ` +
+          `${attribute}="true", so such a test passes the run`,
+      });
+    }
+  }
+  const workflowsDir = path.join(root, ".github", "workflows");
+  let workflows = [];
+  try {
+    workflows = fs
+      .readdirSync(workflowsDir, { withFileTypes: true })
+      .filter((entry) => entry.isFile() && /\.ya?ml$/.test(entry.name))
+      .map((entry) => entry.name)
+      .sort();
+  } catch {
+    // No workflows.
+  }
+  for (const name of workflows) {
+    const rel = `.github/workflows/${name}`;
+    const text = readSmallText(path.join(workflowsDir, name), MAX_TEXT_BYTES) ?? "";
+    text.split("\n").forEach((line, index) => {
+      const flag = PHPUNIT_DISABLE_FLAG.exec(line);
+      if (!flag || /^\s*#/.test(line)) return;
+      findings.push({
+        id,
+        path: rel,
+        line: index + 1,
+        message: `passes ${flag[0]}, so such a test passes the run`,
+      });
+    });
+  }
+  const sorted = sortFindings(findings);
+  const scope = subCheck === null ? check : id;
+  let summary;
+  if (apps.length === 0) summary = `${scope}: no Laravel app; nothing to check`;
+  else if (sorted.length > 0) summary = `${scope}: ${plural(sorted.length, "problem")}`;
+  else
+    summary = `${scope}: incomplete and risky tests fail the run in ${plural(apps.length, "Laravel app")}`;
+  return { findings: sorted, summary, details: { apps, workflows: workflows.length } };
+}
+
+// ----- check-workflows -----------------------------------------------------------------------
+
+/** Sub-checks of check-workflows. */
+export const WORKFLOWS_SUB_CHECKS = Object.freeze({
+  "quality-audit":
+    "The Laravel quality job runs composer audit --locked as a blocking step of its own, in a workflow that every pull request reaches.",
+});
+
+/**
+ * The quality job of each track whose kit ships a reusable workflow: the job id that workflow
+ * defines. Web and mobile join when their kits ship theirs.
+ */
+const QUALITY_JOBS = Object.freeze({ laravel: "laravel-quality" });
+
+/** Flags the audit step may pass besides --locked: the production scope and output only. */
+const COMPOSER_AUDIT_FLAGS = new Set([
+  "--locked",
+  "--no-dev",
+  "--no-interaction",
+  "-n",
+  "--ansi",
+  "--no-ansi",
+  "--no-plugins",
+  "-v",
+  "-vv",
+  "-vvv",
+  "--verbose",
+  "--format=table",
+  "--format=plain",
+  "--format=json",
+  "--format=summary",
+  "--abandoned=ignore",
+  "--abandoned=report",
+  "--abandoned=fail",
+]);
+
+/** The shells GitHub Actions provides, by keyword; anything else is a custom command template. */
+const BUILTIN_SHELL = /^(?:bash|sh|pwsh|powershell|cmd)$/;
+
+/** A workflow line the reader does not follow; checks report it instead of guessing. */
+export class WorkflowSyntaxError extends Error {
+  /**
+   * @param {string} message
+   * @param {number} line  1-based line.
+   */
+  constructor(message, line) {
+    super(message);
+    this.name = "WorkflowSyntaxError";
+    this.line = line;
+  }
+}
+
+/** Line of each key or item of every mapping and sequence readWorkflowYaml returned. */
+const YAML_LINES = new WeakMap();
+
+/**
+ * The 1-based line of a key (or a sequence index) in a mapping or sequence that readWorkflowYaml
+ * returned, or `fallback` when it has none.
+ */
+export function yamlLine(container, key, fallback = 1) {
+  return YAML_LINES.get(container)?.get(key) ?? fallback;
+}
+
+const YAML_ITEM = /^-(?:\s|$)/;
+
+/** A `key: rest` line, with a plain or quoted key, or null. */
+function yamlKey(content) {
+  const quoted = /^(?:"((?:[^"\\]|\\.)*)"|'((?:[^']|'')*)')\s*:(?:\s+(.*))?$/.exec(content);
+  if (quoted) {
+    let key = quoted[2]?.replace(/''/g, "'");
+    if (quoted[1] !== undefined) {
+      try {
+        key = JSON.parse(`"${quoted[1]}"`);
+      } catch {
+        return null;
+      }
+    }
+    return { key, rest: quoted[3] ?? "" };
+  }
+  const plain = /^([^\s#'"[\]{},&*!|>%@`?-][^#]*?|-[^\s#][^#]*?)\s*:(?:\s+(.*))?$/.exec(content);
+  return plain ? { key: plain[1], rest: plain[2] ?? "" } : null;
+}
+
+/**
+ * Reads the block-style YAML that GitHub Actions workflows are written in: mappings, sequences
+ * (indented or not under their key), plain and quoted scalars, `|` and `>` block scalars and
+ * one-line flow collections. Anchors, aliases, tags, merge keys, explicit keys, multi-line quoted
+ * values and second documents raise WorkflowSyntaxError: a check must not pass what it could not
+ * read. Every scalar stays a string, and an empty value is null; {@link yamlLine} gives each
+ * key's line.
+ *
+ * @param {string} text
+ * @returns {unknown}
+ * @throws {WorkflowSyntaxError}
+ */
+export function readWorkflowYaml(text) {
+  const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/);
+  let index = 0;
+  const fail = (message, at = index) => {
+    throw new WorkflowSyntaxError(message, at + 1);
+  };
+  const indentOf = (line) => line.length - line.replace(/^ +/, "").length;
+  const skip = () => {
+    while (index < lines.length && /^\s*(?:#.*)?$/.test(lines[index])) index += 1;
+    if (index < lines.length && /^ *\t/.test(lines[index])) fail("indents with a tab");
+  };
+
+  const quotedAt = (text, start, at) => {
+    let end = start + 1;
+    if (text[start] === "'") {
+      let value = "";
+      while (end < text.length) {
+        if (text[end] === "'" && text[end + 1] === "'") {
+          value += "'";
+          end += 2;
+        } else if (text[end] === "'") {
+          return { value, end: end + 1 };
+        } else {
+          value += text[end];
+          end += 1;
+        }
+      }
+    } else {
+      while (end < text.length) {
+        if (text[end] === "\\") end += 2;
+        else if (text[end] === '"') {
+          try {
+            return { value: JSON.parse(text.slice(start, end + 1)), end: end + 1 };
+          } catch {
+            fail("has a double-quoted value with an escape the reader does not follow", at);
+          }
+        } else end += 1;
+      }
+    }
+    return fail("has a quoted value that continues on the next line", at);
+  };
+
+  const flow = (text, at) => {
+    let pos = 0;
+    const bad = (why) => fail(`has a flow collection the reader does not follow (${why})`, at);
+    const space = () => {
+      while (pos < text.length && /\s/.test(text[pos])) pos += 1;
+    };
+    const scalar = (stops, key) => {
+      space();
+      if (text[pos] === '"' || text[pos] === "'") {
+        const quoted = quotedAt(text, pos, at);
+        pos = quoted.end;
+        return quoted.value;
+      }
+      const begin = pos;
+      while (pos < text.length && !stops.includes(text[pos])) {
+        if (key && text[pos] === ":" && /^(?:[\s,}\]]|$)/.test(text.slice(pos + 1, pos + 2))) break;
+        if (text[pos] === "#" && /\s/.test(text[pos - 1])) bad("a comment inside it");
+        if ("[]{}".includes(text[pos])) bad("a bracket inside a value");
+        pos += 1;
+      }
+      const value = text.slice(begin, pos).trim();
+      if (/^[&*!]/.test(value)) bad("an anchor, alias or tag");
+      return value;
+    };
+    const node = (stops) => {
+      space();
+      const open = text[pos];
+      if (open !== "[" && open !== "{") return scalar(stops, false);
+      const close = open === "[" ? "]" : "}";
+      const collection = open === "[" ? [] : {};
+      pos += 1;
+      space();
+      while (text[pos] !== close) {
+        if (Array.isArray(collection)) collection.push(node([",", "]"]));
+        else {
+          const key = scalar([",", "}"], true);
+          space();
+          if (text[pos] !== ":") bad("a key without a value");
+          pos += 1;
+          if (key === "__proto__" || Object.hasOwn(collection, key)) bad(`the key ${key} twice`);
+          collection[key] = node([",", "}"]);
+        }
+        space();
+        if (text[pos] === ",") {
+          pos += 1;
+          space();
+        } else if (text[pos] !== close) bad(`an unclosed ${open}`);
+      }
+      pos += 1;
+      return collection;
+    };
+    const value = node([]);
+    space();
+    if (pos < text.length && text[pos] !== "#") bad("text after it");
+    return value;
+  };
+
+  const blockScalar = (indent, header, at) => {
+    const match = /^([|>])(?:([+-])([1-9])?|([1-9])([+-])?)?\s*(?:#.*)?$/.exec(header);
+    if (!match) fail("has a block scalar header the reader does not follow", at);
+    const chomp = match[2] ?? match[5] ?? "";
+    const digit = match[3] ?? match[4];
+    let content = digit ? indent + Number(digit) : null;
+    const body = [];
+    while (index < lines.length) {
+      const line = lines[index];
+      // A blank line keeps the spaces beyond the block's indentation, as YAML does.
+      if (line.trim() === "")
+        body.push(content !== null && line.length > content ? line.slice(content) : "");
+      else {
+        const own = indentOf(line);
+        if (own <= indent) break;
+        content ??= own;
+        if (own < content) fail("is indented less than the block scalar it belongs to");
+        body.push(line.slice(content));
+      }
+      index += 1;
+    }
+    let trailing = 0;
+    while (body.length > 0 && body.at(-1) === "") {
+      body.pop();
+      trailing += 1;
+    }
+    if (body.length === 0) return chomp === "+" ? "\n".repeat(trailing) : "";
+    let value = body[0];
+    for (let at = 1; at < body.length; at += 1) {
+      const line = body[at];
+      const previous = body[at - 1];
+      if (match[1] === "|") value += `\n${line}`;
+      else if (line === "") value += "\n";
+      else if (previous === "") value += line;
+      else if (line.startsWith(" ") || previous.startsWith(" ")) value += `\n${line}`;
+      else value += ` ${line}`;
+    }
+    if (chomp === "-") return value;
+    return chomp === "+" ? `${value}\n${"\n".repeat(trailing)}` : `${value}\n`;
+  };
+
+  // A flow collection from `first` on, through the more indented lines until its brackets
+  // close, as formatters write long lists; comments are dropped before the lines are joined.
+  const flowFrom = (first, indent, at) => {
+    let text = "";
+    let depth = 0;
+    let quote = null;
+    for (let line = first; ;) {
+      let end = line.length;
+      for (let k = 0; k < line.length; k += 1) {
+        const char = line[k];
+        if (quote === "'" && char === "'" && line[k + 1] === "'") k += 1;
+        else if (quote === '"' && char === "\\") k += 1;
+        else if (quote !== null) quote = char === quote ? null : quote;
+        else if (char === '"' || char === "'") quote = char;
+        else if (char === "#" && (k === 0 || /\s/.test(line[k - 1]))) {
+          end = k;
+          break;
+        } else if (char === "[" || char === "{") depth += 1;
+        else if (char === "]" || char === "}") depth -= 1;
+      }
+      text += ` ${line.slice(0, end)}`;
+      if (depth <= 0 || quote !== null) break;
+      if (
+        index >= lines.length ||
+        (lines[index].trim() !== "" && indentOf(lines[index]) <= indent)
+      ) {
+        fail("has a flow collection that is not closed", at);
+      }
+      line = lines[index];
+      index += 1;
+    }
+    return flow(text.trim(), at);
+  };
+
+  // A key's or item's value: on its own line (`rest`) or in the more indented lines after it.
+  const value = (indent, rest, at) => {
+    const text = rest.trim();
+    if (text === "" || text.startsWith("#")) {
+      skip();
+      if (index < lines.length) {
+        const own = indentOf(lines[index]);
+        if (own > indent && /^[[{]/.test(lines[index].slice(own))) {
+          index += 1;
+          return flowFrom(lines[index - 1].slice(own), indent, index - 1);
+        }
+        if (own > indent) return node(own);
+        if (own === indent && YAML_ITEM.test(lines[index].slice(own))) return sequence(own);
+      }
+      return null;
+    }
+    if (/^[&*!]/.test(text))
+      fail("uses an anchor, alias or tag, which the reader does not follow", at);
+    if (/^[|>]/.test(text)) return blockScalar(indent, text, at);
+    if (text.startsWith("[") || text.startsWith("{")) return flowFrom(text, indent, at);
+    if (text.startsWith('"') || text.startsWith("'")) {
+      const quoted = quotedAt(text, 0, at);
+      if (!/^(?:\s+#.*|\s*)$/.test(text.slice(quoted.end)))
+        fail("has text after a quoted value", at);
+      return quoted.value;
+    }
+    let plain = text.replace(/\s+#.*$/, "");
+    while (index < lines.length && lines[index].trim() !== "" && indentOf(lines[index]) > indent) {
+      const next = lines[index].trim();
+      if (next.startsWith("#")) break;
+      if (/:(?:\s|$)/.test(next)) fail("continues a value on a line that reads as a key");
+      plain += ` ${next.replace(/\s+#.*$/, "")}`;
+      index += 1;
+    }
+    return plain;
+  };
+
+  const mapping = (indent) => {
+    const map = {};
+    const at = new Map();
+    YAML_LINES.set(map, at);
+    for (skip(); index < lines.length; skip()) {
+      const own = indentOf(lines[index]);
+      if (own < indent) break;
+      if (own > indent) fail("is indented more than the keys before it");
+      const content = lines[index].slice(indent);
+      if (/^(?:---|\.\.\.)(?:\s|$)/.test(content)) fail("starts a second YAML document");
+      if (YAML_ITEM.test(content)) fail("is a list item where a key was expected");
+      const entry = yamlKey(content);
+      if (!entry) fail("is neither a key nor a list item");
+      if (entry.key === "<<") fail("uses a merge key (<<), which the reader does not follow");
+      if (entry.key === "__proto__" || Object.hasOwn(map, entry.key)) {
+        fail(`repeats the key ${entry.key}`);
+      }
+      at.set(entry.key, index + 1);
+      const line = index;
+      index += 1;
+      map[entry.key] = value(indent, entry.rest, line);
+    }
+    return map;
+  };
+
+  const sequence = (indent) => {
+    const list = [];
+    const at = new Map();
+    YAML_LINES.set(list, at);
+    for (skip(); index < lines.length; skip()) {
+      const own = indentOf(lines[index]);
+      if (own < indent) break;
+      if (own > indent) fail("is indented more than the list items before it");
+      const content = lines[index].slice(indent);
+      if (!YAML_ITEM.test(content)) break;
+      at.set(list.length, index + 1);
+      const after = content.slice(1);
+      const rest = after.trim();
+      if (YAML_ITEM.test(rest) || yamlKey(rest)) {
+        // The item's first key, or nested item, sits on the dash line: read it at its column.
+        const column = indent + 1 + (after.length - after.trimStart().length);
+        lines[index] = " ".repeat(column) + after.trimStart();
+        list.push(node(column));
+      } else {
+        const line = index;
+        index += 1;
+        list.push(value(indent, rest, line));
+      }
+    }
+    return list;
+  };
+
+  const node = (indent) =>
+    YAML_ITEM.test(lines[index].slice(indent)) ? sequence(indent) : mapping(indent);
+
+  skip();
+  if (index < lines.length && lines[index].startsWith("%")) fail("starts with a YAML directive");
+  if (index < lines.length && /^---(?:\s|$)/.test(lines[index])) {
+    if (!/^---\s*(?:#.*)?$/.test(lines[index])) fail("has a value on the document marker line");
+    index += 1;
+    skip();
+  }
+  if (index >= lines.length) return null;
+  const document = node(indentOf(lines[index]));
+  skip();
+  if (index < lines.length) {
+    fail(
+      /^(?:---|\.\.\.)(?:\s|$)/.test(lines[index])
+        ? "starts a second YAML document"
+        : "is indented less than the first line",
+    );
+  }
+  return document;
+}
+
+/** Whether a workflow value is absent or false, as continue-on-error must be. */
+function unsetOrFalse(value) {
+  return value === undefined || value === null || /^(?:false|\$\{\{\s*false\s*\}\})$/.test(value);
+}
+
+/** Whether an `if:` is absent or the default success(). */
+function runsOnSuccess(value) {
+  return (
+    value === undefined || value === null || /^(?:\$\{\{\s*)?success\(\)(?:\s*\}\})?$/.test(value)
+  );
+}
+
+/** The events a workflow's `on:` names. */
+function workflowEvents(document) {
+  const on = document.on;
+  if (typeof on === "string") return [on];
+  if (Array.isArray(on)) return on.filter((event) => typeof event === "string");
+  return isPlainObject(on) ? Object.keys(on) : [];
+}
+
+/**
+ * The workflows under .github/workflows that the reader can follow. A file it cannot read or
+ * follow is a finding when its text names one of `jobs` or calls a local workflow, since it may
+ * define or reach a quality job; any other such file is left to the checks it concerns.
+ */
+function readWorkflows(root, id, jobs, findings) {
+  const dir = path.join(root, ".github", "workflows");
+  let names = [];
+  try {
+    names = fs
+      .readdirSync(dir, { withFileTypes: true })
+      .filter((entry) => entry.isFile() && /\.ya?ml$/.test(entry.name))
+      .map((entry) => entry.name)
+      .sort();
+  } catch {
+    // No workflows.
+  }
+  const workflows = [];
+  for (const name of names) {
+    const rel = `.github/workflows/${name}`;
+    const text = readSmallText(path.join(dir, name), MAX_TEXT_BYTES);
+    if (text === null) {
+      findings.push({
+        id,
+        path: rel,
+        line: 1,
+        message:
+          "cannot be read, so the check cannot tell whether it defines or calls a quality job",
+      });
+      continue;
+    }
+    const relevant =
+      jobs.some((job) => text.includes(job)) || text.includes("./.github/workflows/");
+    try {
+      const document = readWorkflowYaml(text);
+      if (isPlainObject(document)) workflows.push({ name, rel, document });
+      else if (relevant) {
+        findings.push({ id, path: rel, line: 1, message: "is not a mapping of workflow keys" });
+      }
+    } catch (error) {
+      if (!(error instanceof WorkflowSyntaxError)) throw error;
+      if (relevant) {
+        findings.push({
+          id,
+          path: rel,
+          line: error.line,
+          message: `${error.message}, so the check cannot read the quality job it defines or calls`,
+        });
+      }
+    }
+  }
+  return workflows;
+}
+
+/** What keeps one step that runs composer audit from being the blocking audit. */
+function auditStepProblems(step, line) {
+  const problems = [];
+  const at = (key) => yamlLine(step, key, line);
+  const command = step.run.trim();
+  const words = command.split(/ +/);
+  if (!/^[\w =.,-]+$/.test(command) || words[0] !== "composer" || words[1] !== "audit") {
+    problems.push({
+      line: at("run"),
+      message:
+        "a step runs composer audit inside a longer command; the audit step must run composer audit --locked --no-dev and nothing else, so nothing can change its exit code",
+    });
+  } else {
+    if (!words.includes("--locked")) {
+      problems.push({
+        line: at("run"),
+        message:
+          "the audit step does not pass --locked, so it audits the installed packages, which can be none, instead of composer.lock",
+      });
+    }
+    const other = words.slice(2).filter((word) => !COMPOSER_AUDIT_FLAGS.has(word));
+    if (other.length > 0) {
+      problems.push({
+        line: at("run"),
+        message: `the audit step passes ${other.join(" ")}; it takes only --locked, --no-dev and output flags, and an exception is a dated allowlist entry, never a narrower audit`,
+      });
+    }
+  }
+  if (!unsetOrFalse(step["continue-on-error"])) {
+    problems.push({
+      line: at("continue-on-error"),
+      message:
+        "the audit step sets continue-on-error, so a vulnerable dependency does not fail the run",
+    });
+  }
+  if (!runsOnSuccess(step.if)) {
+    problems.push({
+      line: at("if"),
+      message: "the audit step has an if: condition, so a run can skip it",
+    });
+  }
+  if (step.shell !== undefined && step.shell !== null && !BUILTIN_SHELL.test(step.shell)) {
+    problems.push({
+      line: at("shell"),
+      message: "the audit step runs in a custom shell, which decides its exit code",
+    });
+  }
+  if (step["working-directory"] !== undefined) {
+    problems.push({
+      line: at("working-directory"),
+      message:
+        "the audit step sets its own working-directory, so it can audit another lockfile than the app's",
+    });
+  }
+  if (isPlainObject(step.env) && Object.hasOwn(step.env, "COMPOSER")) {
+    problems.push({
+      line: yamlLine(step.env, "COMPOSER", at("env")),
+      message: "the audit step sets COMPOSER, so it audits another composer.json than the app's",
+    });
+  }
+  return problems;
+}
+
+/** The findings for one track's quality job across the workflows. */
+function qualityAuditFindings(id, jobId, workflows) {
+  const defining = workflows.filter(
+    ({ document }) => isPlainObject(document.jobs) && Object.hasOwn(document.jobs, jobId),
+  );
+  if (defining.length === 0) {
+    return [
+      {
+        id,
+        path: ".github/workflows",
+        line: 1,
+        message: `has no ${jobId} job, so nothing runs composer audit --locked --no-dev; add the kit's quality workflows, laravel.yml and quality.yml`,
+      },
+    ];
+  }
+  const findings = [];
+  for (const workflow of defining) {
+    const { document, rel } = workflow;
+    const job = document.jobs[jobId];
+    const jobLine = yamlLine(document.jobs, jobId);
+    const add = (line, message) => findings.push({ id, path: rel, line, message });
+    if (!isPlainObject(job)) {
+      add(jobLine, `the ${jobId} job is not a mapping`);
+      continue;
+    }
+    if (job.uses !== undefined) {
+      add(
+        yamlLine(job, "uses", jobLine),
+        `the ${jobId} job calls another workflow, so the check cannot see whether it runs composer audit`,
+      );
+      continue;
+    }
+    if (!unsetOrFalse(job["continue-on-error"])) {
+      add(
+        yamlLine(job, "continue-on-error", jobLine),
+        `the ${jobId} job sets continue-on-error, so a vulnerable dependency does not fail the run`,
+      );
+    }
+    if (!runsOnSuccess(job.if)) {
+      add(
+        yamlLine(job, "if", jobLine),
+        `the ${jobId} job has an if: condition, so a run can skip it`,
+      );
+    }
+    for (const [scope, owner] of [
+      ["the workflow", document],
+      [`the ${jobId} job`, job],
+    ]) {
+      if (isPlainObject(owner.env) && Object.hasOwn(owner.env, "COMPOSER")) {
+        add(
+          yamlLine(owner.env, "COMPOSER"),
+          `${scope} sets COMPOSER, so composer audit reads another composer.json than the app's`,
+        );
+      }
+      const shell =
+        isPlainObject(owner.defaults) && isPlainObject(owner.defaults.run)
+          ? owner.defaults.run.shell
+          : undefined;
+      if (typeof shell === "string" && !BUILTIN_SHELL.test(shell)) {
+        add(
+          yamlLine(owner.defaults.run, "shell"),
+          `${scope} runs its steps in a custom shell, which decides the audit's exit code`,
+        );
+      }
+    }
+    const steps = Array.isArray(job.steps) ? job.steps : [];
+    const audits = steps.flatMap((step, index) =>
+      isPlainObject(step) &&
+      typeof step.run === "string" &&
+      /\bcomposer\b[\s\S]*\baudit\b/.test(step.run)
+        ? [auditStepProblems(step, yamlLine(job.steps, index, jobLine))]
+        : [],
+    );
+    if (audits.length === 0) {
+      add(
+        yamlLine(job, "steps", jobLine),
+        `the ${jobId} job has no step that runs composer audit --locked --no-dev`,
+      );
+    } else if (audits.every((problems) => problems.length > 0)) {
+      for (const problem of audits.flat()) add(problem.line, problem.message);
+    }
+    const events = workflowEvents(document);
+    if (events.includes("pull_request")) continue;
+    const reached =
+      events.includes("workflow_call") &&
+      workflows.some(
+        (caller) =>
+          workflowEvents(caller.document).includes("pull_request") &&
+          isPlainObject(caller.document.jobs) &&
+          Object.values(caller.document.jobs).some(
+            (call) =>
+              isPlainObject(call) &&
+              typeof call.uses === "string" &&
+              call.uses.trim() === `./.github/workflows/${workflow.name}` &&
+              unsetOrFalse(call["continue-on-error"]) &&
+              runsOnSuccess(call.if),
+          ),
+      );
+    if (!reached) {
+      add(
+        yamlLine(document, "on"),
+        `no pull request runs the ${jobId} job: this workflow does not run on pull_request, and no workflow that does calls it without an if: condition or continue-on-error`,
+      );
+    }
+  }
+  return findings;
+}
+
+/**
+ * check-workflows (CI-008): the `quality-audit` sub-check fails unless the quality job of each
+ * declared track whose kit ships a workflow (Laravel today) runs `composer audit --locked` as a
+ * step of its own, with nothing around it that can change its exit code, its lockfile or whether
+ * it runs, in a workflow that every pull request reaches directly or through a local
+ * workflow_call.
+ *
+ * @param {{ root: string, subCheck?: string | null }} options
+ * @returns {CheckResult}
+ */
+export function checkWorkflows({ root, subCheck = null }) {
+  const check = "check-workflows";
+  selectSubChecks(check, WORKFLOWS_SUB_CHECKS, subCheck);
+  const id = `${check}:quality-audit`;
+  const findings = [];
+  const manifest = readManifestQuietly(root);
+  const tracks = Array.isArray(manifest?.tracks)
+    ? manifest.tracks.filter((track) => typeof track === "string")
+    : detectTracks(root).tracks;
+  const jobs = tracks
+    .filter((track) => Object.hasOwn(QUALITY_JOBS, track))
+    .map((track) => QUALITY_JOBS[track]);
+  const workflows = jobs.length === 0 ? [] : readWorkflows(root, id, jobs, findings);
+  for (const jobId of jobs) findings.push(...qualityAuditFindings(id, jobId, workflows));
+  const sorted = sortFindings(findings);
+  const scope = subCheck === null ? check : id;
+  let summary;
+  if (jobs.length === 0)
+    summary = `${scope}: no track with a kit quality workflow; nothing to check`;
+  else if (sorted.length > 0) summary = `${scope}: ${plural(sorted.length, "problem")}`;
+  else {
+    summary = `${scope}: ${jobs.join(", ")} runs a blocking audit of composer.lock on every pull request`;
+  }
+  return { findings: sorted, summary, details: { tracks, jobs, workflows: workflows.length } };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1885,6 +4445,65 @@ function checkPreCommit(root, exec, gitFound) {
   };
 }
 
+/** Whether a composer.json or package.json defines `command` as a script the gate can run. */
+function definesScript(file, command) {
+  const scripts = readJsonQuietly(file)?.scripts;
+  if (!isPlainObject(scripts) || !Object.hasOwn(scripts, command)) return false;
+  const value = scripts[command];
+  const steps = Array.isArray(value) ? value : [value];
+  return steps.length > 0 && steps.every((step) => typeof step === "string" && step.trim() !== "");
+}
+
+/**
+ * Whether the Stop gate has anything to run: the script the gate is set to (`check:fast` unless
+ * `hooks.stop.command` names another) in the composer.json or package.json of a declared track's
+ * directory. Without one the gate passes every turn unchecked, which is easy to miss.
+ */
+function checkStopGate(root, tracks) {
+  const id = "stop-gate";
+  const rule = "PROC-022";
+  const manifest = readManifestQuietly(root);
+  if (manifest === null) {
+    return { id, status: "skip", message: "no manifest: the hooks run no project script", rule };
+  }
+  const stop = isPlainObject(manifest.hooks?.stop) ? manifest.hooks.stop : {};
+  if (stop.enabled === false) {
+    return {
+      id,
+      status: "warn",
+      message: "hooks.stop.enabled is false: the Stop gate is off",
+      rule,
+    };
+  }
+  const command =
+    typeof stop.command === "string" && stop.command.trim() !== ""
+      ? stop.command.trim()
+      : "check:fast";
+  const dirs = [...new Set(tracks.flatMap((track) => trackRootDirs(manifest, track)))];
+  if (dirs.length === 0) dirs.push(".");
+  const runs = [];
+  for (const dir of dirs.filter((entry) => isSafeProjectDir(entry))) {
+    const at = (name) => path.join(root, ...dir.split("/"), name);
+    const where = dir === "." ? "" : ` in ${dir}`;
+    if (definesScript(at("composer.json"), command)) {
+      runs.push(`composer run-script ${command}${where}`);
+    }
+    if (definesScript(at("package.json"), command)) runs.push(`npm run ${command}${where}`);
+  }
+  if (runs.length === 0) {
+    return {
+      id,
+      status: "warn",
+      message:
+        `no ${command} script in ${dirs.map((dir) => (dir === "." ? "the project root" : dir)).join(", ")}: ` +
+        "the Stop gate has nothing to run, so a turn ends unchecked; " +
+        "/cross-stack-standard:adopt installs the script with the Laravel kit's files, and a web or mobile app defines its own until its kit has one",
+      rule,
+    };
+  }
+  return { id, status: "ok", message: `the Stop gate runs ${runs.join(", ")}`, rule };
+}
+
 function checkPhp(exec, root, tracks) {
   if (!tracks.includes("laravel")) {
     return { id: "php", status: "skip", message: "no laravel track" };
@@ -1959,6 +4578,7 @@ export function runDoctor({
     checkRulesFiles(root, tracks),
     checkPluginEnabled(root),
     checkPreCommit(root, exec, git.status === "ok"),
+    checkStopGate(root, tracks),
     checkPhp(exec, root, tracks),
     checkComposer(exec, root, tracks),
   ];
@@ -1994,6 +4614,9 @@ const ROOT_HELP =
   "  --root <dir>    Project root (default: the project that contains .cross-stack/bin/).";
 const JSON_HELP = "  --json          Print a machine-readable report on stdout.";
 const TODAY_HELP = "  --today <date>  Treat <date> (YYYY-MM-DD, UTC) as today.";
+const BASE_HELP =
+  "  --base <rev>    Compare with this commit, such as the pull request's base branch.";
+const HEAD_HELP = "  --head <rev>    Read this commit instead of the working tree (needs --base).";
 
 /**
  * @typedef {object} Command
@@ -2050,6 +4673,98 @@ export const COMMANDS = Object.freeze([
         );
       }
       return checkAllowlists({ root: resolveRoot(values.root), today: values.today });
+    },
+  },
+  {
+    name: "check-next-floor",
+    kind: "check",
+    summary:
+      "Fail when a lockfile resolves next below the lowest patched release of its major line.",
+    options: { root: { type: "string" }, json: { type: "boolean" } },
+    help: [ROOT_HELP, JSON_HELP],
+    run: (values) => checkNextFloor({ root: resolveRoot(values.root) }),
+  },
+  {
+    name: "check-phpstan-config",
+    kind: "check",
+    summary:
+      "Read each Laravel app's effective PHPStan parameters: the level floor, the analysed paths, and the ignore settings.",
+    options: { root: { type: "string" }, json: { type: "boolean" }, today: { type: "string" } },
+    help: [ROOT_HELP, JSON_HELP, TODAY_HELP],
+    positionals: "[sub-check]",
+    subChecks: PHPSTAN_CONFIG_SUB_CHECKS,
+    run: (values, positionals) => {
+      if (positionals.length > 1) {
+        throw new UsageError("check-phpstan-config takes at most one sub-check");
+      }
+      if (values.today !== undefined && !isCalendarDate(values.today)) {
+        throw new UsageError(
+          `--today must be a date in the form YYYY-MM-DD, got "${values.today}"`,
+        );
+      }
+      return checkPhpstanConfig({
+        root: resolveRoot(values.root),
+        subCheck: positionals[0] ?? null,
+        today: values.today,
+      });
+    },
+  },
+  {
+    name: "check-baselines",
+    kind: "check",
+    summary:
+      "Count each tool's error budget (baselines, ignore lists and inline ignores); with --base, fail when it grew.",
+    options: {
+      root: { type: "string" },
+      json: { type: "boolean" },
+      base: { type: "string" },
+      head: { type: "string" },
+    },
+    help: [ROOT_HELP, JSON_HELP, BASE_HELP, HEAD_HELP],
+    positionals: "[sub-check]",
+    subChecks: BASELINE_SUB_CHECKS,
+    run: (values, positionals) => {
+      if (positionals.length > 1)
+        throw new UsageError("check-baselines takes at most one sub-check");
+      return checkBaselines({
+        root: resolveRoot(values.root),
+        subCheck: positionals[0] ?? null,
+        base: values.base ?? null,
+        head: values.head ?? null,
+      });
+    },
+  },
+  {
+    name: "check-security-suites",
+    kind: "check",
+    summary: "Check that the test runners fail the run on the tests that prove nothing.",
+    options: { root: { type: "string" }, json: { type: "boolean" } },
+    help: [ROOT_HELP, JSON_HELP],
+    positionals: "[sub-check]",
+    subChecks: SECURITY_SUITES_SUB_CHECKS,
+    run: (values, positionals) => {
+      if (positionals.length > 1) {
+        throw new UsageError("check-security-suites takes at most one sub-check");
+      }
+      return checkSecuritySuites({
+        root: resolveRoot(values.root),
+        subCheck: positionals[0] ?? null,
+      });
+    },
+  },
+  {
+    name: "check-workflows",
+    kind: "check",
+    summary: "Check the GitHub Actions workflows against the CI contract.",
+    options: { root: { type: "string" }, json: { type: "boolean" } },
+    help: [ROOT_HELP, JSON_HELP],
+    positionals: "[sub-check]",
+    subChecks: WORKFLOWS_SUB_CHECKS,
+    run: (values, positionals) => {
+      if (positionals.length > 1) {
+        throw new UsageError("check-workflows takes at most one sub-check");
+      }
+      return checkWorkflows({ root: resolveRoot(values.root), subCheck: positionals[0] ?? null });
     },
   },
   {
@@ -2306,10 +5021,10 @@ function runCommand(argv, out, err) {
 // Written by scripts/build-plugin-data.mjs from VERSION and schemas/*.json. Do not edit by hand.
 // prettier-ignore
 const GENERATED = {
-  "version": "0.1.0",
+  "version": "0.2.0-dev.0",
   "standardSchema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "$id": "https://raw.githubusercontent.com/o6b7/cross-stack-standard/v0.1.0/plugins/cross-stack-standard/data/standard.schema.json",
+    "$id": "https://raw.githubusercontent.com/o6b7/cross-stack-standard/v0.2.0-dev.0/plugins/cross-stack-standard/data/standard.schema.json",
     "title": "Cross-Stack Standard project manifest",
     "description": "The manifest at .cross-stack/standard.json: which version of the Standard a project adopted, its tracks, profile, tier and modules, and the settings of the Standard's hooks.",
     "type": "object",
@@ -2523,12 +5238,27 @@ const GENERATED = {
                 "default": "ask"
               },
               "browserHosts": {
-                "description": "Development hosts the Chrome DevTools MCP companion may open without asking, added to the built-in local hosts (localhost, 127.0.0.1, [::1], *.localhost, *.test). A leading *. matches any subdomain.",
+                "description": "Development hosts either browser companion (Playwright MCP or Chrome DevTools MCP) may open and work on without asking, added to the built-in local hosts (localhost, 127.0.0.1, [::1], 0.0.0.0, *.localhost, *.test). A leading *. matches any subdomain.",
                 "type": "array",
                 "uniqueItems": true,
                 "items": {
                   "type": "string",
                   "pattern": "^(\\*\\.)?[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$"
+                }
+              },
+              "agentModels": {
+                "description": "The model set on an Agent call that names none, by subagent type (Explore, general-purpose, or a plugin agent such as cross-stack-standard:mechanic); it takes precedence over the subagent's own model. A call that names its own model keeps it, a fork always runs on the parent's model, and in auto mode the hook only asks Claude to name the model. The project's map replaces the default; {} turns the defaults off.",
+                "type": "object",
+                "additionalProperties": {
+                  "enum": [
+                    "haiku",
+                    "sonnet",
+                    "opus",
+                    "fable"
+                  ]
+                },
+                "default": {
+                  "Explore": "haiku"
                 }
               }
             }
@@ -2547,6 +5277,76 @@ const GENERATED = {
         "minimum": 1,
         "maximum": 3650,
         "default": 365
+      },
+      "rules": {
+        "description": "Options of individual rules, keyed by rule ID. Each rule's options are added with the gate that reads them.",
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "BE-004": {
+            "description": "Options of the PHPStan configuration floor.",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "minLevel": {
+                "description": "The lowest PHPStan level the effective configuration may set: 8, the default, for a project that starts under the Standard, and 6 for an existing project that adopts it with a baseline. Raise it as the project's level rises; it never goes down. level max always meets it.",
+                "type": "integer",
+                "minimum": 6,
+                "maximum": 10,
+                "default": 8
+              }
+            }
+          },
+          "SEC-005": {
+            "description": "Options of the API authentication rule, which the rate-limit and policy rules also read.",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "publicRoutes": {
+                "description": "The API routes that are public by design, such as login, each as an HTTP method and the route's URI as `php artisan route:list` shows it (\"POST api/v1/login\"; a route's GET also covers its HEAD, and a route with a domain is named with it, as in \"GET {account}.example.com/api/status\"). They need no authentication, and the rate-limit rule still requires them to be throttled. A route that should require authentication but does not yet belongs in the rule's dated allowlist instead.",
+                "type": "array",
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^(?:GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS|QUERY) \\S+$"
+                },
+                "default": []
+              },
+              "authMiddleware": {
+                "description": "Middleware classes that authenticate a request, besides the framework's own (every class that implements Illuminate\\Contracts\\Auth\\Middleware\\AuthenticatesRequests, such as the one behind auth:sanctum). A route behind one of them, or a subclass, counts as authenticated.",
+                "type": "array",
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^\\\\?[A-Za-z_][A-Za-z0-9_]*(?:\\\\[A-Za-z_][A-Za-z0-9_]*)*$"
+                },
+                "default": []
+              }
+            }
+          },
+          "SEC-014": {
+            "description": "Options of the rule for models that guard only their key.",
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "serverOwnedFields": {
+                "description": "The columns the server owns, each with the attribute of the authenticated user that supplies it, as in {\"user_id\": \"id\"}; a column and an attribute are each a letter or an underscore, then letters, digits and underscores. When a model guards only its key, every write route strips these fields from its input, and creating the model stamps each of them that its table has from the authenticated user.",
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+                },
+                "default": {}
+              },
+              "stripMiddleware": {
+                "description": "The middleware class that strips the server-owned fields from a request's input, taking them as its parameters. A route behind it, or a subclass, counts as stripped.",
+                "type": "string",
+                "pattern": "^\\\\?[A-Za-z_][A-Za-z0-9_]*(?:\\\\[A-Za-z_][A-Za-z0-9_]*)*$",
+                "default": "App\\Http\\Middleware\\StripServerOwnedFields"
+              }
+            }
+          }
+        }
       },
       "stack": {
         "description": "Settings of the one-library-per-concern check. Each key other than competingGroups names a concern (state, server-state, forms, validation, http, dates, styling, unit-tests, e2e-tests) that is being migrated from one library to another.",
@@ -2764,7 +5564,7 @@ const GENERATED = {
   },
   "allowlistSchema": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
-    "$id": "https://raw.githubusercontent.com/o6b7/cross-stack-standard/v0.1.0/plugins/cross-stack-standard/data/allowlist.schema.json",
+    "$id": "https://raw.githubusercontent.com/o6b7/cross-stack-standard/v0.2.0-dev.0/plugins/cross-stack-standard/data/allowlist.schema.json",
     "title": "Cross-Stack Standard allowlist",
     "description": "A dated allowlist for one rule, stored as .cross-stack/allowlists/<RULE-ID>.json. Every entry needs a reason, an owner and an expiry date; expired entries fail the check.",
     "type": "object",
@@ -2824,6 +5624,12 @@ const GENERATED = {
           }
         }
       }
+    }
+  },
+  "securityFloors": {
+    "checked": "2026-11-12",
+    "next": {
+      "16": "16.4.5"
     }
   }
 };

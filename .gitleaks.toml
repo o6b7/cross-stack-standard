@@ -1,0 +1,17 @@
+# Configuration for gitleaks, pinned in scripts/lib/tools.json, which the pre-commit hook and CI
+# load from the repository root: its default rules, and one allowlist with its reason and date.
+[extend]
+useDefault = true
+
+# Added 2026-11-22. scripts/build-plugin-data.mjs writes the SHA-256 of every kit template into
+# the template-hash manifests, and generic-api-key reads such a hash as a key when the template's
+# name contains a word like auth or api (AuthenticationTest.php). Only that rule, only those
+# files and only values that are exactly a SHA-256 in hex are allowed; anything else in them is
+# still reported.
+[[allowlists]]
+description = "SHA-256 values of kit templates in the generated template-hash manifests"
+targetRules = ["generic-api-key"]
+condition = "AND"
+paths = ['''^plugins/cross-stack-standard/data/template-hashes/[^/]+\.json$''']
+regexTarget = "secret"
+regexes = ['''^[0-9a-f]{64}$''']

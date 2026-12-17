@@ -1,5 +1,6 @@
 ---
 status: accepted
+gates: planned
 date: 2026-09-25
 decision-makers: Qusai Abdullah
 ---
@@ -63,6 +64,10 @@ clients in step without a second list to maintain.
 - Bad, because a client that must display an unknown future value needs a fallback token and label.
 
 ### Confirmation
+
+> **Gates: planned.** The rules this record governs stay REVIEW until their gates ship. A FORCED
+> or GUARDED label below is the level a rule reaches when its gate ships with its fixtures
+> ([0004](0004-fail-then-pass.md)).
 
 - An architecture test asserts that every enum under `App\Enums` is backed by strings: FORCED.
 - An architecture test fails an enum that declares a configured presentation method (default

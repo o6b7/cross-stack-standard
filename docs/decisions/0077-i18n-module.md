@@ -1,5 +1,6 @@
 ---
 status: accepted
+gates: partial
 date: 2026-09-25
 decision-makers: Qusai Abdullah
 ---
@@ -73,13 +74,22 @@ validation messages correctly in the reader's language.
 
 ### Confirmation
 
+> **Gates: partial.** I18N-009's gate has shipped; the other rules this record governs stay REVIEW
+> until theirs ship. A FORCED or GUARDED label below is the level a rule reaches when its gate
+> ships with its fixtures ([0004](0004-fail-then-pass.md)); the [rule catalog](../rules/README.md)
+> gives each rule's current label.
+
 - A Pest test over the resolved middleware stack of every API route requires the locale middleware
   when two or more locales are configured. FORCED, through framework reflection
   ([0037](0037-phpstan-rules-and-reflection-tests.md)).
 - Feature tests send an unlisted `Accept-Language` and each configured one, and assert the
   response language and the fallback. GUARDED.
 - A unit test derives direction for every configured locale from the list. GUARDED.
-- The no-half-state rule, the precedence rule and named dependencies: Review.
+- The no-half-state rule: while the module is off, the kit's Pest test fails on strings for a
+  second locale under `lang/`, on code in `app/`, `routes/` and `bootstrap/` that switches or
+  negotiates the locale, and on per-locale columns, locale columns and translation tables in the
+  migrated test database. GUARDED, because the scan recognises named patterns only.
+- The precedence rule and named dependencies: Review.
 
 Rules enter the registry as REVIEW and take these labels when the gate passes its clean and
 violation fixtures ([0004](0004-fail-then-pass.md)).

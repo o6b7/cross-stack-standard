@@ -1,0 +1,5 @@
+{
+  "$schema": "../../../../../schemas/fixture.schema.json",
+  "description": "routes/api.php adds POST api/v1/orders/{order}/refund, whose action authorizes refund on the bound order, but OrderPolicy defines no refund method, so the framework denies every caller or, with a Gate::before() hook, lets one through on no rule at all: the gate finds an ability that the model's policy does not define.",
+  "hosts": ["laravel"]
+}

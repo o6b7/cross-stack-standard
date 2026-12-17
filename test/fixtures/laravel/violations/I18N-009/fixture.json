@@ -1,0 +1,5 @@
+{
+  "$schema": "../../../../../schemas/fixture.schema.json",
+  "description": "A migration creates products with name and name_ar, an Arabic copy of the name, while the i18n module is off: the gate finds the per-locale column in the migrated schema.",
+  "hosts": ["laravel"]
+}
