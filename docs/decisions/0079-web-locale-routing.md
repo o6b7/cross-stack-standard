@@ -1,5 +1,6 @@
 ---
 status: accepted
+gates: planned
 date: 2026-09-25
 decision-makers: Qusai Abdullah
 ---
@@ -63,6 +64,10 @@ because the URL alone then determines the locale, and one set of wrappers keeps 
 - Bad, because every URL carries a prefix, including the default locale's.
 
 ### Confirmation
+
+> **Gates: planned.** The rules this record governs stay REVIEW until their gates ship. A FORCED
+> or GUARDED label below is the level a rule reaches when its gate ships with its fixtures
+> ([0004](0004-fail-then-pass.md)).
 
 - A cheap lint rule bans the replaced imports from `next/link` and `next/navigation` and template
   literals that start with a locale segment. GUARDED, because string concatenation or a re-export

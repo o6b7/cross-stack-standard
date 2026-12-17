@@ -1,5 +1,9 @@
 {
   "$schema": "../../../../schemas/fixture.schema.json",
-  "description": "An adopted project with a schema-valid manifest that declares the web track; the hook fixtures add their hook input and project files in clean-overlays/<RULE-ID>/.",
-  "hosts": ["hook", "node"]
+  "description": "An adopted project with a schema-valid manifest that declares the web track; the hook fixtures add their hook input and project files in clean-overlays/<RULE-ID>/, and the workflow fixtures, on the laravel host, declare the Laravel track there.",
+  "hosts": [
+    "hook",
+    "node",
+    "laravel"
+  ]
 }

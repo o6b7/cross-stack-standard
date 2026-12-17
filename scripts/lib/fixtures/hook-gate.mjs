@@ -149,7 +149,9 @@ function parseJsonObject(text) {
  *   closed, and a check that did not run proves nothing).
  * - PostToolUse and Stop: exit 0 with no output is clean; exit 2 with feedback on stderr is a
  *   violation. Exit 0 with a `systemMessage` means the hook skipped its check (a tool that is
- *   not installed, a budget that ran out, a crash it failed open on): not a pass.
+ *   not installed, a budget that ran out, a crash it failed open on): not a pass. PostToolUse
+ *   exit 0 with only `additionalContext` is clean: it ran, and what it noted (errors on lines the
+ *   edit did not write, warnings) does not block.
  * - Anything else is an error.
  *
  * @param {object} run
@@ -202,6 +204,16 @@ export function interpretHookRun({
   if (out === "") return { verdict: "clean", detail: "the hook passed" };
   if (typeof json?.systemMessage === "string") {
     return error(`the hook skipped its check: ${json.systemMessage}`);
+  }
+  const specific = json?.hookSpecificOutput;
+  if (
+    event === "PostToolUse" &&
+    json !== null &&
+    Object.keys(json).length === 1 &&
+    specific?.hookEventName === "PostToolUse" &&
+    typeof specific.additionalContext === "string"
+  ) {
+    return { verdict: "clean", detail: "the hook passed, with context that does not block" };
   }
   return error("the hook exited 0 with unexpected output");
 }

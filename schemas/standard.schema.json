@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://raw.githubusercontent.com/o6b7/cross-stack-standard/v0.1.0/plugins/cross-stack-standard/data/standard.schema.json",
+  "$id": "https://raw.githubusercontent.com/o6b7/cross-stack-standard/v0.2.0-dev.0/plugins/cross-stack-standard/data/standard.schema.json",
   "title": "Cross-Stack Standard project manifest",
   "description": "The manifest at .cross-stack/standard.json: which version of the Standard a project adopted, its tracks, profile, tier and modules, and the settings of the Standard's hooks.",
   "type": "object",
@@ -188,13 +188,21 @@
               "default": "ask"
             },
             "browserHosts": {
-              "description": "Development hosts the Chrome DevTools MCP companion may open without asking, added to the built-in local hosts (localhost, 127.0.0.1, [::1], *.localhost, *.test). A leading *. matches any subdomain.",
+              "description": "Development hosts either browser companion (Playwright MCP or Chrome DevTools MCP) may open and work on without asking, added to the built-in local hosts (localhost, 127.0.0.1, [::1], 0.0.0.0, *.localhost, *.test). A leading *. matches any subdomain.",
               "type": "array",
               "uniqueItems": true,
               "items": {
                 "type": "string",
                 "pattern": "^(\\*\\.)?[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$"
               }
+            },
+            "agentModels": {
+              "description": "The model set on an Agent call that names none, by subagent type (Explore, general-purpose, or a plugin agent such as cross-stack-standard:mechanic); it takes precedence over the subagent's own model. A call that names its own model keeps it, a fork always runs on the parent's model, and in auto mode the hook only asks Claude to name the model. The project's map replaces the default; {} turns the defaults off.",
+              "type": "object",
+              "additionalProperties": {
+                "enum": ["haiku", "sonnet", "opus", "fable"]
+              },
+              "default": { "Explore": "haiku" }
             }
           }
         }
@@ -212,6 +220,76 @@
       "minimum": 1,
       "maximum": 3650,
       "default": 365
+    },
+    "rules": {
+      "description": "Options of individual rules, keyed by rule ID. Each rule's options are added with the gate that reads them.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "BE-004": {
+          "description": "Options of the PHPStan configuration floor.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "minLevel": {
+              "description": "The lowest PHPStan level the effective configuration may set: 8, the default, for a project that starts under the Standard, and 6 for an existing project that adopts it with a baseline. Raise it as the project's level rises; it never goes down. level max always meets it.",
+              "type": "integer",
+              "minimum": 6,
+              "maximum": 10,
+              "default": 8
+            }
+          }
+        },
+        "SEC-005": {
+          "description": "Options of the API authentication rule, which the rate-limit and policy rules also read.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "publicRoutes": {
+              "description": "The API routes that are public by design, such as login, each as an HTTP method and the route's URI as `php artisan route:list` shows it (\"POST api/v1/login\"; a route's GET also covers its HEAD, and a route with a domain is named with it, as in \"GET {account}.example.com/api/status\"). They need no authentication, and the rate-limit rule still requires them to be throttled. A route that should require authentication but does not yet belongs in the rule's dated allowlist instead.",
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^(?:GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS|QUERY) \\S+$"
+              },
+              "default": []
+            },
+            "authMiddleware": {
+              "description": "Middleware classes that authenticate a request, besides the framework's own (every class that implements Illuminate\\Contracts\\Auth\\Middleware\\AuthenticatesRequests, such as the one behind auth:sanctum). A route behind one of them, or a subclass, counts as authenticated.",
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^\\\\?[A-Za-z_][A-Za-z0-9_]*(?:\\\\[A-Za-z_][A-Za-z0-9_]*)*$"
+              },
+              "default": []
+            }
+          }
+        },
+        "SEC-014": {
+          "description": "Options of the rule for models that guard only their key.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "serverOwnedFields": {
+              "description": "The columns the server owns, each with the attribute of the authenticated user that supplies it, as in {\"user_id\": \"id\"}; a column and an attribute are each a letter or an underscore, then letters, digits and underscores. When a model guards only its key, every write route strips these fields from its input, and creating the model stamps each of them that its table has from the authenticated user.",
+              "type": "object",
+              "additionalProperties": {
+                "type": "string",
+                "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+              },
+              "default": {}
+            },
+            "stripMiddleware": {
+              "description": "The middleware class that strips the server-owned fields from a request's input, taking them as its parameters. A route behind it, or a subclass, counts as stripped.",
+              "type": "string",
+              "pattern": "^\\\\?[A-Za-z_][A-Za-z0-9_]*(?:\\\\[A-Za-z_][A-Za-z0-9_]*)*$",
+              "default": "App\\Http\\Middleware\\StripServerOwnedFields"
+            }
+          }
+        }
+      }
     },
     "stack": {
       "description": "Settings of the one-library-per-concern check. Each key other than competingGroups names a concern (state, server-state, forms, validation, http, dates, styling, unit-tests, e2e-tests) that is being migrated from one library to another.",

@@ -1,0 +1,5 @@
+{
+  "$schema": "../../../../../schemas/fixture.schema.json",
+  "description": "app/Services/PasswordResetTokens.php builds reset tokens with md5(uniqid()), which an attacker who knows roughly when a token was issued can guess: the security preset fails on the class.",
+  "hosts": ["laravel"]
+}

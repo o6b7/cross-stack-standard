@@ -1,5 +1,6 @@
 ---
 status: accepted
+gates: partial
 date: 2026-09-25
 decision-makers: Qusai Abdullah
 ---
@@ -84,13 +85,21 @@ keeps every tool pinned and open source and gives each audit a threshold that me
 
 ### Confirmation
 
+> **Gates: partial.** The audit check (CI-008) has shipped for the Laravel quality job; the other
+> rules this record governs stay REVIEW until theirs ship. A FORCED or GUARDED label below is the
+> level a rule reaches when its gate ships with its fixtures ([0004](0004-fail-then-pass.md)); the
+> [rule catalog](../rules/README.md) gives each rule's current label.
+
 - The secret-scan CI step runs the pinned gitleaks over the commit range, and pre-commit runs it on
   staged changes. GUARDED, because a scanner finds known formats and high-entropy strings; custom
   formats and secrets split or encoded across lines pass, and local hooks can be skipped.
 - The tool installer refuses a binary whose checksum does not match its recorded value
   ([0032](0032-supply-chain-pinning.md)).
-- A workflow check requires each declared track's quality job to run the configured audit command
-  without `continue-on-error`. GUARDED, because the command's arguments can still be changed.
+- A workflow check requires each declared track's quality job to run its audit command as a step
+  of its own, exactly that command, without `continue-on-error`, an `if:` condition or anything
+  that points it at another lockfile, in a workflow that every pull request reaches. GUARDED,
+  because package-manager configuration and earlier steps of the job can still change what the
+  audit reports.
 - Gate-weakening commands (`--audit-level=none`, Composer's no-blocking switches, gitleaks
   environment overrides) are on the gate-file guard's command list
   ([0021](0021-gate-file-protection.md)).

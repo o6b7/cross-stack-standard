@@ -1,0 +1,111 @@
+{
+    "$schema": "https://getcomposer.org/schema.json",
+    "name": "cross-stack-standard/harness-laravel",
+    "description": "Fixture harness host: a Laravel 13 JSON API with Pest, Larastan and Pint.",
+    "type": "project",
+    "license": "MIT",
+    "require": {
+        "php": "^8.4",
+        "laravel/framework": "^13.0",
+        "laravel/sanctum": "^4.0"
+    },
+    "require-dev": {
+        "larastan/larastan": "^3.0",
+        "laravel/pao": "^1.0",
+        "laravel/pint": "^1.27",
+        "mockery/mockery": "^1.6",
+        "nunomaduro/collision": "^8.6",
+        "o6b7/cross-stack-standard-laravel": "dev-kit",
+        "pestphp/pest": "^5.2",
+        "pestphp/pest-plugin-laravel": "^5.0"
+    },
+    "repositories": [
+        {
+            "type": "path",
+            "url": "../../../plugins/cross-stack-standard/templates/laravel/vendor/laravel",
+            "options": {
+                "versions": {
+                    "o6b7/cross-stack-standard-laravel": "dev-kit"
+                }
+            }
+        }
+    ],
+    "autoload": {
+        "psr-4": {
+            "App\\": "app/",
+            "Database\\Factories\\": "database/factories/",
+            "Database\\Seeders\\": "database/seeders/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Tests\\": "tests/"
+        }
+    },
+    "scripts": {
+        "post-autoload-dump": [
+            "Illuminate\\Foundation\\ComposerScripts::postAutoloadDump",
+            "@php artisan package:discover --ansi"
+        ],
+        "lint": "pint --test",
+        "format": "pint",
+        "analyse": "phpstan analyse --no-progress --memory-limit=1G",
+        "test": [
+            "@php artisan config:clear --ansi @no_additional_args",
+            "@php artisan test --fail-on-incomplete"
+        ],
+        "standard": [
+            "node .cross-stack/bin/cross-stack.mjs check-standard-config",
+            "node .cross-stack/bin/cross-stack.mjs check-allowlists",
+            "node .cross-stack/bin/cross-stack.mjs check-phpstan-config",
+            "node .cross-stack/bin/cross-stack.mjs check-baselines phpstan",
+            "node .cross-stack/bin/cross-stack.mjs check-security-suites runner-flags",
+            "node .cross-stack/bin/cross-stack.mjs check-workflows quality-audit"
+        ],
+        "baseline:update": [
+            "phpstan analyse --no-progress --memory-limit=1G --generate-baseline --allow-empty-baseline",
+            "node .cross-stack/bin/cross-stack.mjs check-baselines phpstan"
+        ],
+        "check": [
+            "@lint",
+            "@analyse",
+            "@standard",
+            "@test"
+        ],
+        "check:fast": [
+            "@lint",
+            "@analyse",
+            "@standard",
+            "@test"
+        ]
+    },
+    "scripts-descriptions": {
+        "lint": "Checks the formatting with Pint, without changing any file.",
+        "format": "Formats the code with Pint.",
+        "analyse": "Runs PHPStan with Larastan at the level phpstan.neon.dist sets.",
+        "test": "Runs the test suite with configuration uncached; an incomplete test fails it.",
+        "standard": "Runs the Standard's checks: the manifest and allowlists, the PHPStan and PHPUnit configuration, the PHPStan error budget and the CI workflow's dependency audit.",
+        "baseline:update": "Regenerates the PHPStan baseline and fails when the error budget grew since the last commit.",
+        "check": "Runs every check CI runs, in the same order.",
+        "check:fast": "The checks the Stop gate runs before Claude ends a turn."
+    },
+    "extra": {
+        "laravel": {
+            "dont-discover": []
+        }
+    },
+    "config": {
+        "optimize-autoloader": false,
+        "preferred-install": "dist",
+        "sort-packages": true,
+        "platform": {
+            "php": "8.4.1"
+        },
+        "allow-plugins": {
+            "pestphp/pest-plugin": true,
+            "php-http/discovery": true
+        }
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true
+}

@@ -1,6 +1,12 @@
 {
   "description": "A Laravel app with Pint and Larastan in require-dev. The tests add the PHP stubs to vendor/bin.",
   "files": {
+    ".cross-stack/standard.json": {
+      "version": "0.2.0",
+      "tracks": [
+        "laravel"
+      ]
+    },
     "composer.json": {
       "name": "example/api",
       "type": "project",

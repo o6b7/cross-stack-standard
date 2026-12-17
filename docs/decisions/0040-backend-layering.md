@@ -1,5 +1,6 @@
 ---
 status: accepted
+gates: planned
 date: 2026-09-25
 decision-makers: Qusai Abdullah
 ---
@@ -67,6 +68,10 @@ home.
 - Bad, because deciding when logic deserves a service stays a judgement call in review.
 
 ### Confirmation
+
+> **Gates: planned.** The rules this record governs stay REVIEW until their gates ship. A FORCED
+> or GUARDED label below is the level a rule reaches when its gate ships with its fixtures
+> ([0004](0004-fail-then-pass.md)).
 
 Pest architecture tests ([0036](0036-pest-replaces-phpunit-runner.md)) enforce the suffix bans
 (repositories and the speculative suffixes, with a configurable list), the ban on `app()` and

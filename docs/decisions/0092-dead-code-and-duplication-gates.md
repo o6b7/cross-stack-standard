@@ -1,5 +1,6 @@
 ---
 status: accepted
+gates: planned
 date: 2026-09-25
 decision-makers: Qusai Abdullah
 ---
@@ -82,6 +83,10 @@ both fail on the new finding itself rather than on an average, and both can adop
 - Bad, because the jscpd ratchet depends on a native binary; the Node fallback is weaker.
 
 ### Confirmation
+
+> **Gates: planned.** The rules this record governs stay REVIEW until their gates ship. A FORCED
+> or GUARDED label below is the level a rule reaches when its gate ships with its fixtures
+> ([0004](0004-fail-then-pass.md)).
 
 Both gates are GUARDED, each with a clean fixture and a violation fixture (a new unused export; a
 new clone absent from the baseline) ([0004](0004-fail-then-pass.md)); the baseline growth check

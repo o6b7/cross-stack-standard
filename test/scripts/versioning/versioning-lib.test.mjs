@@ -377,6 +377,20 @@ describe("collectTargets", () => {
     assert.deepEqual(keys, [...keys].sort());
   });
 
+  it("stamps the example manifest's version together with its schema URL", () => {
+    const rel = "plugins/cross-stack-standard/templates/claude/standard.example.json";
+    const schema = (version) =>
+      `https://raw.githubusercontent.com/o6b7/cross-stack-standard/v${version}/plugins/cross-stack-standard/data/standard.schema.json`;
+    const root = tree({ [rel]: `{\n  "$schema": "${schema(OLD)}",\n  "version": "0.0.0"\n}\n` });
+    assert.deepEqual(collectTargets(root).get(rel), {
+      exampleManifest: true,
+      headers: true,
+      schemaUrls: true,
+    });
+    const written = planVersionStamp(root, NEW).writes.find((write) => write.file === rel);
+    assert.equal(written.text, `{\n  "$schema": "${schema(NEW)}",\n  "version": "${NEW}"\n}\n`);
+  });
+
   it("returns nothing for an empty tree", () => {
     assert.equal(collectTargets(tree({ VERSION: "1.0.0\n" })).size, 0);
   });

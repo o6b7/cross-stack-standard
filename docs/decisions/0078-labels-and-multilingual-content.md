@@ -1,5 +1,6 @@
 ---
 status: accepted
+gates: planned
 date: 2026-09-25
 decision-makers: Qusai Abdullah
 ---
@@ -63,6 +64,10 @@ API locale-neutral for labels and gives content one tested reading path.
 - Bad, because `jsx-no-literals` needs `allowedStrings` for non-copy strings such as symbols.
 
 ### Confirmation
+
+> **Gates: planned.** The rules this record governs stay REVIEW until their gates ship. A FORCED
+> or GUARDED label below is the level a rule reaches when its gate ships with its fixtures
+> ([0004](0004-fail-then-pass.md)).
 
 - `cross-stack/bilingual-field` on web and mobile: GUARDED, because a key built at run time (for
   example a template literal) evades it.

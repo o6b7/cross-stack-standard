@@ -1,5 +1,6 @@
 ---
 status: accepted
+gates: planned
 date: 2026-09-25
 decision-makers: Qusai Abdullah
 ---
@@ -70,6 +71,10 @@ and safe to keep.
 - Bad, because the personal-data key list is project-specific and must be maintained.
 
 ### Confirmation
+
+> **Gates: planned.** The rules this record governs stay REVIEW until their gates ship. A FORCED
+> or GUARDED label below is the level a rule reaches when its gate ships with its fixtures
+> ([0004](0004-fail-then-pass.md)).
 
 - A type-aware PHPStan rule requires the message argument of `Log::*`, `logger()` and PSR-3 logger
   methods to have a constant string type (no interpolation, concatenation or `sprintf`). FORCED; a

@@ -1,5 +1,6 @@
 ---
 status: accepted
+gates: planned
 date: 2026-09-25
 decision-makers: Qusai Abdullah
 ---
@@ -67,6 +68,10 @@ it removes the sinks from everyday code and still gives rich text a single, revi
 - Bad, because indirect sinks inside third-party components are outside the lint rule's reach.
 
 ### Confirmation
+
+> **Gates: planned.** The rules this record governs stay REVIEW until their gates ship. A FORCED
+> or GUARDED label below is the level a rule reaches when its gate ships with its fixtures
+> ([0004](0004-fail-then-pass.md)).
 
 - `cross-stack/no-raw-html`, a superset of eslint-plugin-react's `no-danger`, flags the
   `dangerouslySetInnerHTML` key in JSX attributes, spread objects and `createElement` props,

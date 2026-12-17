@@ -1,5 +1,6 @@
 ---
 status: accepted
+gates: planned
 date: 2026-09-25
 decision-makers: Qusai Abdullah
 ---
@@ -88,6 +89,10 @@ per repository.
   any other dependency.
 
 ### Confirmation
+
+> **Gates: planned.** The rules this record governs stay REVIEW until their gates ship. A FORCED
+> or GUARDED label below is the level a rule reaches when its gate ships with its fixtures
+> ([0004](0004-fail-then-pass.md)).
 
 The CI `plugin validate` job installs the Claude Code CLI at an exact version, runs
 `claude plugin validate --strict` on the marketplace root and on the plugin directory, and fails

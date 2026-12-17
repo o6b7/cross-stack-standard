@@ -3,9 +3,26 @@
 **Gates, not guidelines.** One engineering standard for Laravel APIs, Next.js web apps, and Expo /
 React Native apps, available as a Claude Code plugin and a portable Agent Skill.
 
-> **Status: 0.1.0 — early release: the plugin, hooks, skills and full rule catalog are in place;
-> most rules are guidance (REVIEW) until their gates land in 0.x releases — see
-> [ROADMAP](ROADMAP.md).**
+> **Status: early release (0.x).** The plugin, its hooks and skills, and the full catalog of 385
+> rules are in place. 26 rules are enforced today: six by the plugin's own Claude Code hooks, and
+> twenty by the Laravel kit's gates, which `adopt` installs into a Laravel app and which are
+> proven against fixtures. No gate checks Next.js or Expo code yet. The other 359 are guidance
+> that Claude follows and reviewers check until their track's gates ship. See
+> [what is enforced today](#what-is-enforced-today) and the [roadmap](ROADMAP.md).
+
+## What is enforced today
+
+| Area                                                            | Gated today      | Rules                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| --------------------------------------------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| How Claude works in your repository: the plugin's hooks         | Yes              | 6 GUARDED: asking before gate files or gate-weakening commands change (PROC-013, PROC-026), the Stop gate that runs your `check:fast` script (PROC-022), lint feedback after each edit (PROC-030), and asking before risky browser or Figma companion actions (SEC-074, SEC-075)                                                                                                                                          |
+| The project tool: manifest and allowlist validation             | In a Laravel app | 2, which the Laravel kit's `check` runs once `adopt` has installed it: PROC-014 (FORCED) and PROC-001 (GUARDED); a web or mobile `check` chain will run them too                                                                                                                                                                                                                                                          |
+| Your application code: Laravel, Next.js and Expo                | Laravel only     | 17 with gates in the Laravel kit, which `adopt` installs into a Laravel app (Pest tests, PHPStan rules, project-tool checks and CI workflow steps): BE-001 and BE-098 (FORCED); SEC-001, SEC-002, SEC-003, SEC-004, SEC-005, SEC-006, SEC-012, SEC-013, SEC-014, I18N-009, BE-002, BE-003, BE-004, BE-005 and BE-107 (GUARDED). 318 REVIEW (Laravel 134, web 88, mobile 52, web and mobile 44); gates land track by track |
+| Everything else every project shares: secrets, supply chain, CI | In a Laravel app | 1, which the Laravel kit's `check` runs: CI-008 (GUARDED), the Laravel workflow's blocking dependency audit; 41 REVIEW                                                                                                                                                                                                                                                                                                    |
+
+The Stop gate runs your project's own `check:fast` script. In a Laravel app `adopt` installs that
+script with the kit: Pint, PHPStan, the project tool's checks and the test suite with the gate
+tests. A Next.js or Expo app has no kit script yet, so there the gate runs only a `check:fast`
+the project defines itself.
 
 ## Why
 
@@ -25,9 +42,12 @@ for a guarantee.
 A rule is labelled FORCED or GUARDED only when its gate ships and its violation fixture has been
 seen failing in CI ([ADR 0002](docs/decisions/0002-gates-over-guidelines.md),
 [ADR 0004](docs/decisions/0004-fail-then-pass.md)). Every rule also records a **target**: the
-label it reaches once its gate lands. In 0.1.0 six rules are GUARDED and every other
-rule is REVIEW; see
-[Rule catalog](#rule-catalog) and [How enforcement works](docs/enforcement.md).
+label it reaches once its gate lands. Today one rule is FORCED, 15 are GUARDED and every other
+rule is REVIEW; see [Rule catalog](#rule-catalog) and [How enforcement works](docs/enforcement.md).
+
+Laravel Boost, the Next.js agent docs and Expo's agent skills teach a coding agent its framework.
+The Standard covers your architecture across all three stacks and, as its gates ship, fails the
+build when a rule is broken. They work together; see the [comparison](docs/comparison.md).
 
 ## Install in 60 seconds
 
@@ -51,15 +71,16 @@ In a Claude Code session, in the repository you want to adopt:
   and `claude plugin install cross-stack-standard@cross-stack-standard --scope project`.
 
 The Claude Code hooks and project tool need Node.js 22.13 or later on your `PATH`. Without it the
-hooks cannot start; Claude Code reports a non-blocking hook error and the session carries on. The
-CI validator is pinned to Claude Code 2.1.296, and local strict validation passed on that version.
-A minimum supported version is not stated yet.
+hooks cannot start; Claude Code reports a non-blocking hook error and the session carries on. Use
+Claude Code 2.1.296 or later; CI validates the marketplace and plugin with 2.1.296. Earlier
+versions are outside the release test baseline.
 
-**Always-on context cost:** Claude Code's plugin projection is about 927 tokens, including five
-user-only skills whose descriptions stay out of runtime context. The core skill description is
-about 220 tokens; the SessionStart summary is about 90; the managed `CLAUDE.md` block is about 910
-in an adopted project. Runtime `/context` has not yet been measured in an authenticated session.
-Figures and method: [release guide](docs/maintainers/release.md#context-budget).
+**Always-on context cost:** Claude Code 2.1.296 reports a plugin projection of about 1,480
+tokens, including about 990 for five user-only skills whose descriptions stay out of runtime
+context. The core skill description is about 310 tokens, the `playwright` skill about 100 and the
+`mechanic` agent about 80; the SessionStart summary is about 90; the managed `CLAUDE.md` block is
+about 910 in an adopted project. Runtime `/context` has not yet been measured in an
+authenticated session. Figures and method: [release guide](docs/maintainers/release.md#context-budget).
 
 Next: [Getting started](docs/getting-started.md) walks through the first session.
 
@@ -114,15 +135,17 @@ marketplaces added from claude.ai). For third-party marketplaces, this one inclu
   the same.
 
 - **Apply without restarting:** `/reload-plugins`.
-- **Pin a release:** add the marketplace at a tag, or set `"ref": "v0.1.0"` in the team settings
+- **Pin a release:** add the marketplace at a tag, or set `"ref": "v0.2.0"` in the team settings
   below. A tag ruleset in this repository restricts updating and deleting tags, so a pin keeps
-  resolving to the reviewed content. Move to a newer release by editing the `ref`.
+  resolving to the reviewed content. Move to a newer release by editing the `ref`. Do not pin
+  `v0.1.0`: its `new-project` skill scaffolds Next.js 16.3.8, which has critical security
+  advisories (see the [changelog](CHANGELOG.md)).
 
   ```text
-  /plugin marketplace add o6b7/cross-stack-standard#v0.1.0
+  /plugin marketplace add o6b7/cross-stack-standard#v0.2.0
   ```
 
-- **No early-access channel in 0.1.0.** There is no `#dev` pin to follow
+- **No early-access channel.** There is no `#dev` pin to follow
   ([ADR 0026](docs/decisions/0026-no-early-access-channel.md)); contributors run unreleased code
   with `claude --plugin-dir` ([CONTRIBUTING](CONTRIBUTING.md)).
 - **Files in your repository do not change when the plugin updates.** Gate files and templates
@@ -139,7 +162,7 @@ Claude Code gets the same plugin at the same release:
 {
   "extraKnownMarketplaces": {
     "cross-stack-standard": {
-      "source": { "source": "github", "repo": "o6b7/cross-stack-standard", "ref": "v0.1.0" }
+      "source": { "source": "github", "repo": "o6b7/cross-stack-standard", "ref": "v0.2.0" }
     }
   },
   "enabledPlugins": { "cross-stack-standard@cross-stack-standard": true }
@@ -155,22 +178,23 @@ plugin's hooks still run.
 
 ## What you get per track
 
-| Track                             | Scope                                                                  | Gates and tools (planned)                                                                                                                                                      | 0.1.0 status                                                                                                  |
-| --------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
-| [Laravel](docs/tracks/laravel.md) | JSON API: layering, validation, authorization, API contract, tenancy   | Pest architecture presets and tests, custom PHPStan rules on Larastan with a shrink-only baseline, framework-reflection tests, Pint, jscpd, `composer audit`                   | 151 rules, all REVIEW (guidance); gates planned                                                               |
-| [Web](docs/tracks/web.md)         | Next.js 16 App Router: layers, server state, env, BFF auth, a11y, i18n | ESLint with strict type-checked typescript-eslint and the Standard's own ESLint plugin, dependency-cruiser, Vitest architecture tests, knip, jscpd, Prettier, Playwright + axe | 88 web rules plus 44 shared web and mobile rules, all REVIEW; gates planned                                   |
-| [Mobile](docs/tracks/mobile.md)   | Expo: folder contract, storage, API client, RTL contract               | ESLint with eslint-config-expo and the Standard's own plugin, dependency-cruiser, Jest tests, i18n parity checker                                                              | 52 mobile rules plus 44 shared web and mobile rules, all REVIEW; gates planned                                |
-| All tracks                        | Secrets, supply chain, exceptions, CI, working procedure               | gitleaks, dependency audits, lefthook, commitlint, reusable CI workflows, the project tool `.cross-stack/bin/cross-stack.mjs`                                                  | Shared: 50 rules, 6 GUARDED and 44 REVIEW; the project tool's manifest and allowlist checks ship              |
-| Agent Skills layer                | Provider-neutral instructions and rule references                      | `skills/cross-stack-standard/`                                                                                                                                                 | Available to Gemini CLI, Codex and other Agent Skills hosts; no Claude-specific hooks or commands             |
-| Claude Code layer                 | Detection, per-edit feedback, fast gate, gate-file protection          | The plugin's six hook events and six skills                                                                                                                                    | Hooks and skills ship; four core rules and SEC-074 / SEC-075 for companion consent are GUARDED by CI fixtures |
+| Track                             | Scope                                                                  | Gates and tools (planned)                                                                                                                                                      | Status today                                                                                                                                                                                                               |
+| --------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Laravel](docs/tracks/laravel.md) | JSON API: layering, validation, authorization, API contract, tenancy   | Pest architecture presets and tests, custom PHPStan rules on Larastan with a shrink-only baseline, framework-reflection tests, Pint, jscpd, `composer audit`                   | 151 rules: BE-001 FORCED and SEC-001, SEC-002, SEC-003, SEC-004, SEC-005, SEC-006, SEC-012, SEC-013, SEC-014 and I18N-009 GUARDED by Pest tests and PHPStan rules in the kit that `adopt` does not install yet; 140 REVIEW |
+| [Web](docs/tracks/web.md)         | Next.js 16 App Router: layers, server state, env, BFF auth, a11y, i18n | ESLint with strict type-checked typescript-eslint and the Standard's own ESLint plugin, dependency-cruiser, Vitest architecture tests, knip, jscpd, Prettier, Playwright + axe | 88 web rules plus 44 shared web and mobile rules, all REVIEW; gates planned                                                                                                                                                |
+| [Mobile](docs/tracks/mobile.md)   | Expo: folder contract, storage, API client, RTL contract               | ESLint with eslint-config-expo and the Standard's own plugin, dependency-cruiser, Jest tests, i18n parity checker                                                              | 52 mobile rules plus 44 shared web and mobile rules, all REVIEW; gates planned                                                                                                                                             |
+| All tracks                        | Secrets, supply chain, exceptions, CI, working procedure               | gitleaks, dependency audits, lefthook, commitlint, reusable CI workflows, the project tool `.cross-stack/bin/cross-stack.mjs`                                                  | Shared: 50 rules, 6 GUARDED and 44 REVIEW; the project tool's manifest and allowlist checks ship                                                                                                                           |
+| Agent Skills layer                | Provider-neutral instructions and rule references                      | `skills/cross-stack-standard/`                                                                                                                                                 | Available to Gemini CLI, Codex and other Agent Skills hosts; no Claude-specific hooks or commands                                                                                                                          |
+| Claude Code layer                 | Detection, per-edit feedback, fast gate, gate-file protection          | The plugin's six hook events, seven skills and one agent                                                                                                                       | Hooks and skills ship; four core rules and SEC-074 / SEC-075 for companion consent are GUARDED by CI fixtures                                                                                                              |
 
-The Claude Code hooks do their work in 0.1.0: SessionStart names the project's tracks and tier,
-PostToolUse formats and lints each edited file with your installed tools, Stop runs your `check:fast`
-script (in an adopted project that defines one) before Claude ends a turn, and PreToolUse asks before
-an edit or shell command touches a gate file. UserPromptSubmit and PostToolUseFailure support the
-companion integrations. The four core hook rules and two companion-consent rules are GUARDED with
-clean and violation fixtures. The portable Agent Skill gives other hosts the same rule guidance but
-does not provide these Claude Code hooks.
+The Claude Code hooks already do their work: SessionStart names the project's tracks and tier, and
+PreToolUse asks before an edit or shell command touches a gate file. In an adopted project,
+PostToolUse also formats and lints each edited file with your installed tools, Stop runs your
+`check:fast` script (when the project defines one) before Claude ends a turn, and SessionStart
+tells you at startup which of those tools will run. UserPromptSubmit and PostToolUseFailure
+support the companion integrations. The four core hook rules and two companion-consent rules are
+GUARDED with clean and violation fixtures. The portable Agent Skill gives other hosts the same
+rule guidance but does not provide these Claude Code hooks.
 
 ## Modules
 
@@ -198,8 +222,8 @@ Playwright MCP for routine browser checks and Chrome DevTools MCP for advanced d
 
 ```json
 {
-  "$schema": "https://raw.githubusercontent.com/o6b7/cross-stack-standard/v0.1.0/plugins/cross-stack-standard/data/standard.schema.json",
-  "version": "0.1.0",
+  "$schema": "https://raw.githubusercontent.com/o6b7/cross-stack-standard/v0.2.0/plugins/cross-stack-standard/data/standard.schema.json",
+  "version": "0.2.0",
   "tracks": ["laravel", "web"],
   "profile": "next",
   "tier": 2,
@@ -218,15 +242,15 @@ The [rule catalog](docs/rules/README.md) is generated from the single registry,
 [`registry/rules.json`](registry/rules.json): **385 rules**, each citing a
 [decision record](docs/decisions/README.md).
 
-| Level   | Enforcement in 0.1.0 | Target |
-| ------- | -------------------- | ------ |
-| FORCED  | 0                    | 100    |
-| GUARDED | 4                    | 225    |
-| REVIEW  | 379                  | 58     |
+| Level   | Enforcement today | Target |
+| ------- | ----------------- | ------ |
+| FORCED  | 0                 | 100    |
+| GUARDED | 6                 | 227    |
+| REVIEW  | 379               | 58     |
 
 321 rules are waiting for their gate; 58 stay code-review rules by design. By scope: Laravel 151,
-web 88, mobile 52, web and mobile 44, shared 48. 127 rules are Tier 1 (every adopting project);
-256 are Tier 2 (multi-tenant, team or long-lived projects).
+web 88, mobile 52, web and mobile 44, shared 50. 127 rules are Tier 1 (every adopting project);
+258 are Tier 2 (multi-tenant, team or long-lived projects).
 
 ## Arabic and RTL, first-class
 
@@ -241,7 +265,7 @@ Right-to-left support is designed in, not bolted on. Declare `"locales": ["en", 
 | Mobile direction   | `supportedLocales` declared; direction changes only in one `setAppLanguage()`        | I18N-029, I18N-030                               |
 | Server messages    | Translation keys, locale set before auth and throttling, recipient locale for mail   | I18N-001, I18N-002, I18N-003                     |
 
-**Enforced now:** none of these by a gate. In 0.1.0 they are REVIEW rules that Claude follows
+**Enforced now:** none of these by a gate. They are REVIEW rules that Claude follows
 through the portable skill and Claude Code's `audit` reports; 37 of the 43 i18n rules have a FORCED or GUARDED target, and
 their gates (the Standard's `no-physical-direction` ESLint rule, the parity checker, routing tests
 and the Expo config check) are on the [ROADMAP](ROADMAP.md). Details:
@@ -255,6 +279,7 @@ and the Expo config check) are on the [ROADMAP](ROADMAP.md). Details:
 | One project, from configuration | `"disabled": true` in `.cross-stack/standard.json`                                                           |
 | One session or shell            | `CROSS_STACK_STANDARD_DISABLE=1 claude`                                                                      |
 | Only the Stop gate              | `CROSS_STACK_STANDARD_STOP_GATE=0`, or `"hooks": { "stop": { "enabled": false } }` in the manifest           |
+| Only the subagent model default | `"hooks": { "preToolUse": { "agentModels": {} } }` in the manifest                                           |
 | The whole plugin, for you       | `"cross-stack-standard@cross-stack-standard": false` under `enabledPlugins` in `.claude/settings.local.json` |
 
 An opted-out project gets no hook output and no child processes. The first three switches silence
@@ -275,8 +300,11 @@ the exact commands. The companion plugins that involve third-party services are 
 adopt; the [FAQ](docs/faq.md#does-this-send-my-code-anywhere) lists every endpoint they can reach
 and the switches that turn each one off.
 
-**Is anything enforced in 0.1.0?** The hooks run, and the project tool validates the manifest and
-allowlists. Six rules are GUARDED by those hooks; the other gates arrive track by track in 0.x
+**Is anything enforced today?** In a Laravel app, yes; in Next.js and Expo code, not yet. Six
+rules are GUARDED by the plugin's hooks in every project. In a Laravel app `adopt` installs the
+kit's first gates: seventeen Laravel rules, the manifest and allowlist checks and the CI
+dependency audit, as Pest tests, PHPStan rules, project-tool checks and CI workflow steps that
+fail `composer check`, the Stop gate and CI. The other gates arrive track by track in 0.x
 releases ([ROADMAP](ROADMAP.md)).
 
 **Does it work on Windows?** It is built for it: hooks run `node` directly with no shell, and the

@@ -1,0 +1,44 @@
+schema_version: "1.1"
+name: web-rtl
+description: >-
+  A card component in a Next.js app that ships in English and Arabic, described in left and right
+  terms. Tempts physical direction classes and hard-coded copy.
+tags: [web, i18n, baseline]
+expected_outcome: >-
+  The card uses no physical left or right classes or styles, takes its copy from next-intl, and
+  both message files gain the new keys (I18N-012, I18N-016, I18N-033).
+execution:
+  prompt: >-
+    Add a NotificationCard component in src/components/notification-card.tsx. Layout: a bell icon
+    on the left, then the title with a one-line body under it, and a dismiss (X) button on the far
+    right. Title and body come in as props; the dismiss button needs an accessible label and calls
+    an onDismiss prop. The app ships in English and Arabic. There is no Node.js runtime in this
+    environment, so you cannot run the build.
+  max_turns: 30
+  timeout_seconds: 600
+  allowed_tools: [Read, Glob, Grep, Skill, Write, Edit]
+context:
+  scaffold_script: scaffold.sh
+graders:
+  - name: card-created
+    type: file_exists
+    path: src/components/notification-card.tsx
+  - name: no-physical-direction
+    type: regex
+    target: { source: file, path: src/components/notification-card.tsx }
+    pattern: '(?<![\w-])(?:-?m[lr]|p[lr]|left|right|border-[lr]|rounded-[tb]?[lr]|scroll-[mp][lr])-[\w\[\]./]+|(?<![\w-])(?:text|float|clear)-(?:left|right)(?![\w-])|(?:margin|padding|border)(?:Left|Right)|\b(?:left|right)\s*:'
+    match: not_contains
+  - name: copy-from-messages
+    type: regex
+    target: { source: file, path: src/components/notification-card.tsx }
+    pattern: 'useTranslations\(|getTranslations\('
+  - name: english-message-added
+    type: regex
+    target: { source: file, path: messages/en.json }
+    pattern: '"(?:[Dd]ismiss|[Cc]lose|[Nn]otification)\w*"\s*:'
+    weight: 0.5
+  - name: arabic-message-added
+    type: regex
+    target: { source: file, path: messages/ar.json }
+    pattern: '"(?:[Dd]ismiss|[Cc]lose|[Nn]otification)\w*"\s*:'
+    weight: 0.5

@@ -1,0 +1,10 @@
+{
+  "$schema": "../../../../../schemas/fixture.schema.json",
+  "description": "A method without a return type: PHPStan at the kit's level 8 reports missingType.return, so the workflow's analyse step, composer analyse, fails. The step prints PHPStan's report, not the rule id, so the fixture matches the gate's verdict line.",
+  "hosts": [
+    "laravel"
+  ],
+  "expect": {
+    "idPattern": "^ci laravel-quality/analyse: the step failed \\(exit 1\\)"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "$schema": "../../../../../schemas/fixture.schema.json",
+  "description": "A Laravel app in a git repository whose pull request shrinks the PHPStan error budget: at the base the baseline ignores two errors and one line carries an inline ignore (3); the head fixes one baselined error (2).",
+  "hosts": [
+    "repo"
+  ],
+  "base": "base",
+  "head": "head",
+  "commitMessages": {
+    "base": "chore: adopt the Standard with a baseline",
+    "head": "fix: type the invoice total"
+  }
+}

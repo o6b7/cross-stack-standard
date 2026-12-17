@@ -8,6 +8,10 @@
  *   used before application code is modified.
  * - The startup capability check of the companion plugins (lib/companions.mjs): one status line
  *   and the rule for using them, when any companion is installed or was answered in adopt.
+ * - At `startup` in an adopted project, a `systemMessage` for the user naming the project's own
+ *   tools the hooks run: the formatter and linter after each edit, the Stop gate's scripts. The
+ *   context then travels as `additionalContext` in the same JSON. A resumed, cleared or
+ *   compacted session does not repeat it.
  *
  * Silent when nothing is detected and there is no manifest, and when
  * `hooks.sessionStart.detect` is false (or `CROSS_STACK_STANDARD_SESSION_START_DETECT=0`).
@@ -28,7 +32,9 @@
 
 import { appendLog, loadStatus, STATUS_RULE, statusLine } from "../lib/companions.mjs";
 import { detectTracks } from "../lib/detect.mjs";
-import { loadStandardSchema, MANIFEST_PATH } from "../lib/manifest.mjs";
+import { gatePlan } from "../lib/gate-plan.mjs";
+import { notice } from "../lib/io.mjs";
+import { isAdopted, loadStandardSchema, MANIFEST_PATH } from "../lib/manifest.mjs";
 
 /** Upper bound on the output, in characters. */
 export const MAX_OUTPUT_CHARS = 1_000;
@@ -240,6 +246,59 @@ export function companionLines(ctx) {
   }
 }
 
+/** Stop scripts named in the notice before the rest are counted. */
+const SCRIPTS_LISTED = 3;
+
+/**
+ * The notice for the user at the start of a session in an adopted project: the project's own
+ * tools the hooks run. Null for a project that is not adopted and for any source but
+ * `startup`.
+ *
+ * @param {import("../hook.mjs").HookContext} ctx
+ * @returns {string | null}
+ */
+export function toolsNotice(ctx) {
+  if (ctx.input?.source !== "startup" || !isAdopted(ctx.manifest)) return null;
+  const linters =
+    ctx.config?.postToolUse?.phpstan === true ? "ESLint, Pint and PHPStan" : "ESLint and Pint";
+  const parts = [`After each edit: the installed Prettier, ${linters}, on the edited file.`];
+  if (ctx.config?.stop?.enabled !== false) {
+    const { entries } = gatePlan({
+      manifest: ctx.manifest,
+      projectRoot: ctx.projectRoot,
+      command: ctx.config.stop.command,
+    });
+    const scripts = entries.map((entry) =>
+      cleanValue(
+        entry.rel === "." ? entry.display : `${entry.display} in ${entry.rel}`,
+        MAX_PATH_CHARS,
+      ),
+    );
+    if (scripts.length > 0) {
+      parts.push(`Before a turn ends: ${listWithMore(scripts, SCRIPTS_LISTED)}.`);
+    }
+  }
+  return notice(`the hooks run this project's own tools. ${parts.join(" ")}`);
+}
+
+/**
+ * The result: plain-text context, or, with a notice for the user, both in one JSON object.
+ *
+ * @param {string} context
+ * @param {string | null} userNotice
+ * @returns {import("../lib/io.mjs").HookResult}
+ */
+function contextResult(context, userNotice) {
+  if (userNotice === null) return { exitCode: 0, stdout: context };
+  return {
+    exitCode: 0,
+    json: {
+      systemMessage: userNotice,
+      hookSpecificOutput: { hookEventName: "SessionStart", additionalContext: context },
+    },
+  };
+}
+
 /**
  * @param {import("../hook.mjs").HookContext} ctx
  * @returns {Promise<import("../lib/io.mjs").HookResult>}
@@ -249,6 +308,12 @@ export default async function sessionStart(ctx) {
   const { manifest } = ctx;
   const configProblems = problemsLine("Settings ignored", ctx.configProblems);
   const schema = manifest === null ? null : schemaOrNull();
+  let userNotice = null;
+  try {
+    userNotice = toolsNotice(ctx);
+  } catch (error) {
+    ctx.log.debug(`tools notice skipped: ${error?.message ?? error}`);
+  }
 
   if (manifest !== null && manifest.tracks.length > 0) {
     const lines = [
@@ -258,7 +323,7 @@ export default async function sessionStart(ctx) {
       problemsLine(`${MANIFEST_PATH} problems`, manifestProblems(manifest, schema)),
       configProblems,
     ].filter((line) => line !== null);
-    return { exitCode: 0, stdout: cap(lines) };
+    return contextResult(cap(lines), userNotice);
   }
 
   const detection = detectTracks(ctx.projectRoot);
@@ -277,7 +342,7 @@ export default async function sessionStart(ctx) {
       problemsLine(`${MANIFEST_PATH} problems`, manifestProblems(manifest, schema)),
       configProblems,
     ].filter((line) => line !== null);
-    return { exitCode: 0, stdout: cap(lines) };
+    return contextResult(cap(lines), userNotice);
   }
 
   const lines = [
@@ -290,5 +355,5 @@ export default async function sessionStart(ctx) {
       : problemsLine(`${MANIFEST_PATH} problems`, manifestProblems(manifest, schema)),
     configProblems,
   ].filter((line) => line !== null);
-  return { exitCode: 0, stdout: cap(lines) };
+  return contextResult(cap(lines), userNotice);
 }

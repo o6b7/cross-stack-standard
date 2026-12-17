@@ -1,5 +1,6 @@
 ---
 status: accepted
+gates: planned
 date: 2026-09-25
 decision-makers: Qusai Abdullah
 ---
@@ -91,6 +92,10 @@ without asking an existing project for a number it cannot reach.
 - Bad, because running the Laravel gate locally needs PCOV or Xdebug installed.
 
 ### Confirmation
+
+> **Gates: planned.** The rules this record governs stay REVIEW until their gates ship. A FORCED
+> or GUARDED label below is the level a rule reaches when its gate ships with its fixtures
+> ([0004](0004-fail-then-pass.md)).
 
 GUARDED. Each track's coverage gate has a clean fixture and a violation fixture (an untested
 source file that drops coverage below the floor) that must fail with the rule ID

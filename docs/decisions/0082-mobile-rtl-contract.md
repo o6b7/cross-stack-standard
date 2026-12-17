@@ -1,5 +1,6 @@
 ---
 status: accepted
+gates: planned
 date: 2026-09-25
 decision-makers: Qusai Abdullah
 ---
@@ -82,6 +83,10 @@ app owns is small enough to prove on a device.
   holds.
 
 ### Confirmation
+
+> **Gates: planned.** The rules this record governs stay REVIEW until their gates ship. A FORCED
+> or GUARDED label below is the level a rule reaches when its gate ships with its fixtures
+> ([0004](0004-fail-then-pass.md)).
 
 - A config check reads the resolved app config, with dynamic config files evaluated, and fails
   when `supportedLocales` misses a configured locale or `supportsRTL` is `true`. FORCED.

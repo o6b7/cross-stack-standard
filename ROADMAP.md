@@ -4,14 +4,14 @@ Where the Cross-Stack Standard is, and what comes next. Plans change; the
 [changelog](CHANGELOG.md) records what actually shipped, and every release lists the rule IDs it
 promoted.
 
-## Where we are: 0.1.0
+## Where we are
 
-0.1.0 ships the foundation:
+The foundation has shipped; the [changelog](CHANGELOG.md) lists what each release added:
 
 - the Claude Code plugin and its marketplace, with six hook events across the core gates and
   companion integrations;
-- the core `cross-stack-standard` skill and the `adopt`, `upgrade`, `new-project`, `audit` and
-  `doctor` skills;
+- the core `cross-stack-standard` skill, the `playwright` skill for routine browser checks, and
+  the `adopt`, `upgrade`, `new-project`, `audit` and `doctor` skills;
 - a provider-neutral Agent Skill in `skills/cross-stack-standard/`, installable in Gemini CLI, Codex and
   other hosts that support Agent Skills; the package includes its rule index and track references;
 - the kit templates, the project manifest and its published schema, and the project tool with its
@@ -20,24 +20,30 @@ promoted.
   [rule catalog](docs/rules/README.md);
 - the documentation.
 
-**Six rules are GUARDED and 379 are REVIEW in 0.1.0.** 321 REVIEW rules target a future gate; 58
-stay code-review rules by design. The portable Agent Skill provides guidance in compatible hosts;
-the automatic hooks and management workflows are Claude Code-specific. A rule is promoted only in
-the release that ships its gate together with a clean fixture that passes and a violation fixture
-that fails in CI
-([ADR 0004](docs/decisions/0004-fail-then-pass.md)).
+**Three rules are FORCED, 23 are GUARDED and 359 are REVIEW.** Six of the gated rules belong to
+the Claude Code hooks. The other twenty, seventeen Laravel rules, the manifest and allowlist
+checks and the CI dependency audit, are Pest tests, PHPStan rules, project-tool checks and CI
+workflow steps in the Laravel kit, which `adopt` installs into a Laravel app. No gate checks
+Next.js or Expo code yet.
+301 REVIEW rules
+target a future gate; 58 stay code-review rules by design. The portable Agent Skill provides
+guidance in compatible hosts; the automatic hooks and management workflows are Claude Code-specific.
+A rule is promoted only in the release that ships its gate together with a clean fixture that passes
+and a violation fixture that fails in CI ([ADR 0004](docs/decisions/0004-fail-then-pass.md)).
 
 ## The road to 1.0
 
 Gates land track by track, in this order. Each stage ships as one or more 0.x minor releases;
-version numbers are assigned at release time.
+version numbers are assigned at release time. Within a stage, default-on Tier-1 rules come first,
+so the next minor release brings the first application-code gates: the Laravel harness and the
+Tier-1 Laravel rules.
 
 | Stage | Track                      | Gates that land                                                                                                                                                                                                                                                                                                                                                      | Rules to promote for 1.0                                           |
 | ----- | -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| 1     | Laravel                    | The Laravel harness (Laravel 13, PHP 8.4, Pest 5); Pest presets and architecture tests; custom PHPStan rules; framework-reflection meta-tests (resolved middleware, route-to-policy); the Larastan baseline and ratchet; the `api-contract` renderer and OpenAPI export; the `tenancy` module and its isolation suites                                               | 129                                                                |
+| 1     | Laravel                    | The Laravel harness (Laravel 13, PHP 8.4, Pest 5); Pest presets and architecture tests; custom PHPStan rules; framework-reflection meta-tests (resolved middleware, route-to-policy); the Larastan baseline and ratchet; the `api-contract` renderer and OpenAPI export; the `tenancy` module and its isolation suites                                               | 129, of which 1 is FORCED and 3 are GUARDED already                |
 | 2     | Web                        | The web harness; the shared ESLint config and the `cross-stack` ESLint plugin; dependency-cruiser and Vitest architecture tests; the typed env module and query-key rules; knip, jscpd, Prettier and coverage checks; the `bff-auth` module (same-origin checks, cookie contract, BFF URL builder); client-side contract generation; the Playwright and axe template | 72 web, plus the web side of 38 shared web and mobile rules        |
 | 3     | Mobile                     | The mobile harness; the Expo ESLint configuration; storage and structure rules; the locale parity checker with plural categories (verified on the Hermes engine); the RTL contract and error kinds; the Expo SDK 58 decision                                                                                                                                         | 45 mobile, plus the mobile side of the shared web and mobile rules |
-| 4     | Shared, security, workflow | gitleaks and dependency audits; lefthook, commitlint and pull request templates for adopters; the Renovate template (with Dependabot documented); reusable CI workflows per track; `doctor` checks; promotion of the hook rules (PROC-013, PROC-022, PROC-026, PROC-030) once a hook harness runs them                                                               | 34                                                                 |
+| 4     | Shared, security, workflow | gitleaks and dependency audits; lefthook, commitlint and pull request templates for adopters; the Renovate template (with Dependabot documented); reusable CI workflows per track; `doctor` checks. The hook rules (PROC-013, PROC-022, PROC-026, PROC-030) and the companion gates (SEC-074, SEC-075) are GUARDED already                                           | 36, of which 6 are GUARDED already                                 |
 
 Seven more rules with a gated target belong to the `observability` module and the `react-spa`
 profile and are planned after 1.0.
@@ -52,20 +58,21 @@ how existing projects adopt it (a baseline, dated allowlist entries or an opt-in
 
 1.0.0 ships only when every item below holds; until then releases stay 0.x.
 
-| Item                                                                                                                   | Status in 0.1.0                                                                                                                                                                            |
+| Item                                                                                                                   | Status                                                                                                                                                                                     |
 | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `claude plugin validate --strict` passes for the marketplace and the plugin                                            | Workflow is configured; local strict validation passes. Remote CI has not run yet                                                                                                          |
 | CI is green on `dev`: lint, hook tests, registry check, fixture matrix, generated docs, version drift, integrity       | Single required `ci-ok` workflow is configured; a green `dev` run is pending the GitHub bootstrap                                                                                          |
-| Every FORCED or GUARDED rule has a gate, a passing clean fixture and a failing violation fixture                       | Open: 0 of 314 rules targeted for 1.0 promoted; the Laravel, web and mobile harnesses are not built yet                                                                                    |
+| Every FORCED or GUARDED rule has a gate, a passing clean fixture and a failing violation fixture                       | Open: 6 of 320 rules targeted for 1.0 are at their target level (the four hook rules and the two companion gates); the Laravel, web and mobile harnesses are not built yet                 |
 | Every default-on rule is at its target level (`node scripts/check-registry.mjs --release`)                             | Open                                                                                                                                                                                       |
 | Nothing third-party is fetched at a moving ref; every tool, action and MCP server is pinned                            | In place by policy ([ADR 0032](docs/decisions/0032-supply-chain-pinning.md)); re-checked at each release                                                                                   |
 | Hooks are tested on Linux, macOS and Windows, and fail open when `node` is missing                                     | CI matrix is configured; remote runs and the manual missing-`node` confirmation are still pending                                                                                          |
 | The always-on context cost is measured and published; `SKILL.md` stays under 500 lines and the managed block under 200 | In progress: plugin projection and file-size estimates are measured; runtime `/context` still needs an authenticated session ([release guide](docs/maintainers/release.md#context-budget)) |
 | `adopt` works end to end on freshly generated Laravel, Next.js and Expo apps                                           | Open: the smoke workflow is not built yet                                                                                                                                                  |
 | `upgrade` is demonstrated from an earlier kit snapshot to the current version                                          | Open                                                                                                                                                                                       |
-| At least three evaluation scenarios per track, with the rule IDs each should cite                                      | Open                                                                                                                                                                                       |
+| At least three evaluation scenarios per track, graded by the Standard's own gates, with the results published          | Open                                                                                                                                                                                       |
+| At least three projects outside this repository have adopted the Standard and their feedback is addressed              | Open                                                                                                                                                                                       |
 | A minimum supported Claude Code version is tested and stated                                                           | Open                                                                                                                                                                                       |
-| Documentation is complete and accurate                                                                                 | In place for 0.1.0; updated with every stage                                                                                                                                               |
+| Documentation is complete and accurate                                                                                 | In place; updated with every stage                                                                                                                                                         |
 
 ## After 1.0
 

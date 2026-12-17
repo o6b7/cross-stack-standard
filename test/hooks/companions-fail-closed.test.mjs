@@ -1,9 +1,10 @@
 /**
  * Regressions for the companion gates failing closed, run through the real hook entry point with
  * a mocked Claude Code configuration (installed_plugins.json in a temporary directory): no
- * install, no network. Covers consent (only an explicit true permits a companion, in every
- * missing, invalid or false form), both browser MCP servers on every action against the session's
- * current page, Figma reads and writes, Skill calls, shell installs and enables, and hand copies.
+ * install, no network. Covers consent (in a project with a manifest, only an explicit true permits
+ * a companion, in every missing, invalid or false form; a project without one has no consent to
+ * enforce), both browser MCP servers on every action against the session's current page, Figma
+ * reads and writes, Skill calls, shell installs and enables, and hand copies.
  */
 
 import assert from "node:assert/strict";
@@ -82,7 +83,6 @@ function setup(t, manifest) {
 
 describe("consent fails closed: only an explicit true permits a companion", () => {
   const cases = [
-    ["no manifest", null],
     ["no companions record", {}],
     ["companions record not an object", { companions: "yes" }],
     ["values not booleans", { companions: Object.fromEntries(NAMES.map((n) => [n, "yes"])) }],
@@ -137,8 +137,30 @@ describe("consent fails closed: only an explicit true permits a companion", () =
     );
   });
 
-  test("a skill that is not a companion's is never gated", async (t) => {
+  test("no manifest: no consent to enforce, while the least-privilege asks still apply", async (t) => {
     const { pre } = setup(t, null);
+    assert.equal(await pre(`${FIGMA}get_metadata`, {}), "silent");
+    assert.equal(await pre(`${FIGMA}use_figma`, {}), "ask", "SEC-075");
+    assert.equal(
+      await pre(`${PLAYWRIGHT}browser_navigate`, { url: "http://localhost:3000/" }),
+      "silent",
+    );
+    assert.equal(
+      await pre(`${PLAYWRIGHT}browser_navigate`, { url: "https://example.com/" }),
+      "ask",
+      "SEC-074",
+    );
+    assert.equal(await pre(`${CHROME}take_screenshot`, {}), "ask", "no known current page");
+    assert.equal(await pre("Skill", { skill: "caveman" }), "silent");
+    assert.equal(await pre("Skill", { skill: "figma:figma-use" }), "silent");
+    assert.equal(
+      await pre("Bash", { command: "claude plugin install figma@claude-plugins-official" }),
+      "silent",
+    );
+  });
+
+  test("a skill that is not a companion's is never gated", async (t) => {
+    const { pre } = setup(t, {});
     assert.equal(await pre("Skill", { skill: "run" }), "silent");
     assert.equal(await pre("Skill", { skill: "troubleshooting" }), "silent", "generic bare name");
     assert.equal(

@@ -127,7 +127,7 @@ describe("checkGatePresence", () => {
     assert.deepEqual(web.vitest.projects[0].extraFiles, [
       `${TEMPLATES}/web/vendor/*/src/**/*.{js,mjs,ts}`,
     ]);
-    assert.equal(expandLocations(DEFAULT_LOCATIONS, ["laravel", "web"]).script.chains.length, 6);
+    assert.equal(expandLocations(DEFAULT_LOCATIONS, ["laravel", "web"]).script.chains.length, 8);
   });
 });
 
@@ -258,6 +258,19 @@ describe("script gates", () => {
       scripts: { check: ["@lint", "@kit"], lint: "pint --test", kit: `@php ${kit("check-foo")}` },
     });
     assert.equal(check({ kind: "script", id: "check-foo" }).present, true);
+  });
+
+  it("reads the scripts a kit merges into the project's composer.json", () => {
+    repo.write(BIN, listingScript("list-checks", ["check-foo  Foo."]));
+    repo.write(`${TEMPLATES}/laravel/composer.merge.json`, {
+      scripts: { check: ["@lint", "@standard"], lint: "pint --test", standard: [kit("check-foo")] },
+    });
+    const result = checkGatePresence(
+      { id: "BE-004", track: "laravel", gate: { kind: "script", id: "check-foo" } },
+      createPresenceContext({ root: repo.root }),
+    );
+    assert.equal(result.present, true, result.evidence);
+    assert.match(result.evidence, /run by the check chain in .*\/laravel$/);
   });
 
   it("matches a discriminator as <id>:<sub-check>", () => {
@@ -925,6 +938,8 @@ describe("client and shared rules", () => {
       `${TEMPLATES}/mobile/package.json`,
       `${TEMPLATES}/web/composer.json`,
       `${TEMPLATES}/mobile/composer.json`,
+      `${TEMPLATES}/web/composer.merge.json`,
+      `${TEMPLATES}/mobile/composer.merge.json`,
       `${TEMPLATES}/web/lefthook.yml`,
       `${TEMPLATES}/mobile/lefthook.yml`,
     ]);

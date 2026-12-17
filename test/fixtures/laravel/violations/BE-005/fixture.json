@@ -1,0 +1,14 @@
+{
+  "$schema": "../../../../../schemas/fixture.schema.json",
+  "description": "The head regenerates the baseline by hand with a new error: it now ignores three errors where the base ignored two, so the budget grows from 3 to 4.",
+  "hosts": [
+    "repo"
+  ],
+  "head": "head",
+  "commitMessages": {
+    "head": "feat: add invoice discounts"
+  },
+  "expect": {
+    "idPattern": "^check-baselines:phpstan phpstan\\.neon\\.dist:1 the PHPStan error budget grew from 3 \\(baseline 2"
+  }
+}

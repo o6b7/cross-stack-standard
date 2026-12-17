@@ -1,5 +1,6 @@
 ---
 status: accepted
+gates: planned
 date: 2026-09-25
 decision-makers: Qusai Abdullah
 ---
@@ -69,6 +70,10 @@ every visual change a one-file change and can be checked mechanically.
 - Bad, because chart libraries need the bridge module instead of taking tokens directly.
 
 ### Confirmation
+
+> **Gates: planned.** The rules this record governs stay REVIEW until their gates ship. A FORCED
+> or GUARDED label below is the level a rule reaches when its gate ships with its fixtures
+> ([0004](0004-fail-then-pass.md)).
 
 - `cross-stack/no-raw-color`: GUARDED. Evasions: a colour assembled at runtime from fragments or
   numbers; colours inside stylesheet rules, which ESLint does not read; colours in JSON or image

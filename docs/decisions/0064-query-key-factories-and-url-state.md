@@ -1,5 +1,6 @@
 ---
 status: accepted
+gates: planned
 date: 2026-09-25
 decision-makers: Qusai Abdullah
 ---
@@ -73,6 +74,10 @@ an import.
 - Bad, because the ban is syntactic, so keys assembled elsewhere can still slip through.
 
 ### Confirmation
+
+> **Gates: planned.** The rules this record governs stay REVIEW until their gates ship. A FORCED
+> or GUARDED label below is the level a rule reaches when its gate ships with its fixtures
+> ([0004](0004-fail-then-pass.md)).
 
 - `cross-stack/no-inline-query-key` on the web and mobile tracks: GUARDED. Evasions: a key array
   assigned to a variable before it is passed; a key built by a helper outside the allowed

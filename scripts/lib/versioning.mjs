@@ -21,6 +21,8 @@
  *   plugin's `templates/` and under `packages/`.
  * - Versioned schema URLs `https://raw.githubusercontent.com/o6b7/cross-stack-standard/vX.Y.Z/…`
  *   in templates and JSON Schemas.
+ * - The kit's example manifest (`templates/claude/standard.example.json`): `version`, so it matches
+ *   its own schema URL and passes `check-standard-config`.
  *
  * `composer.json` files are never written. Composer infers versions from tags (and from the
  * path-repository `versions` option for vendored copies), so a `version` field there is reported
@@ -58,6 +60,7 @@ export const PATHS = Object.freeze({
   rootPackage: "package.json",
   rootLock: "package-lock.json",
   rootComposer: "composer.json",
+  exampleManifest: "plugins/cross-stack-standard/templates/claude/standard.example.json",
 });
 
 /** Strict SemVer 2.0.0 (semver.org), used to validate `VERSION`. */
@@ -796,6 +799,7 @@ export function replaceVersionMarkers(text, matches, version) {
  * @property {boolean} [headers] Scan for header comments.
  * @property {boolean} [schemaUrls] Scan for versioned schema URLs.
  * @property {boolean} [composer] A `composer.json` (policy check only; never written).
+ * @property {boolean} [exampleManifest] The kit's example `.cross-stack/standard.json`.
  */
 
 const isComposer = (name) => name === "composer.json";
@@ -820,6 +824,7 @@ export function collectTargets(root) {
   add(PATHS.rootPackage, { packageRequired: true });
   add(PATHS.rootLock, { lockfile: true });
   add(PATHS.rootComposer, { composer: true });
+  add(PATHS.exampleManifest, { exampleManifest: true });
   for (const name of listDirectories(root, PATHS.packages)) {
     add(`${PATHS.packages}/${name}/package.json`, { packageRequired: true });
   }
@@ -911,7 +916,9 @@ function jsonSetsFor(roles, parsed, version, workspaceKeys) {
     sets.push({ keys: ["metadata", "version"], value: version, mode: "upsert" });
     sets.push({ keys: ["version"], value: version, mode: "set" });
   }
-  if (roles.pluginManifest) sets.push({ keys: ["version"], value: version, mode: "upsert" });
+  if (roles.pluginManifest || roles.exampleManifest) {
+    sets.push({ keys: ["version"], value: version, mode: "upsert" });
+  }
   if (roles.packageRequired || roles.packageTemplate) {
     sets.push({
       keys: ["version"],
@@ -991,6 +998,7 @@ export function planVersionStamp(root, version) {
       roles.packageRequired ||
       roles.packageTemplate ||
       roles.lockfile ||
+      roles.exampleManifest ||
       roles.composer,
     );
     const original = readTextFile(

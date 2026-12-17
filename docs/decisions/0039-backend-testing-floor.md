@@ -1,5 +1,6 @@
 ---
 status: accepted
+gates: partial
 date: 2026-09-25
 decision-makers: Qusai Abdullah
 ---
@@ -74,6 +75,11 @@ satisfied by an empty suite.
   it must keep the suites passing.
 
 ### Confirmation
+
+> **Gates: partial.** The gates of BE-107 have shipped; the other rules this record governs stay
+> REVIEW until theirs ship. A FORCED or GUARDED label below is the level a rule reaches when its
+> gate ships with its fixtures ([0004](0004-fail-then-pass.md)); the
+> [rule catalog](../rules/README.md) gives each rule's current label.
 
 The route-coverage and policy-ability meta-tests are GUARDED Pest gates; the fail-on settings and
 the token gate are checked by `doctor` and a script sub-check in the track's `check` chain. A

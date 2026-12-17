@@ -18,8 +18,14 @@ read-only task. `${CLAUDE_PLUGIN_ROOT}` below is the installed plugin.
 - **Evidence or nothing.** Every status cites where it comes from: a command's real output, or a
   `path:line` in the code. When you cannot tell, the status is "not assessed", with the reason.
 - **Honest labels.** A rule counts as gate-enforced only when `${CLAUDE_PLUGIN_ROOT}/data/rules.json`
-  labels it FORCED or GUARDED. A REVIEW rule that the code follows is "followed", never "passed".
-  In 0.1.0 every rule is REVIEW: guidance with a planned gate.
+  labels it FORCED or GUARDED and its gate runs in the project. A REVIEW rule that the code follows
+  is "followed", never "passed". The plugin's hook gates are GUARDED (PROC-013, PROC-022, PROC-026,
+  PROC-030, SEC-074, SEC-075) and run wherever the plugin is enabled; a FORCED or GUARDED rule with
+  another kind of gate, such as a Laravel kit Pest test, runs only when the project has it:
+  `node "${CLAUDE_PLUGIN_ROOT}/scripts/kit.mjs" status --root .` lists each such rule as `ok` or
+  `miss`.
+  Every other rule is REVIEW: guidance with a planned gate when it has a `gate` entry, and checked
+  in review by design when its `gate` is null.
 - **Cite IDs, not paraphrases.** Use the rule ID and its registry title.
 
 ## Step 1: Establish the scope
@@ -34,7 +40,7 @@ read-only task. `${CLAUDE_PLUGIN_ROOT}` below is the installed plugin.
    `client` with a web or mobile track, or `shared`; its `tier` is at most the project's tier; its
    `module` is null or enabled (`true`, or an object whose `enabled` is not `false`); and its
    `profiles` is null or includes the project's web profile. A rule with `defaultEnabled: false`
-   is off (the 0.1.0 manifest has no per-rule switch yet); list those separately as not assessed.
+   is off (the manifest has no per-rule switch yet); list those separately as not assessed.
 
    ```sh
    node -e '
@@ -49,8 +55,8 @@ read-only task. `${CLAUDE_PLUGIN_ROOT}` below is the installed plugin.
    const scope = (t) => t === "shared" || tracks.has(t) || (t === "client" && (tracks.has("web") || tracks.has("mobile")));
    const applies = rules.filter((r) => scope(r.track) && r.tier <= tier && (r.module === null || on(r.module)) && (!r.profiles || r.profiles.includes(profile)));
    for (const r of applies.filter((r) => r.defaultEnabled !== false)) {
-     const gate = r.gate ? (r.enforcement === "REVIEW" ? "planned " : "") + r.gate.kind + ":" + r.gate.id : "-";
-     console.log([r.id, r.track, "tier " + r.tier, r.module || "-", r.enforcement, gate, r.title].join("\t"));
+     const gate = r.gate ? (r.enforcement === "REVIEW" ? "planned " : "") + r.gate.kind + ":" + r.gate.id : "review by design";
+     console.log([r.id, r.track, "tier " + r.tier, r.invariant ? "invariant " + r.invariant : "-", r.module || "-", r.enforcement, gate, r.title].join("\t"));
    }
    const off = applies.filter((r) => r.defaultEnabled === false).map((r) => r.id);
    console.error(applies.length - off.length + " rules apply; off by default: " + (off.join(", ") || "none"));
@@ -71,20 +77,23 @@ These read the project and change nothing. Run them and keep the real output:
 ```sh
 node .cross-stack/bin/cross-stack.mjs check-standard-config
 node .cross-stack/bin/cross-stack.mjs check-allowlists
+node .cross-stack/bin/cross-stack.mjs check-next-floor
 node .cross-stack/bin/cross-stack.mjs doctor
 ```
 
-Use the plugin's copy with `--root .` when the project has no `.cross-stack/bin/`. The results are
-evidence for PROC-001 (manifest), PROC-014 (allowlists), PROC-029 (managed block size), PROC-004
-(plugin enabled in the committed settings) and CI-015 (pre-commit hooks). They are evidence, not
-gate results, while those rules are REVIEW.
+Use the plugin's copy with `--root .` when the project has no `.cross-stack/bin/`, or when its copy
+exits `2` on a command it does not have yet (an older kit). The results are evidence for PROC-001
+(manifest), PROC-014 (allowlists), SEC-045 (the Next.js security floor), PROC-029 (managed block
+size), PROC-004 (plugin enabled in the committed settings) and CI-015 (pre-commit hooks). They are
+evidence, not gate results, while those rules are REVIEW.
 
 ## Step 3: Assess each rule
 
 - **FORCED or GUARDED:** report the gate's result. Run it only through what the project already
   has: the project tool for `script` gates, or the project's own lint, analysis and test commands
   in check mode for the other kinds. Ask before running a full test suite, since it can be slow and
-  writes caches. If the gate is not installed in the project, the status is "gate missing".
+  writes caches. If `kit.mjs status` lists the gate as `miss`, the status is "gate missing", with
+  the reason it prints.
 - **REVIEW:** treat the rule as a checklist item. Search the code for the pattern the title
   describes (Grep, Glob, reading the files that matter), and record "followed" with a
   representative `path:line`, "violated" with every `path:line` found (up to about five, then a
@@ -116,10 +125,11 @@ Summary: <a> gates passed, <b> gates failed, <c> followed, <d> violated, <e> not
 
 - **Tier-1 invariants:** the ten invariants and the rule IDs listed for each in
   `${CLAUDE_PLUGIN_ROOT}/templates/claude/claude-md-block.md`, with the worst status among those
-  rules. If the rule data carries an `invariant` number, group every Tier-1 rule by it.
+  rules. Group every Tier-1 rule by the `invariant` number the rule data gives it.
 - **Then one section per scope** in this order: Laravel, Web, Client (web and mobile), Mobile,
   Shared, and within each, module rules under a sub-heading per module.
-- **Level** is the registry label; write "REVIEW (gate planned)" for REVIEW rules.
+- **Level** is the registry label; write "REVIEW (gate planned)" for a REVIEW rule with a `gate`
+  entry and "REVIEW (by design)" for one whose `gate` is null.
 - **End with** the violations worth fixing first (security and Tier-1 before the rest), each with
   its rule ID and location, and the rules that could not be assessed.
 

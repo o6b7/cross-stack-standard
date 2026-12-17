@@ -1,5 +1,6 @@
 ---
 status: accepted
+gates: planned
 date: 2026-09-25
 decision-makers: Qusai Abdullah
 ---
@@ -75,6 +76,10 @@ closes every form the single rule misses except a short, listed set.
 - Bad, because root config files are exempt and read the environment directly.
 
 ### Confirmation
+
+> **Gates: planned.** The rules this record governs stay REVIEW until their gates ship. A FORCED
+> or GUARDED label below is the level a rule reaches when its gate ships with its fixtures
+> ([0004](0004-fail-then-pass.md)).
 
 - The three-rule combination: GUARDED. Evasions: `require("process")`, `globalThis["process"]`,
   `global.process.env`, `Reflect.get(process, "env")`, `eval`, and aliasing by assignment rather

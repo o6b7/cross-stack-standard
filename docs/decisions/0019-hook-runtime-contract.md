@@ -1,5 +1,6 @@
 ---
 status: accepted
+gates: none
 date: 2026-09-25
 decision-makers: Qusai Abdullah
 ---
@@ -58,7 +59,9 @@ shell from every platform.
 - **Fail open.** User-visible notices use the JSON `systemMessage` field on stdout. A missing
   `node` surfaces as the platform's non-blocking hook error, and `doctor` checks for Node. Time
   budgets are enforced inside the script, with the hook's `timeout` set above the budget, because a
-  platform timeout discards the output and fails open.
+  platform timeout discards the output and fails open. The wait for stdin (3 s) comes before the
+  watchdog, and both fit inside the shortest `timeout`, so a stalled input still gets the run's
+  own answer, `ask` for PreToolUse (added 2026-11-22).
 - **Fixture-tested.** Every hook has stdin-JSON fixtures that assert its exit code, stdout and
   stderr, including one case per opt-out source and a case with `node` absent from `PATH`.
 

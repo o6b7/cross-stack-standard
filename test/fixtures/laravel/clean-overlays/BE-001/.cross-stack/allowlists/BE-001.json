@@ -1,0 +1,11 @@
+{
+  "rule": "BE-001",
+  "entries": [
+    {
+      "match": "app/Legacy/PriceRounding.php",
+      "reason": "The old importer passes prices as numeric strings; strict types come with its replacement.",
+      "expires": "2999-12-31",
+      "owner": "maintainers"
+    }
+  ]
+}

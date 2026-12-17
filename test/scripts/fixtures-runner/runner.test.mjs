@@ -118,6 +118,23 @@ describe("runFixtures", () => {
     );
   });
 
+  test("a JUnit report a layer left in the work directory never counts as the gate's", async (t) => {
+    const root = makeMiniRoot(t);
+    const hostFile = path.join(root, "test", "harness", "plain", "host.json");
+    const host = JSON.parse(fs.readFileSync(hostFile, "utf8"));
+    host.gates.script.junit = "junit.xml";
+    fs.writeFileSync(hostFile, JSON.stringify(host));
+    // An old report in which the gate's test passed; the mini gate writes no report of its own.
+    fs.writeFileSync(
+      path.join(root, "test", "fixtures", "shared", "clean", "junit.xml"),
+      '<testsuites><testcase name="fixture-gate"/></testsuites>\n',
+    );
+    const run = await runFixtures({ root, rules: ["CI-901"] });
+    const result = resultFor({ results: run.results }, "CI-901");
+    assert.equal(result.clean.ok, false);
+    assert.match(result.clean.reasons.join("\n"), /"fixture-gate" has no JUnit report to prove it/);
+  });
+
   test("rename writes a file under a name that cannot be committed", async (t) => {
     const root = makeMiniRoot(t);
     const dir = path.join(root, "test", "fixtures", "shared", "violations", "CI-901");

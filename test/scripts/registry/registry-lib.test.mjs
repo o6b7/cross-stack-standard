@@ -320,17 +320,17 @@ describe("tracks, planned configurable keys and version order", () => {
       },
     };
     assert.equal(configurableKeyStatus(schema, "hooks.stop"), "declared");
-    assert.equal(configurableKeyStatus(schema, "rules.BE-001.namespaces"), "planned");
+    assert.equal(configurableKeyStatus(schema, "rules.BE-039.maxLines"), "planned");
     assert.equal(configurableKeyStatus(schema, "modules.i18n.timeZone"), "planned");
     assert.equal(configurableKeyStatus(schema, "stack.<concern>.use"), "planned");
     assert.equal(configurableKeyStatus(schema, "trackRoots.<track>"), "planned");
     assert.equal(configurableKeyStatus(schema, "decisions.<name>"), "planned");
     assert.equal(configurableKeyStatus(schema, "hooks.stop.budget.extra"), "unknown");
-    assert.equal(configurableKeyStatus(schema, "rules.BE-001"), "unknown");
+    assert.equal(configurableKeyStatus(schema, "rules.BE-039"), "unknown");
     assert.equal(configurableKeyStatus(schema, "rules.nope.x"), "unknown");
     assert.equal(configurableKeyStatus(schema, "modules.billing.plan"), "unknown");
     assert.equal(configurableKeyStatus(schema, "web.maxLines"), "unknown");
-    assert.equal(configurableKeyStatus(null, "rules.BE-001.namespaces"), "planned");
+    assert.equal(configurableKeyStatus(null, "rules.BE-039.maxLines"), "planned");
   });
 
   it("orders versions by SemVer precedence", () => {

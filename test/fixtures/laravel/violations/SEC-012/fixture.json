@@ -1,0 +1,5 @@
+{
+  "$schema": "../../../../../schemas/fixture.schema.json",
+  "description": "bootstrap/app.php registers a render callback that answers every exception on an api/ route with its message, which carries the SQL of a failed query: the gate finds the exception's message in the responses of its api/ routes.",
+  "hosts": ["laravel"]
+}

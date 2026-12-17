@@ -158,7 +158,7 @@ code, tests with coverage, and a bundle export with `expo export` for iOS and An
 
 ## Status
 
-In 0.1.0 the rules in this file are REVIEW guidance: apply them when writing and reviewing code, and
+Today the rules in this file are REVIEW guidance: apply them when writing and reviewing code, and
 do not describe them as enforced by a gate. The shared ESLint config, dependency-cruiser rules, the
 structure checks and the CI template that will enforce them arrive in later 0.x releases; until then
 the hooks and the project's own linters, type-checker and tests are the only mechanical checks.

@@ -38,8 +38,13 @@ import {
 
 const { HANDLERS } = await importPlugin("scripts/hook.mjs");
 const { maxWatchdogMs, watchdogMs } = await importPlugin("scripts/lib/budget.mjs");
+const { STDIN_TIMEOUT_MS } = await importPlugin("scripts/lib/io.mjs");
+
+/** Time allowed for Node.js to start and load the plugin's modules, in a slow environment. */
+const STARTUP_ALLOWANCE_MS = 1_000;
 const { SCHEMA_FILE, VALIDATOR_FILE } = await importPlugin("scripts/lib/manifest.mjs");
 const { PROTECTED_PATHS_FILE } = await importPlugin("scripts/lib/formatters.mjs");
+const { realPath } = await importPlugin("scripts/lib/project.mjs");
 
 const HOOKS_JSON = path.join(PLUGIN_DIR, "hooks", "hooks.json");
 const hooksConfig = JSON.parse(fs.readFileSync(HOOKS_JSON, "utf8"));
@@ -187,7 +192,7 @@ describe("hooks.json", () => {
       groups("PreToolUse")
         .map((group) => group.matcher)
         .sort(),
-      ["Bash|PowerShell", "Edit|Write|NotebookEdit", "Skill", COMPANION_MATCHER],
+      ["Agent", "Bash|PowerShell", "Edit|Write|NotebookEdit", "Skill", COMPANION_MATCHER],
     );
     assert.deepEqual(
       groups("PostToolUse").map((group) => group.matcher),
@@ -250,6 +255,12 @@ describe("hooks.json", () => {
       assert.ok(
         hook.timeout * 1000 > limit,
         `${event}: timeout ${hook.timeout} s must exceed the ${limit} ms watchdog`,
+      );
+      // The stdin wait comes before the watchdog starts: both, and the start-up, must fit.
+      assert.ok(
+        hook.timeout * 1000 >= STDIN_TIMEOUT_MS + limit + STARTUP_ALLOWANCE_MS,
+        `${event}: the ${STDIN_TIMEOUT_MS} ms stdin wait and the ${limit} ms watchdog must fit ` +
+          `in the ${hook.timeout} s timeout`,
       );
       assert.ok(watchdogMs(event, undefined) <= limit, `${event}: default watchdog within max`);
     }
@@ -337,7 +348,7 @@ describe("input", () => {
     ["array", /input is not a JSON object/],
     ["empty", /empty input/],
   ]) {
-    test(`${name} stdin fails open with a notice (exit 0, JSON systemMessage)`, async (t) => {
+    test(`${name} stdin fails open with a notice; PreToolUse asks`, async (t) => {
       const project = makeProject(t);
       for (const event of EVENTS) {
         const result = await runHook({
@@ -345,10 +356,65 @@ describe("input", () => {
           stdin: invalidStdinFixture(name),
           projectDir: project.root,
         });
-        assertNotice(result, reason);
+        if (event === "PreToolUse") {
+          assert.match(assertProtectionUnavailable(result).permissionDecisionReason, reason);
+        } else {
+          assertNotice(result, reason);
+        }
       }
     });
   }
+
+  test("stdin that never closes: the run answers after the stdin wait, inside the platform timeout", async (t) => {
+    const project = makeProject(t);
+    // The shortest timeout of each event's hooks.json entries.
+    const timeout = (event) =>
+      Math.min(...hooksConfig.hooks[event].flatMap((group) => group.hooks.map((h) => h.timeout))) *
+      1000;
+    const stalled = async (event) => {
+      const started = Date.now();
+      const child = spawn(process.execPath, [ENTRY, event], {
+        cwd: project.root,
+        env: cleanEnv({ CLAUDE_PROJECT_DIR: project.root }),
+        stdio: ["pipe", "pipe", "pipe"],
+        shell: false,
+      });
+      const out = [];
+      const err = [];
+      child.stdout.on("data", (chunk) => out.push(chunk));
+      child.stderr.on("data", (chunk) => err.push(chunk));
+      child.stdin.on("error", () => {});
+      child.stdin.write('{"hook_event_name":');
+      const guard = setTimeout(() => child.kill("SIGKILL"), 20_000);
+      const exitCode = await new Promise((resolve) => child.on("close", (code) => resolve(code)));
+      clearTimeout(guard);
+      child.stdin.destroy();
+      const stdout = Buffer.concat(out).toString("utf8");
+      return {
+        exitCode,
+        stdout,
+        stderr: Buffer.concat(err).toString("utf8"),
+        json: JSON.parse(stdout),
+        elapsed: Date.now() - started,
+      };
+    };
+    const [pre, stop] = await Promise.all([stalled("PreToolUse"), stalled("Stop")]);
+    assert.match(assertProtectionUnavailable(pre).permissionDecisionReason, /stdin timeout/);
+    assertNotice(stop, /stdin timeout/);
+    for (const [event, run] of [
+      ["PreToolUse", pre],
+      ["Stop", stop],
+    ]) {
+      assert.ok(
+        run.elapsed >= STDIN_TIMEOUT_MS - 100,
+        `${event}: answered after ${run.elapsed} ms`,
+      );
+      assert.ok(
+        run.elapsed < timeout(event) - 2_000,
+        `${event}: answered after ${run.elapsed} ms, too close to the platform timeout`,
+      );
+    }
+  });
 
   test("unreadable stdin in an opted-out project stays silent", async (t) => {
     const project = makeProject(t, { "CLAUDE.md": "cross-stack-standard: declined\n" });
@@ -489,6 +555,46 @@ describe("failing open", () => {
     const output = assertProtectionUnavailable(result);
     assert.match(output.permissionDecisionReason, /time limit/);
     assert.ok(result.durationMs < 15_000, `stopped after ${result.durationMs} ms`);
+  });
+
+  test("an Agent call fails open: its hook only sets a default model and protects nothing", async (t) => {
+    const project = makeProject(t);
+    const stdin = stdinFixture("pre-tool-use/agent", fixtureVars(project.root));
+    const run = (plugin) =>
+      runHook({ event: "PreToolUse", stdin, projectDir: project.root, entry: plugin.entry });
+
+    const crashing = copyPlugin(t);
+    crashing.replaceHandler(
+      "PreToolUse",
+      "export default function () {\n" +
+        '  setTimeout(() => { throw new Error("boom"); }, 0);\n' +
+        "  return new Promise(() => {});\n" +
+        "}\n",
+    );
+    assertNotice(await run(crashing), /the PreToolUse hook failed \(boom\) and was skipped/);
+
+    const broken = copyPlugin(t);
+    broken.replaceHandler("PreToolUse", "export default function ( {\n");
+    assertNotice(await run(broken), /the PreToolUse hook failed \(.+\) and was skipped/);
+
+    const hanging = copyPlugin(t);
+    hanging.replaceHandler("PreToolUse", "export default () => new Promise(() => {});\n");
+    const result = await run(hanging);
+    assertNotice(result, /the PreToolUse hook ran past its time limit/);
+    assert.ok(result.durationMs < 15_000, `stopped after ${result.durationMs} ms`);
+  });
+
+  test("an Agent call whose input cannot be read still fails closed (ask)", async (t) => {
+    const plugin = copyPlugin(t);
+    fs.rmSync(path.join(plugin.root, "scripts", "lib", "io.mjs"));
+    const project = makeProject(t);
+    const result = await runHook({
+      event: "PreToolUse",
+      stdin: stdinFixture("pre-tool-use/agent", fixtureVars(project.root)),
+      projectDir: project.root,
+      entry: plugin.entry,
+    });
+    assertProtectionUnavailable(result);
   });
 
   test("missing plugin data fails open instead of breaking the session", async (t) => {
@@ -721,7 +827,13 @@ describe("bootstrap: the entry point protects itself", () => {
     );
   });
 
-  for (const lib of ["resolve-tool.mjs", "opt-out.mjs", "io.mjs", "protect.mjs"]) {
+  for (const lib of [
+    "resolve-tool.mjs",
+    "opt-out.mjs",
+    "io.mjs",
+    "protect.mjs",
+    "agent-models.mjs",
+  ]) {
     test(`PreToolUse without lib/${lib} fails closed (ask)`, async (t) => {
       const plugin = pluginWithout(t, lib);
       const project = makeProject(t, projectFixture("laravel-next-monorepo"));
@@ -759,10 +871,10 @@ describe("project paths: the manifest comes from the project, never from the wor
       ".cross-stack/standard.json": { version: "1.0.0", tracks: ["mobile"] },
     });
     const paths = await probe(t, { projectDir: project.root, cwd: elsewhere.root, plugin });
-    assert.equal(paths.manifest, project.path(".cross-stack/standard.json"));
-    assert.equal(paths.projectRoot, project.root);
+    assert.equal(realPath(paths.manifest), realPath(project.path(".cross-stack/standard.json")));
+    assert.equal(realPath(paths.projectRoot), realPath(project.root));
     assert.ok(
-      paths.searchDirs.every((dir) => isInside(project.root, dir)),
+      paths.searchDirs.every((dir) => isInside(realPath(project.root), realPath(dir))),
       `memory files are read inside the project only: ${paths.searchDirs.join(", ")}`,
     );
   });
@@ -779,13 +891,13 @@ describe("project paths: the manifest comes from the project, never from the wor
       cwd: project.path("third-party/tool/src"),
       plugin,
     });
-    assert.equal(paths.manifest, project.path(".cross-stack/standard.json"));
-    assert.equal(paths.projectRoot, project.root);
-    assert.deepEqual(paths.searchDirs, [
-      project.path("third-party/tool/src"),
-      project.path("third-party/tool"),
-      project.path("third-party"),
-      project.root,
+    assert.equal(realPath(paths.manifest), realPath(project.path(".cross-stack/standard.json")));
+    assert.equal(realPath(paths.projectRoot), realPath(project.root));
+    assert.deepEqual(paths.searchDirs.map(realPath), [
+      realPath(project.path("third-party/tool/src")),
+      realPath(project.path("third-party/tool")),
+      realPath(project.path("third-party")),
+      realPath(project.root),
     ]);
   });
 
@@ -797,11 +909,15 @@ describe("project paths: the manifest comes from the project, never from the wor
       "apps/web/package.json": { name: "web" },
     });
     const paths = await probe(t, { projectDir: repo.path("apps/web"), plugin });
-    assert.equal(paths.repositoryRoot, repo.root);
-    assert.equal(paths.manifest, repo.path(".cross-stack/standard.json"));
-    assert.equal(paths.projectRoot, repo.root);
-    assert.equal(paths.projectDir, repo.path("apps/web"));
-    assert.deepEqual(paths.searchDirs, [repo.path("apps/web")], "memory files: project only");
+    assert.equal(realPath(paths.repositoryRoot), realPath(repo.root));
+    assert.equal(realPath(paths.manifest), realPath(repo.path(".cross-stack/standard.json")));
+    assert.equal(realPath(paths.projectRoot), realPath(repo.root));
+    assert.equal(realPath(paths.projectDir), realPath(repo.path("apps/web")));
+    assert.deepEqual(
+      paths.searchDirs.map(realPath),
+      [realPath(repo.path("apps/web"))],
+      "memory files: project only",
+    );
   });
 
   test("a .git file (a worktree or a submodule) marks the repository root too", async (t) => {
@@ -812,8 +928,8 @@ describe("project paths: the manifest comes from the project, never from the wor
       "web/src/.keep": "",
     });
     const paths = await probe(t, { projectDir: repo.path("web"), plugin });
-    assert.equal(paths.repositoryRoot, repo.root);
-    assert.equal(paths.manifest, repo.path(".cross-stack/standard.json"));
+    assert.equal(realPath(paths.repositoryRoot), realPath(repo.root));
+    assert.equal(realPath(paths.manifest), realPath(repo.path(".cross-stack/standard.json")));
   });
 
   test("without an enclosing repository, the search stops at the project directory", async (t) => {
@@ -827,7 +943,7 @@ describe("project paths: the manifest comes from the project, never from the wor
     const paths = await probe(t, { projectDir: project.root, plugin });
     assert.equal(paths.repositoryRoot, null);
     assert.equal(paths.manifest, null);
-    assert.equal(paths.projectRoot, project.root);
+    assert.equal(realPath(paths.projectRoot), realPath(project.root));
   });
 
   test("the nearest repository root wins (a nested repository is its own root)", async (t) => {
@@ -839,7 +955,7 @@ describe("project paths: the manifest comes from the project, never from the wor
       "vendor-src/lib/pkg/.keep": "",
     });
     const paths = await probe(t, { projectDir: outer.path("vendor-src/lib/pkg"), plugin });
-    assert.equal(paths.repositoryRoot, outer.path("vendor-src/lib"));
+    assert.equal(realPath(paths.repositoryRoot), realPath(outer.path("vendor-src/lib")));
     assert.equal(paths.manifest, null, "the outer repository's manifest is not this project's");
   });
 
@@ -858,8 +974,11 @@ describe("project paths: the manifest comes from the project, never from the wor
         cwd: project.path("api/tools"),
         plugin,
       });
-      assert.equal(paths.manifest, project.path(".cross-stack/standard.json"));
-      assert.deepEqual(paths.searchDirs, [project.path("api"), project.root]);
+      assert.equal(realPath(paths.manifest), realPath(project.path(".cross-stack/standard.json")));
+      assert.deepEqual(paths.searchDirs.map(realPath), [
+        realPath(project.path("api")),
+        realPath(project.root),
+      ]);
     },
   );
 });

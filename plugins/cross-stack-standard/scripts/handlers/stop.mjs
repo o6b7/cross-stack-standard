@@ -14,9 +14,15 @@
  * 4. The fingerprint of the working state (lib/fingerprint.mjs), which includes the plan and
  *    covers the track directories. When it equals the last green run's, nothing changed since
  *    the gate passed: exit 0.
- * 5. `stop_hook_active` is true (Claude is already continuing because this gate blocked the last
- *    stop): when the fingerprint equals the one recorded for that failing run, Claude changed
- *    nothing since the block, so blocking again could only loop: exit 0. Otherwise the gate runs
+ * 5. The fingerprint equals the one recorded for the last failing run: the gate already blocked
+ *    a stop on this state, and nothing changed since.
+ *    - `stop_hook_active` is true (Claude is continuing because of that block): blocking again
+ *      could only loop: exit 0.
+ *    - Otherwise (a new turn that changed nothing): the failure was there before the turn, so
+ *      the stop goes through with a one-line `systemMessage` that the gate still fails. A turn
+ *      that changed files has a new fingerprint, and the gate runs and blocks as usual.
+ *    With `stop_hook_active` and an incomplete fingerprint, the gate cannot tell a fix from no
+ *    change, so it does not block again: exit 0 with a `systemMessage`. Otherwise the gate runs
  *    again, so a fix that still fails is caught. Claude Code itself ends the turn after 8
  *    consecutive blocks; the hook adds no cap of its own.
  * 6. Each script runs in turn, as `process.execPath <npm-cli.js> run <name>` and
@@ -25,10 +31,11 @@
  *
  * Results, decided by exit codes only (never by the text a tool prints):
  *
- * - any script exits non-zero: exit 2; stderr names each failing command and its directory,
- *   followed by the last {@link TAIL_LINES} lines of its combined output, without colour codes
- *   and with the home directory shown as `~`. The fingerprint from before the run is recorded
- *   as the failing state (step 5);
+ * - any script exits non-zero: exit 2; stderr asks Claude to fix what the turn broke and to
+ *   report, not work around, a failure in code the turn did not touch, then names each failing
+ *   command and its directory, followed by the last {@link TAIL_LINES} lines of its combined
+ *   output, without colour codes and with the home directory shown as `~`. The fingerprint from
+ *   before the run is recorded as the failing state (step 5);
  * - otherwise, a script stopped because the budget ran out: exit 0 with a `systemMessage` (the
  *   gate is skipped for this turn; nothing is recorded);
  * - otherwise: exit 0, and the fingerprint from before the run, the state the gate checked, is
@@ -57,10 +64,12 @@ import {
   recordGreenFingerprint,
 } from "../lib/fingerprint.mjs";
 import { failOpen, NOTICE_PREFIX } from "../lib/io.mjs";
-import { TRACKS } from "../lib/manifest.mjs";
-import { isWithin, readTextCapped, relativePosix, samePath } from "../lib/project.mjs";
+import { gatePlan } from "../lib/gate-plan.mjs";
+import { isAdopted } from "../lib/manifest.mjs";
 import { resolveComposer, resolveNpmCli } from "../lib/resolve-tool.mjs";
 import { lastLines, runTool, stripAnsi, toolEnv } from "../lib/spawn.mjs";
+
+export { gatePlan, trackDirs } from "../lib/gate-plan.mjs";
 
 /** Lines of output shown for each failing command. */
 export const TAIL_LINES = 60;
@@ -68,14 +77,16 @@ export const TAIL_LINES = 60;
 /** Longest output line shown; longer lines (minified code, long paths) are cut. */
 export const MAX_LINE_CHARS = 400;
 
+/** What a block asks of Claude, after the line that says the stop was blocked. */
+export const BLOCK_GUIDANCE =
+  "Fix the failures this turn caused. A failure in code this turn did not touch was there " +
+  "before it: report it to the user instead of changing unrelated code to make the gate pass.";
+
 /** Time between terminating and killing a script that ran past the budget. */
 export const KILL_GRACE_MS = 1_500;
 
 /** Changed paths named in the debug line of a run whose state changed while the gate ran. */
 const MAX_CHANGED_PATHS_SHOWN = 10;
-
-/** Largest composer.json or package.json read for its scripts. */
-const MAX_MANIFEST_BYTES = 1024 * 1024;
 
 /** Budget when the entry point passes none (the schema default of `hooks.stop.budgetSeconds`). */
 const DEFAULT_BUDGET_SECONDS = 90;
@@ -95,123 +106,6 @@ const SESSION_PREFIXES = Object.freeze(["CLAUDE", "CROSS_STACK_STANDARD_"]);
 const SESSION_NAMES = new Set(["AI_AGENT"]);
 
 const IS_WINDOWS = process.platform === "win32";
-
-/**
- * @typedef {object} PlanEntry
- * @property {"composer" | "npm"} ecosystem
- * @property {string} dir Absolute directory the script runs in.
- * @property {string} rel `dir` relative to the project directory (`.` for the project itself).
- * @property {string} display The command as people type it, e.g. `npm run check:fast`.
- */
-
-const ECOSYSTEMS = Object.freeze([
-  {
-    ecosystem: "composer",
-    file: "composer.json",
-    display: (command) => `composer run-script ${command}`,
-    defines: (value) =>
-      (typeof value === "string" && value.trim() !== "") ||
-      (Array.isArray(value) &&
-        value.length > 0 &&
-        value.every((step) => typeof step === "string" && step.trim() !== "")),
-  },
-  {
-    ecosystem: "npm",
-    file: "package.json",
-    display: (command) => `npm run ${command}`,
-    defines: (value) => typeof value === "string" && value.trim() !== "",
-  },
-]);
-
-function isPlainObject(value) {
-  return value !== null && typeof value === "object" && !Array.isArray(value);
-}
-
-/**
- * The directories the gate runs in: the root of each declared track, in track order, without
- * duplicates. A track's root comes from the manifest's `trackRoots` (a project-relative
- * directory, or a list of them); a track without one, and an entry that is not a directory
- * inside the project, use the project directory. A manifest without valid tracks uses the
- * project directory.
- *
- * @param {import("../lib/manifest.mjs").ManifestInfo} info
- * @param {string} projectRoot
- * @returns {{ dirs: string[], problems: string[] }}
- */
-export function trackDirs(info, projectRoot) {
-  const roots = info.manifest?.trackRoots;
-  const tracks = TRACKS.filter((track) => info.tracks.includes(track));
-  const dirs = [];
-  const problems = [];
-  const add = (dir) => {
-    if (!dirs.some((known) => samePath(known, dir))) dirs.push(dir);
-  };
-  if (tracks.length === 0) add(projectRoot);
-  for (const track of tracks) {
-    const value = isPlainObject(roots) && Object.hasOwn(roots, track) ? roots[track] : ".";
-    const list = typeof value === "string" ? [value] : Array.isArray(value) ? value : [];
-    if (list.length === 0) problems.push(`trackRoots.${track} is not a directory or a list`);
-    for (const entry of list.length === 0 ? ["."] : list) {
-      const valid = typeof entry === "string" && entry !== "" && !path.isAbsolute(entry);
-      const dir = valid ? path.resolve(projectRoot, entry) : null;
-      if (dir === null || !isWithin(dir, projectRoot)) {
-        problems.push(`trackRoots.${track} entry ${JSON.stringify(entry)} is outside the project`);
-        add(projectRoot);
-      } else {
-        add(dir);
-      }
-    }
-  }
-  return { dirs, problems };
-}
-
-/**
- * Whether the composer.json or package.json in `dir` defines the script `command`.
- *
- * @param {string} dir
- * @param {(typeof ECOSYSTEMS)[number]} ecosystem
- * @param {string} command
- * @returns {boolean}
- */
-function definesScript(dir, ecosystem, command) {
-  const text = readTextCapped(path.join(dir, ecosystem.file), MAX_MANIFEST_BYTES);
-  if (text === null) return false;
-  let parsed;
-  try {
-    parsed = JSON.parse(text);
-  } catch {
-    return false;
-  }
-  const scripts = parsed?.scripts;
-  return (
-    isPlainObject(scripts) && Object.hasOwn(scripts, command) && ecosystem.defines(scripts[command])
-  );
-}
-
-/**
- * The scripts the gate runs: in each track directory, the Composer script and then the npm
- * script named `command`, when defined.
- *
- * @param {{ manifest: import("../lib/manifest.mjs").ManifestInfo, projectRoot: string, command: string }} options
- * @returns {{ entries: PlanEntry[], problems: string[] }}
- */
-export function gatePlan({ manifest, projectRoot, command }) {
-  const { dirs, problems } = trackDirs(manifest, projectRoot);
-  /** @type {PlanEntry[]} */
-  const entries = [];
-  for (const dir of dirs) {
-    for (const ecosystem of ECOSYSTEMS) {
-      if (!definesScript(dir, ecosystem, command)) continue;
-      entries.push({
-        ecosystem: ecosystem.ecosystem,
-        dir,
-        rel: relativePosix(projectRoot, dir),
-        display: ecosystem.display(command),
-      });
-    }
-  }
-  return { entries, problems };
-}
 
 /**
  * The environment of the gate's scripts: the hook's environment without Claude Code's session
@@ -336,7 +230,7 @@ function where(entry) {
 /**
  * The stderr block of one failing command.
  *
- * @param {PlanEntry} entry
+ * @param {import("../lib/gate-plan.mjs").PlanEntry} entry
  * @param {import("../lib/spawn.mjs").ToolResult} result
  * @param {string[]} [homes]
  * @returns {string}
@@ -395,7 +289,7 @@ export function commandLine(entry, tool, command, env = {}) {
 
 /**
  * @typedef {object} Outcome
- * @property {PlanEntry} entry
+ * @property {import("../lib/gate-plan.mjs").PlanEntry} entry
  * @property {"passed" | "failed" | "timeout" | "not-run" | "skipped"} status
  * @property {string} [reason] Why a script was skipped.
  * @property {import("../lib/spawn.mjs").ToolResult} [result]
@@ -412,7 +306,7 @@ export default async function stop(ctx) {
     log.debug("Stop: the gate is turned off");
     return {};
   }
-  if (ctx.manifest === null) {
+  if (!isAdopted(ctx.manifest)) {
     log.debug("Stop: no manifest; nothing to run");
     return {};
   }
@@ -453,15 +347,30 @@ export default async function stop(ctx) {
     log.debug("Stop: nothing changed since the last green run");
     return {};
   }
+  const unchangedSinceBlock =
+    before.fingerprint !== null && readFailingFingerprint(storeOptions) === before.fingerprint;
   if (active) {
-    if (
-      before.fingerprint !== null &&
-      readFailingFingerprint(storeOptions) === before.fingerprint
-    ) {
+    if (before.fingerprint === null) {
+      // Without a fingerprint the gate cannot tell a fix from no change, and blocking an
+      // unchanged state again could only loop.
+      return failOpen(
+        `the Stop gate blocked the last stop and cannot tell whether anything changed since ` +
+          `(${before.reason ?? "no fingerprint"}), so it does not block again; run ${command} manually.`,
+      );
+    }
+    if (unchangedSinceBlock) {
       log.debug("Stop: stop_hook_active is set and nothing changed since the blocked run");
       return {};
     }
     log.debug("Stop: stop_hook_active is set and the state changed; the gate runs again");
+  } else if (unchangedSinceBlock) {
+    // A new turn that changed nothing: the failure predates it, and blocking would hold every
+    // later turn of the session on it.
+    log.debug("Stop: nothing changed since the gate last blocked; the stop goes through");
+    return failOpen(
+      `the Stop gate (${command}) still fails on the state it reported before, and nothing ` +
+        `changed since, so this stop was not blocked; run ${command} to see the failures.`,
+    );
   }
 
   const env = gateEnv(ctx.env);
@@ -539,6 +448,7 @@ async function report(
     const notes = [...budgetNotes, ...skipNotes];
     const stderr = [
       `${NOTICE_PREFIX}the Stop gate (${command}) failed, so this stop was blocked.`,
+      BLOCK_GUIDANCE,
       ...failed.map(({ entry, result }) => failureBlock(entry, /** @type {any} */ (result), homes)),
       ...(notes.length > 0 ? [notes.join("\n")] : []),
     ].join("\n\n");

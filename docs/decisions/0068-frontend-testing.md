@@ -1,5 +1,6 @@
 ---
 status: accepted
+gates: planned
 date: 2026-09-25
 decision-makers: Qusai Abdullah
 ---
@@ -71,6 +72,10 @@ integration nothing else covers.
 - Bad, because deciding what "encodes a rule" is a judgement.
 
 ### Confirmation
+
+> **Gates: planned.** The rules this record governs stay REVIEW until their gates ship. A FORCED
+> or GUARDED label below is the level a rule reaches when its gate ships with its fixtures
+> ([0004](0004-fail-then-pass.md)).
 
 - A web architecture test asserts that every test file has a same-stem source file in the same
   directory, which also rejects aggregate folders: FORCED target.

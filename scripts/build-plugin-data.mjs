@@ -6,13 +6,17 @@
  *   VERSION, registry/rules.json, schemas/*.json
  *     -> plugins/cross-stack-standard/data/
  *          rules.json                  runtime subset of the rule registry
+ *          rule-details.json           each rule's summary, adoption, evasions, target, configurable
+ *                                      keys and decision record, for the offline rule lookup
  *          standard.schema.json        manifest schema (published; adopters' "$schema" points here)
  *          allowlist.schema.json       allowlist schema
  *          protected-paths.json        built-in PreToolUse protection list
+ *          security-floors.json        lowest patched Next.js release per major line (SEC-045)
  *          companions.json             pinned companion plugins, from .claude-plugin/marketplace.json
  *          version.json                kit version and schema ids
  *          template-hashes/<v>.json    SHA-256 of every kit template file at version <v>
- *     -> the generated block of templates/shared/cross-stack/bin/cross-stack.mjs (embedded schemas)
+ *     -> the generated block of templates/shared/cross-stack/bin/cross-stack.mjs (embedded schemas
+ *        and security floors)
  *   packages/<name>/ -> templates/<track>/vendor/<name>/ for every entry of VENDORED_PACKAGES
  *   LICENSE -> plugins/cross-stack-standard/LICENSE (verbatim: the licence must travel with
  *     every installed copy of the plugin, which contains nothing outside that folder)
@@ -26,6 +30,8 @@
  * templates. `--refreeze` lifts that for the release branch itself, before the tag.
  *
  * Node.js built-ins only; no network.
+ *
+ * Also reads docs/decisions/ for the decision record titles in rule-details.json.
  *
  * Usage: node scripts/build-plugin-data.mjs [--check] [--refreeze] [--json] [--root <dir>]
  * Exit codes: 0 up to date or written, 1 out of date or invalid sources, 2 usage or internal error.
@@ -42,6 +48,7 @@ import {
   assertSchemaSubset,
   parseJsonWithLines,
 } from "../plugins/cross-stack-standard/templates/shared/cross-stack/bin/cross-stack.mjs";
+import { configurableKeyStatus, listDecisionRecords } from "./lib/registry.mjs";
 import { parseChangelog } from "./release-notes.mjs";
 
 const SELF = "scripts/build-plugin-data.mjs";
@@ -52,9 +59,11 @@ export const PATHS = Object.freeze({
   version: "VERSION",
   changelog: "CHANGELOG.md",
   registry: "registry/rules.json",
+  decisions: "docs/decisions",
   standardSchema: "schemas/standard.schema.json",
   allowlistSchema: "schemas/allowlist.schema.json",
   protectedPaths: "schemas/protected-paths.json",
+  securityFloors: "schemas/security-floors.json",
   marketplace: ".claude-plugin/marketplace.json",
   data: "plugins/cross-stack-standard/data",
   templates: "plugins/cross-stack-standard/templates",
@@ -69,12 +78,16 @@ export const RUNTIME_RULE_FIELDS = Object.freeze([
   "title",
   "track",
   "tier",
+  "invariant",
   "module",
   "enforcement",
   "gate",
   "defaultEnabled",
   "profiles",
 ]);
+
+/** Where the rule lookup links each decision record. */
+export const DECISION_URL_BASE = "https://github.com/o6b7/cross-stack-standard/blob/main/";
 
 /**
  * @typedef {object} VendoredPackage
@@ -93,7 +106,15 @@ export const RUNTIME_RULE_FIELDS = Object.freeze([
  *
  * @type {ReadonlyArray<VendoredPackage>}
  */
-export const VENDORED_PACKAGES = Object.freeze([]);
+export const VENDORED_PACKAGES = Object.freeze([
+  {
+    source: "packages/laravel",
+    targets: ["laravel/vendor/laravel"],
+    // What a Composer path repository needs; the package's .gitattributes leaves the rest, its
+    // development tooling, out of its Composer dist archive too.
+    include: ["LICENSE", "README.md", "composer.json", "extension.neon", "src"],
+  },
+]);
 
 /** Data subdirectories that other generators own; this build leaves them alone. */
 export const DATA_RESERVED_DIRS = Object.freeze(["probes"]);
@@ -484,13 +505,57 @@ export function validateProtectedPaths(source) {
   return problems;
 }
 
+/** Keys of the security-floors source. */
+const SECURITY_FLOOR_KEYS = new Set(["$comment", "checked", "next"]);
+
+/**
+ * Checks the shape of the security-floors source: a `checked` date and, under `next`, one
+ * release version per major line whose major is its key.
+ *
+ * @param {{ value: any, lines: Map<string, number> }} source
+ * @returns {SourceProblem[]}
+ */
+export function validateSecurityFloors(source) {
+  const problems = [];
+  const data = source.value;
+  const report = (pointer, message) =>
+    problems.push(new SourceProblem(PATHS.securityFloors, message, lineOf(source.lines, pointer)));
+  if (data === null || typeof data !== "object" || Array.isArray(data)) {
+    report("", "must be a JSON object");
+    return problems;
+  }
+  if (typeof data.checked !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(data.checked)) {
+    report("/checked", '"checked" must be the date the floors were last verified, YYYY-MM-DD');
+  }
+  const floors = data.next;
+  if (floors === null || typeof floors !== "object" || Array.isArray(floors)) {
+    report("/next", '"next" must map each supported major line to its lowest patched release');
+  } else {
+    if (Object.keys(floors).length === 0) report("/next", '"next" names no major line');
+    for (const [major, version] of Object.entries(floors)) {
+      const pointer = `/next/${major}`;
+      if (!/^[1-9]\d*$/.test(major)) {
+        report(pointer, `"${major}" is not a major version number`);
+      } else if (typeof version !== "string" || !SEMVER.test(version) || /[-+]/.test(version)) {
+        report(pointer, `the ${major}.x floor must be a release version such as ${major}.0.0`);
+      } else if (version.split(".")[0] !== major) {
+        report(pointer, `the ${major}.x floor ${version} is on another major line`);
+      }
+    }
+  }
+  for (const key of Object.keys(data)) {
+    if (!SECURITY_FLOOR_KEYS.has(key)) report(`/${key}`, `unknown key "${key}"`);
+  }
+  return problems;
+}
+
 /**
  * Reads registry/rules.json (`{ "rules": [...] }` or a bare array) and returns the runtime subset
- * of every rule, sorted by id. Full validation is check-registry's job; this only refuses data
- * the runtime could not use.
+ * of every rule and the details the rule lookup prints, both sorted by id. Full validation is
+ * check-registry's job; this only refuses data the runtime could not use.
  *
  * @param {string} root
- * @returns {{ rules: object[], problems: SourceProblem[] }}
+ * @returns {{ rules: object[], details: object[], problems: SourceProblem[] }}
  */
 export function loadRuntimeRules(root) {
   const source = readJsonSource(root, PATHS.registry);
@@ -508,11 +573,14 @@ export function loadRuntimeRules(root) {
     base = "/rules";
   } else {
     report("", 'must be an array of rules or an object with a "rules" array');
-    return { rules: [], problems };
+    return { rules: [], details: [], problems };
   }
 
   const seen = new Set();
   const rules = [];
+  const details = [];
+  const strings = (value) =>
+    Array.isArray(value) ? value.filter((v) => typeof v === "string") : [];
   list.forEach((raw, index) => {
     const pointer = `${base}/${index}`;
     if (raw === null || typeof raw !== "object" || Array.isArray(raw)) {
@@ -531,6 +599,11 @@ export function loadRuntimeRules(root) {
     field("title", (v) => typeof v === "string" && v.trim() !== "", "a non-empty string");
     field("track", (v) => RULE_TRACKS.includes(v), `one of ${RULE_TRACKS.join(", ")}`);
     field("tier", (v) => v === 1 || v === 2, "1 or 2");
+    field(
+      "invariant",
+      (v) => v === undefined || v === null || (Number.isInteger(v) && v >= 1 && v <= 10),
+      "absent, null or an invariant number from 1 to 10",
+    );
     field(
       "module",
       (v) => v === undefined || v === null || (typeof v === "string" && v !== ""),
@@ -576,6 +649,7 @@ export function loadRuntimeRules(root) {
       title: raw.title,
       track: raw.track,
       tier: raw.tier,
+      invariant: raw.invariant ?? null,
       module: raw.module ?? null,
       enforcement: raw.enforcement,
       gate,
@@ -583,9 +657,56 @@ export function loadRuntimeRules(root) {
       profiles: raw.profiles ?? null,
     };
     rules.push(Object.fromEntries(RUNTIME_RULE_FIELDS.map((name) => [name, values[name]])));
+    details.push({
+      id: raw.id,
+      targetEnforcement: ENFORCEMENT.includes(raw.targetEnforcement)
+        ? raw.targetEnforcement
+        : raw.enforcement,
+      summary: typeof raw.summary === "string" ? raw.summary : null,
+      adoption: typeof raw.adoption === "string" ? raw.adoption : null,
+      evasions: strings(raw.evasions),
+      configurable: strings(raw.configurable),
+      decision: typeof raw.decision === "string" ? raw.decision : null,
+      since: typeof raw.since === "string" ? raw.since : null,
+    });
   });
   rules.sort((a, b) => compareCodeUnits(a.id, b.id));
-  return { rules, problems };
+  details.sort((a, b) => compareCodeUnits(a.id, b.id));
+  return { rules, details, problems };
+}
+
+/**
+ * The rule details as rule-details.json holds them: each configurable key with whether the
+ * manifest schema declares it yet, and the decision record's title and link.
+ *
+ * @param {string} root
+ * @param {object[]} details From {@link loadRuntimeRules}.
+ * @param {object | null} schema The manifest schema, or `null` when it could not be read.
+ * @returns {object[]}
+ */
+export function ruleDetails(root, details, schema) {
+  const { records } = listDecisionRecords(root);
+  const titles = new Map();
+  const record = (number) => {
+    if (!titles.has(number)) {
+      const file = records.get(number)?.[0] ?? null;
+      let title = null;
+      if (file) {
+        const text = readSource(root, file).toString("utf8");
+        title = /^# (.+)$/m.exec(text)?.[1].trim() ?? null;
+      }
+      titles.set(number, { number, title, url: file ? `${DECISION_URL_BASE}${file}` : null });
+    }
+    return titles.get(number);
+  };
+  return details.map((detail) => ({
+    ...detail,
+    configurable: detail.configurable.map((key) => ({
+      key,
+      declared: configurableKeyStatus(schema, key) === "declared",
+    })),
+    decision: detail.decision === null ? null : record(detail.decision),
+  }));
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -759,6 +880,8 @@ export function planBuild({ root, vendored = VENDORED_PACKAGES }) {
   const allowlist = loadSchema(root, PATHS.allowlistSchema, version, problems);
   const protectedPaths = collect(() => readJsonSource(root, PATHS.protectedPaths));
   if (protectedPaths) problems.push(...validateProtectedPaths(protectedPaths));
+  const securityFloors = collect(() => readJsonSource(root, PATHS.securityFloors));
+  if (securityFloors) problems.push(...validateSecurityFloors(securityFloors));
   const marketplace = collect(() => readJsonSource(root, PATHS.marketplace));
   const companions = marketplace ? companionData(marketplace) : null;
   if (companions) problems.push(...companions.problems);
@@ -774,6 +897,10 @@ export function planBuild({ root, vendored = VENDORED_PACKAGES }) {
             version,
             standardSchema: standard?.value ?? {},
             allowlistSchema: allowlist?.value ?? {},
+            securityFloors: {
+              checked: securityFloors?.value?.checked ?? null,
+              next: securityFloors?.value?.next ?? {},
+            },
           }),
         );
   const templateFiles = collect(() => listFiles(root, PATHS.templates));
@@ -794,9 +921,20 @@ export function planBuild({ root, vendored = VENDORED_PACKAGES }) {
       }),
     ),
   );
+  files.set(
+    data("rule-details.json"),
+    Buffer.from(
+      formatJson({
+        $comment: `${GENERATED_NOTE} Source: ${PATHS.registry} and ${PATHS.decisions}/. Read by scripts/rules.mjs.`,
+        version,
+        rules: ruleDetails(root, registry.details, standard?.value ?? null),
+      }),
+    ),
+  );
   files.set(data("standard.schema.json"), Buffer.from(standard.text));
   files.set(data("allowlist.schema.json"), Buffer.from(allowlist.text));
   files.set(data("protected-paths.json"), Buffer.from(protectedPaths.text));
+  files.set(data("security-floors.json"), Buffer.from(securityFloors.text));
   files.set(
     data("companions.json"),
     Buffer.from(

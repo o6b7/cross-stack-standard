@@ -1,5 +1,6 @@
 ---
 status: accepted
+gates: planned
 date: 2026-09-25
 decision-makers: Qusai Abdullah
 ---
@@ -73,6 +74,10 @@ not have one.
 - Bad, because portal components from third-party libraries bypass the overlay layer.
 
 ### Confirmation
+
+> **Gates: planned.** The rules this record governs stay REVIEW until their gates ship. A FORCED
+> or GUARDED label below is the level a rule reaches when its gate ships with its fixtures
+> ([0004](0004-fail-then-pass.md)).
 
 - `no-restricted-imports` bans `createPortal` from `react-dom` outside the configured overlay
   modules: GUARDED. Evasions: portal components from third-party libraries; per-component focus or

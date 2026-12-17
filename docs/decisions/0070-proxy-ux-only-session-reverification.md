@@ -1,5 +1,6 @@
 ---
 status: accepted
+gates: planned
 date: 2026-09-25
 decision-makers: Qusai Abdullah
 ---
@@ -72,6 +73,10 @@ or its matcher skips a path.
 - Bad, because the public-handler list must be kept current.
 
 ### Confirmation
+
+> **Gates: planned.** The rules this record governs stay REVIEW until their gates ship. A FORCED
+> or GUARDED label below is the level a rule reaches when its gate ships with its fixtures
+> ([0004](0004-fail-then-pass.md)).
 
 - `cross-stack/route-handler-session` flags each exported HTTP method handler in a `route.ts` file,
   and each exported function in a `"use server"` module or with a function-level `"use server"`

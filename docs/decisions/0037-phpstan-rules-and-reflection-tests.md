@@ -1,5 +1,6 @@
 ---
 status: accepted
+gates: none
 date: 2026-09-25
 decision-makers: Qusai Abdullah
 ---
@@ -76,10 +77,11 @@ syntax tree, the resolved application, the migrated database.
 
 ### Confirmation
 
-`check-registry` proves each PHPStan gate class exists and is registered under its identifier, and
-each Pest gate is discovered by its rule ID. The fixture matrix runs every rule's clean and
-violation fixtures ([0004](0004-fail-then-pass.md)); the middleware violations include an
-import-only bootstrap file and a registration on the web group.
+No custom PHPStan rule or reflection test has shipped yet. When they do, `check-registry` proves
+each PHPStan gate class exists and is registered under its identifier, and each Pest gate is
+discovered by its rule ID. The fixture matrix runs every rule's clean and violation fixtures
+([0004](0004-fail-then-pass.md)); the middleware violations are to include an import-only
+bootstrap file and a registration on the web group.
 
 ## Pros and Cons of the Options
 

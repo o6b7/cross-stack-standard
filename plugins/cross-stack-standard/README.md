@@ -1,7 +1,13 @@
 # Cross-Stack Standard plugin for Claude Code
 
-Gates, not guidelines. One enforceable engineering standard for Laravel, Next.js, React and React
+Gates, not guidelines. One engineering standard for Laravel, Next.js, React and React
 Native (Expo) projects, built for Claude Code.
+
+Early release: the hooks in this folder gate six rules today, all about how Claude works in your
+repository. The gates for your application code ship track by track; until then those rules are
+guidance. The
+[repository README](https://github.com/o6b7/cross-stack-standard#what-is-enforced-today) has the
+details.
 
 This folder is the plugin. It is what Claude Code copies when you install
 `cross-stack-standard@cross-stack-standard` from the marketplace in this repository. The
@@ -39,15 +45,16 @@ dialog.
 
 ## What is in this folder
 
-| Path                                | Contents                                                                                                                                                      |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `.claude-plugin/plugin.json`        | The plugin manifest. Nothing else belongs in `.claude-plugin/`.                                                                                               |
-| `skills/`                           | The core `cross-stack-standard` skill, and the `adopt`, `upgrade`, `new-project`, `audit` and `doctor` skills that you run as `/cross-stack-standard:<name>`. |
-| `hooks/hooks.json`                  | Hook registrations. Every event runs one Node.js entry point that checks the project's opt-out first.                                                         |
-| `scripts/`                          | The hook entry point and its helpers (Node.js built-ins only).                                                                                                |
-| `templates/`                        | The kit that `adopt` copies into a project and `upgrade` reconciles: `shared`, `laravel`, `web`, `mobile`, `ci`, `claude`.                                    |
-| `templates/shared/cross-stack/bin/` | `cross-stack.mjs`, the project tool (see below).                                                                                                              |
-| `data/`                             | Runtime data generated from the repository's rule registry and schemas. Do not edit it by hand.                                                               |
+| Path                                | Contents                                                                                                                                                                                                                                                                                                                            |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `.claude-plugin/plugin.json`        | The plugin manifest. Nothing else belongs in `.claude-plugin/`.                                                                                                                                                                                                                                                                     |
+| `skills/`                           | The core `cross-stack-standard` skill, the `playwright` skill that Claude loads for browser checks, and the `adopt`, `upgrade`, `new-project`, `audit` and `doctor` skills that you run as `/cross-stack-standard:<name>`.                                                                                                          |
+| `agents/`                           | `mechanic`, a Haiku subagent that applies a fully specified mechanical change (a rename mapping, a moved import) and reports the files it touched.                                                                                                                                                                                  |
+| `hooks/hooks.json`                  | Hook registrations. Every event runs one Node.js entry point that checks the project's opt-out first.                                                                                                                                                                                                                               |
+| `scripts/`                          | The hook entry point and its helpers, `companions.mjs` for the companion consent and status, and `rules.mjs`, the offline rule lookup (Node.js built-ins only).                                                                                                                                                                     |
+| `templates/`                        | The kit that `adopt` copies into a project and `upgrade` reconciles: `shared` and `claude` today. `laravel` holds the Laravel kit (its PHPStan, Pint and PHPUnit configuration, Composer scripts, architecture tests and gate package), which neither applies yet; the `web`, `mobile` and `ci` track kits arrive with their gates. |
+| `templates/shared/cross-stack/bin/` | `cross-stack.mjs`, the project tool (see below).                                                                                                                                                                                                                                                                                    |
+| `data/`                             | Runtime data generated from the repository's rule registry and schemas. Do not edit it by hand.                                                                                                                                                                                                                                     |
 
 ### Generated data
 
@@ -55,9 +62,13 @@ dialog.
 when it is out of date. It holds:
 
 - `rules.json`: the fields of every rule that the skills and hooks need at runtime;
+- `rule-details.json`: each rule's summary, adoption note, evasions, target level, configurable
+  keys and decision record, which `scripts/rules.mjs show <ID>` prints;
 - `standard.schema.json`: the JSON Schema of a project's `.cross-stack/standard.json`;
 - `allowlist.schema.json`: the JSON Schema of `.cross-stack/allowlists/<RULE-ID>.json`;
 - `protected-paths.json`: the files and shell commands the PreToolUse hook asks about;
+- `security-floors.json`: the lowest patched Next.js release of each supported line, which the
+  project tool's `check-next-floor` also embeds;
 - `version.json`: the kit version and the published schema URLs;
 - `template-hashes/<version>.json`: the SHA-256 of every kit file at each released version, which
   `upgrade` uses to tell your edits apart from the kit's.
@@ -72,6 +83,7 @@ else: no dependencies and no network access. Your `check` scripts and CI run it.
 node .cross-stack/bin/cross-stack.mjs list-checks
 node .cross-stack/bin/cross-stack.mjs check-standard-config
 node .cross-stack/bin/cross-stack.mjs check-allowlists
+node .cross-stack/bin/cross-stack.mjs check-next-floor
 node .cross-stack/bin/cross-stack.mjs help check-allowlists
 ```
 
@@ -90,6 +102,13 @@ internal error.
 - `check-allowlists` validates every allowlist file. Each entry needs a `match`, a `reason`, an
   `owner` and an `expires` date. An entry is valid through its expiry date (UTC) and fails the
   check the day after.
+- `check-next-floor` holds Next.js at the Standard's security floor, the lowest patched release
+  of the supported 16.x line. For every `package.json` that installs `next` (the same search as
+  `detect`, plus the web roots under `trackRoots`), the nearest lockfile must resolve `next` at or
+  above the floor, and every release the declared range allows must meet it too, overrides and
+  resolutions included. It reads npm, pnpm, Yarn and text Bun lockfiles. A prerelease, an older
+  line, an alias of another package, a source other than the registry and a missing lockfile
+  fail, because the installed version is then unknown.
 
 ## Project configuration
 

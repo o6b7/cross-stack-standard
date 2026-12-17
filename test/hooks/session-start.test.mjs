@@ -19,23 +19,56 @@ const SKILL_LINE =
 const ADOPT_LINE =
   "Not adopted yet: /cross-stack-standard:adopt writes the manifest and installs the gates.";
 
+const TOOLS_NOTICE = /^Cross-Stack Standard: the hooks run this project's own tools\. /;
+
 const LARAVEL = { require: { "laravel/framework": "^13.0" } };
 const NEXT = { dependencies: { next: "16.3.6", react: "19.2.0" } };
 
-function sessionStart(project, { cwd, env, source = "startup" } = {}) {
+function sessionStart(project, { cwd, env, source = "startup", cpu = false } = {}) {
   return runHook({
     event: "SessionStart",
     stdin: stdinFixture(`session-start/${source}`, fixtureVars(project.root, cwd ?? project.root)),
     projectDir: project.root,
     env,
+    cpu,
   });
 }
 
+/** The context the run gives Claude: plain-text stdout, or the JSON form's additionalContext. */
+function contextText(result) {
+  return result.json === undefined
+    ? result.stdout
+    : result.json.hookSpecificOutput.additionalContext;
+}
+
+/** The context lines. JSON only with the tools notice for the user, in that exact shape. */
 function lines(result) {
   assert.equal(result.exitCode, 0, result.stdout + result.stderr);
   assert.equal(result.stderr, "");
-  assert.ok(!result.stdout.trim().startsWith("{"), "context is plain text, not JSON");
-  return result.stdout.split("\n").filter(Boolean);
+  if (result.json !== undefined) {
+    assert.deepEqual(Object.keys(result.json), ["systemMessage", "hookSpecificOutput"]);
+    assert.match(result.json.systemMessage, TOOLS_NOTICE);
+    assert.deepEqual(Object.keys(result.json.hookSpecificOutput), [
+      "hookEventName",
+      "additionalContext",
+    ]);
+    assert.equal(result.json.hookSpecificOutput.hookEventName, "SessionStart");
+  }
+  return contextText(result).split("\n").filter(Boolean);
+}
+
+/**
+ * A SessionStart run whose fallback walk was not cut short by its 150 ms time cap, from up to
+ * three attempts. Several test suites at once can stall a walk that takes a few milliseconds on
+ * an idle machine; only the time cap is retried, every other bound is the test's subject.
+ */
+async function walkedSessionStart(project, options) {
+  let result;
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    result = await sessionStart(project, options);
+    if (!contextText(result).includes("Detection stopped early (time limit)")) break;
+  }
+  return result;
 }
 
 function assertSilent(result) {
@@ -217,7 +250,7 @@ describe("only validated values reach Claude's context", () => {
     const output = lines(result);
     assert.equal(output[3], "Modules: i18n.");
     assert.doesNotMatch(result.stdout, /do-not-run-tests|IMPORTANT/);
-    assert.match(result.stdout, /"modules" has 2 unknown entries/);
+    assert.match(contextText(result), /"modules" has 2 unknown entries/);
   });
 
   test("unknown tracks are counted, never quoted", async (t) => {
@@ -227,7 +260,7 @@ describe("only validated values reach Claude's context", () => {
     });
     const result = await sessionStart(project);
     assert.doesNotMatch(result.stdout, /IMPORTANT/);
-    assert.match(result.stdout, /"tracks" has 2 unknown entries/);
+    assert.match(contextText(result), /"tracks" has 2 unknown entries/);
   });
 
   test("setting names and values from the manifest are cleaned and cut", async (t) => {
@@ -275,6 +308,97 @@ describe("only validated values reach Claude's context", () => {
   });
 });
 
+describe("the notice naming the project tools the hooks run", () => {
+  const FULLSTACK = {
+    ".cross-stack/standard.json": {
+      version: "1.0.0",
+      tracks: ["laravel", "web"],
+      trackRoots: { laravel: "api", web: "web" },
+    },
+    "api/composer.json": { ...LARAVEL, scripts: { "check:fast": "pest --parallel" } },
+    "web/package.json": { ...NEXT, scripts: { "check:fast": "vitest run" } },
+  };
+  const AFTER_EDIT =
+    "After each edit: the installed Prettier, ESLint and Pint, on the edited file.";
+
+  test("at startup in an adopted project: one notice for the user, the context unchanged", async (t) => {
+    const project = makeProject(t, FULLSTACK);
+    const result = await sessionStart(project);
+    const context = lines(result);
+    assert.equal(
+      result.json.systemMessage,
+      `Cross-Stack Standard: the hooks run this project's own tools. ${AFTER_EDIT} ` +
+        "Before a turn ends: composer run-script check:fast in api, npm run check:fast in web.",
+    );
+    assert.deepEqual(context, lines(await sessionStart(project, { source: "resume" })));
+  });
+
+  test("PHPStan is named when it is on; the Stop gate only when it is on and has a script", async (t) => {
+    const manifest = (hooks) => ({
+      ".cross-stack/standard.json": { version: "1.0.0", tracks: ["laravel"], hooks },
+    });
+    const phpstan = makeProject(t, { ...manifest({ postToolUse: { phpstan: true } }) });
+    assert.equal(
+      (await sessionStart(phpstan)).json.systemMessage,
+      "Cross-Stack Standard: the hooks run this project's own tools. After each edit: the " +
+        "installed Prettier, ESLint, Pint and PHPStan, on the edited file.",
+    );
+    const off = makeProject(t, {
+      ...manifest({ stop: { enabled: false } }),
+      "composer.json": { ...LARAVEL, scripts: { "check:fast": "pest" } },
+    });
+    assert.doesNotMatch((await sessionStart(off)).json.systemMessage, /Before a turn ends/);
+    const root = makeProject(t, {
+      ...manifest({}),
+      "composer.json": { ...LARAVEL, scripts: { "check:fast": "pest" } },
+    });
+    assert.match(
+      (await sessionStart(root)).json.systemMessage,
+      /Before a turn ends: composer run-script check:fast\.$/,
+    );
+  });
+
+  test("no notice when resuming, clearing or compacting, or in a project that is not adopted", async (t) => {
+    const project = makeProject(t, FULLSTACK);
+    for (const source of ["resume", "clear", "compact"]) {
+      const result = await sessionStart(project, { source });
+      assert.equal(result.json, undefined, source);
+      assert.match(result.stdout, /^Tracks: laravel, web\.$/m, source);
+    }
+    const files = { ...FULLSTACK };
+    delete files[".cross-stack/standard.json"];
+    const result = await sessionStart(makeProject(t, files));
+    assert.equal(result.json, undefined);
+    assert.match(result.stdout, /^Tracks: laravel/m);
+  });
+
+  test("a manifest that cannot be parsed still gets the notice, with the default settings", async (t) => {
+    const project = makeProject(t, {
+      ...FULLSTACK,
+      ".cross-stack/standard.json": "{ not json",
+      "package.json": { ...NEXT, scripts: { "check:fast": "vitest run" } },
+    });
+    const result = await sessionStart(project);
+    lines(result);
+    assert.equal(
+      result.json.systemMessage,
+      `Cross-Stack Standard: the hooks run this project's own tools. ${AFTER_EDIT} ` +
+        "Before a turn ends: npm run check:fast.",
+    );
+  });
+
+  test("hooks.sessionStart.detect: false keeps the whole hook silent", async (t) => {
+    const project = makeProject(t, {
+      ...FULLSTACK,
+      ".cross-stack/standard.json": {
+        ...FULLSTACK[".cross-stack/standard.json"],
+        hooks: { sessionStart: { detect: false } },
+      },
+    });
+    assertSilent(await sessionStart(project));
+  });
+});
+
 describe("without a manifest (fallback detection)", () => {
   test("a Laravel + Next.js monorepo reports both tracks and the adopt hint", async (t) => {
     const project = makeProject(t, projectFixture("laravel-next-monorepo"));
@@ -312,7 +436,7 @@ describe("without a manifest (fallback detection)", () => {
     const outputs = [];
     for (const fixture of EVENT_FIXTURES.SessionStart) {
       const source = fixture.split("/")[1];
-      outputs.push((await sessionStart(project, { source })).stdout);
+      outputs.push(contextText(await sessionStart(project, { source })));
     }
     assert.equal(new Set(outputs).size, 1);
     assert.match(outputs[0], /^Tracks: laravel/m);
@@ -362,7 +486,7 @@ describe("without a manifest (fallback detection)", () => {
       files[`apps/app-${String(index).padStart(2, "0")}/package.json`] = NEXT;
     }
     const project = makeProject(t, files);
-    const result = await sessionStart(project);
+    const result = await walkedSessionStart(project);
     const output = lines(result);
     assert.equal(
       output[1],
@@ -393,7 +517,7 @@ describe("without a manifest (fallback detection)", () => {
       },
     });
     const result = await sessionStart(project);
-    assert.ok(result.stdout.length <= MAX_OUTPUT_CHARS);
+    assert.ok(contextText(result).length <= MAX_OUTPUT_CHARS);
     assert.ok(MAX_OUTPUT_CHARS < 10_000, "far below Claude Code's 10,000-character cap");
   });
 });
@@ -533,7 +657,7 @@ describe("fallback detection through SessionStart: bounds and timing", () => {
   test("a large flat directory next to the tracks: every track is reported, no early-stop line", async (t) => {
     const project = makeProject(t, { "composer.json": LARAVEL, "apps/web/package.json": NEXT });
     for (let index = 0; index < 25_000; index += 1) project.write(`assets/i${index}.svg`, "");
-    const output = lines(await sessionStart(project));
+    const output = lines(await walkedSessionStart(project));
     const tracks = output.find((line) => line.startsWith("Tracks: ")) ?? "";
     assert.match(tracks, /\blaravel\b/, output.join("\n"));
     assert.match(tracks, /\bweb\b/, output.join("\n"));
@@ -541,22 +665,27 @@ describe("fallback detection through SessionStart: bounds and timing", () => {
   });
 
   /**
-   * Best of five whole runs (Node.js start, entry point, detection, output). Measured on an
-   * 8-core macOS machine with Node.js 22: about 90-120 ms per run with the machine idle and a
-   * best of 120 ms with 16 busy processes competing for the cores. The local bound keeps the
-   * 200 ms detection target in reach with room for start-up; CI runners (`CI` set, Windows
-   * included, whose process start is slower) get 1 s. Either still fails on a regression that
-   * adds real work to every session start.
+   * Best of five whole runs (Node.js start, entry point, detection, output), in CPU time. With
+   * three test suites running at once the wall-clock best of five ranged from 119 to 384 ms,
+   * while the CPU time was 89-96 ms in 21 such runs; idle it is about 60 ms (8-core macOS
+   * machine, Node.js 22). The local bound is about twice the loaded reading; CI runners (`CI`
+   * set, Windows included, whose process start costs more) get 600 ms. Either still fails on a
+   * regression that adds real work to every session start; the wall-clock test above catches a
+   * run that waits.
    */
-  const E2E_BOUND_MS = process.env.CI ? 1_000 : 300;
+  const E2E_CPU_BOUND_MS = process.env.CI ? 600 : 200;
 
-  test(`a whole SessionStart run, process start included: best of 5 under ${E2E_BOUND_MS} ms`, async (t) => {
+  test(`a whole SessionStart run, process start included: best of 5 under ${E2E_CPU_BOUND_MS} ms of CPU time`, async (t) => {
     const project = makeProject(t, projectFixture("laravel-next-monorepo"));
     await sessionStart(project);
-    const durations = [];
-    for (let run = 0; run < 5; run += 1) durations.push((await sessionStart(project)).durationMs);
-    const best = Math.min(...durations);
-    t.diagnostic(`SessionStart end to end: best of 5 = ${best} ms (bound ${E2E_BOUND_MS} ms)`);
-    assert.ok(best < E2E_BOUND_MS, `SessionStart took at best ${best} ms`);
+    const runs = [];
+    for (let run = 0; run < 5; run += 1) runs.push(await sessionStart(project, { cpu: true }));
+    for (const run of runs) assert.ok(Number.isInteger(run.cpuMs), "the CPU time was recorded");
+    const best = Math.min(...runs.map((run) => run.cpuMs));
+    const wall = Math.min(...runs.map((run) => run.durationMs));
+    t.diagnostic(
+      `SessionStart end to end: best of 5 = ${best} ms CPU, ${wall} ms wall (bound ${E2E_CPU_BOUND_MS} ms CPU)`,
+    );
+    assert.ok(best < E2E_CPU_BOUND_MS, `SessionStart used at best ${best} ms of CPU time`);
   });
 });

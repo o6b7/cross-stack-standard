@@ -36,6 +36,7 @@ const FIXTURE_KEYS = new Set([
   "base",
   "head",
   "commitMessages",
+  "kit",
   "remove",
   "rename",
   "alsoFires",
@@ -59,6 +60,8 @@ export class FixtureConfigError extends Error {
  * @property {string | null} base Directory committed as the base commit (git hosts).
  * @property {string | null} head Directory committed as the head commit (git hosts).
  * @property {{ base: string | null, head: string | null }} commitMessages Commit messages.
+ * @property {string[]} kit Paths copied from the host's kit directory (`kit.from`) before this
+ *   layer's own files, for a template that adoption copies only into a project that needs it.
  * @property {string[]} remove Work-directory paths deleted after this layer is applied.
  * @property {Record<string, string>} rename Layer file → work-directory path, for names that
  *   cannot be committed as-is (for example `.env` or `vendor/`).
@@ -154,6 +157,7 @@ export function validateFixtureConfig(raw, { label, role, knownIds }) {
     }
   }
 
+  const kit = relPathList(label, "kit", raw.kit);
   const remove = relPathList(label, "remove", raw.remove);
 
   const rename = {};
@@ -221,6 +225,7 @@ export function validateFixtureConfig(raw, { label, role, knownIds }) {
     base,
     head,
     commitMessages,
+    kit,
     remove,
     rename,
     alsoFires,

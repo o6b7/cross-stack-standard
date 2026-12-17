@@ -1,7 +1,7 @@
 <!-- cross-stack-standard:begin -->
 <!-- markdownlint-disable MD041 -->
 <!--
-cross-stack-standard v0.1.0
+cross-stack-standard v0.2.0-dev.0
 SPDX-License-Identifier: MIT
 Copyright (c) 2026 Qusai Abdullah
 Managed block: /cross-stack-standard:upgrade rewrites everything between the markers.
@@ -37,9 +37,10 @@ when you read a matching file.
 - While working, run the fast check in each track's directory: `composer run-script check:fast`
   (Laravel) or `npm run check:fast` (web, mobile). When the script exists, the Stop hook also
   runs it at the end of each turn.
-- Before you report work as done, re-read the diff, run the full `check` script the same way and
-  paste its real output verbatim (PROC-021). Never claim that a check you did not run has passed;
-  if a script does not exist yet, say so.
+- Before you report work as done, re-read the diff and run `check:fast`, plus the full `check`
+  script the same way when the change touches more than one layer, a gate file, a migration or
+  security plumbing. Paste the real output verbatim (PROC-021). Never claim that a check you did not
+  run has passed; if a script does not exist yet, say so.
 - `node .cross-stack/bin/cross-stack.mjs list-checks` lists the Standard's own project checks.
 
 ### Enforcement labels

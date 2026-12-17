@@ -1,5 +1,6 @@
 ---
 status: accepted
+gates: none
 date: 2026-09-26
 decision-makers: Qusai Abdullah
 ---
@@ -76,8 +77,8 @@ single-locale project gets none of the modules it has no use for.
 
 ### Confirmation
 
-The manifest is validated against the published schema by the Standard's configuration check,
-which runs in every track's `check`. That the configuration docs, the schema descriptions and the
+The project tool validates the manifest against the published schema, and that check joins every
+track's `check` when the track's gates ship. That the configuration docs, the schema descriptions and the
 resolved defaults agree is a Review item on any change to them, and a changed default is checked
 against the versioning policy in release review.
 

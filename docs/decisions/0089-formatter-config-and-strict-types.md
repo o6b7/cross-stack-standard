@@ -1,5 +1,6 @@
 ---
 status: accepted
+gates: shipped
 date: 2026-09-25
 decision-makers: Qusai Abdullah
 ---
@@ -73,7 +74,9 @@ test demands.
 
 ### Confirmation
 
-- `pint --test` runs in `check` and `check:fast` against the committed `pint.json`. FORCED.
+- `pint --test` runs in `check` and `check:fast` against the committed `pint.json`, and as the
+  `format` step of the Laravel workflow. GUARDED: whether each rule beyond the preset is justified
+  is a review question, and `pint.json` can leave files out of the run.
 - `prettier --check .` runs as the `format:check` member of each JavaScript track's `check` chain.
   FORCED.
 - A Pest architecture test asserts `toUseStrictTypes()` for the `App` and `Database` namespaces,

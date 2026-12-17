@@ -1,0 +1,5 @@
+{
+  "$schema": "../../../../../schemas/fixture.schema.json",
+  "description": "routes/api.php adds POST api/v1/password/forgot, which the manifest lists as public by design but which passes no throttle, so a script can send reset emails to every address: the gate finds an API route with neither authentication nor a rate limit.",
+  "hosts": ["laravel"]
+}

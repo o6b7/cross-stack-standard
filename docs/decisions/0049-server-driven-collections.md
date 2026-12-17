@@ -1,5 +1,6 @@
 ---
 status: accepted
+gates: planned
 date: 2026-09-25
 decision-makers: Qusai Abdullah
 ---
@@ -66,6 +67,10 @@ parameters", because it keeps the full data set on the server and turns query mi
 - Bad, because small, complete lists need an explicit escape comment to be paged on the client.
 
 ### Confirmation
+
+> **Gates: planned.** The rules this record governs stay REVIEW until their gates ship. A FORCED
+> or GUARDED label below is the level a rule reaches when its gate ships with its fixtures
+> ([0004](0004-fail-then-pass.md)).
 
 - A behavioural route-table test calls each `GET` index route and asserts a paginated shape with a
   total; provably complete sets are allowlisted with a reason and expiry: GUARDED.

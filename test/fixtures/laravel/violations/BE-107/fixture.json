@@ -1,0 +1,10 @@
+{
+  "$schema": "../../../../../schemas/fixture.schema.json",
+  "description": "phpunit.xml no longer sets failOnRisky=\"true\" on its root element, so a test without an assertion passes the run as a notice.",
+  "hosts": [
+    "laravel"
+  ],
+  "expect": {
+    "idPattern": "^check-security-suites:runner-flags phpunit\\.xml:\\d+ the <phpunit> element does not set failOnRisky=\"true\""
+  }
+}

@@ -4,10 +4,13 @@ The `laravel` track covers a Laravel application that serves a JSON API: its lay
 authorization, serialization, jobs, logging and tests. Server-rendered Laravel front ends are not a
 track ([ADR 0009](../decisions/0009-tracks-profiles-and-scope.md)).
 
-> **Status in 0.1.0.** 151 rules, all REVIEW. 48 target FORCED, 84 target GUARDED and 19 stay
-> REVIEW by design; 46 are Tier 1. Claude follows them through the skill and
-> `/cross-stack-standard:audit` reports them. The gates below are planned, not shipped; the
-> [roadmap](../../ROADMAP.md) shows when they land. Full list: [Laravel rules](../rules/laravel.md).
+> **Status.** 151 rules. Seventeen have gates in the Laravel kit (Pest tests, PHPStan rules,
+> project-tool checks and CI workflow steps), which `adopt` installs into the app: BE-001 and BE-098
+> are FORCED, and SEC-001, SEC-002, SEC-003, SEC-004, SEC-005, SEC-006, SEC-012, SEC-013, SEC-014,
+> I18N-009, BE-002, BE-003, BE-004, BE-005 and BE-107 are GUARDED. The other 134 are REVIEW: Claude follows them through the skill and `/cross-stack-standard:audit`
+> reports them. Across the track, 44 rules target FORCED, 88 target GUARDED and 19 stay REVIEW by
+> design; 46 are Tier 1. The other gates are planned, not shipped; the [roadmap](../../ROADMAP.md)
+> shows when they land. Full list: [Laravel rules](../rules/laravel.md).
 
 ## What the planned gates target
 
@@ -38,19 +41,19 @@ details ([ADR 0053](../decisions/0053-rfc-9457-problem-details.md)).
 
 ## Key rules
 
-| Area             | Rules (target)                                                                                                                                                                                |
-| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Baseline quality | BE-001 strict types (FORCED), BE-002 Pint (FORCED), BE-003 Larastan (FORCED), BE-005 baseline never grows (GUARDED), BE-098 described ignores (FORCED)                                        |
-| Routing          | BE-017 controller actions only (FORCED), SEC-002 GET and HEAD only for reads (GUARDED), SEC-006 rate-limit unauthenticated routes (GUARDED)                                                   |
-| Validation       | BE-018 FormRequest on every write (FORCED), BE-019 no inline validation (FORCED), BE-020 request naming (GUARDED)                                                                             |
-| Authorization    | SEC-003 real `authorize()` (FORCED), SEC-004 every route resolves to a policy ability (GUARDED), SEC-005 authentication on non-public routes (FORCED), BE-021 one site, one ability (GUARDED) |
-| Layering         | BE-029 no service location (GUARDED), BE-032 no repositories (GUARDED), BE-033 Actions are invokable (FORCED), BE-034 no raw SQL in HTTP (FORCED)                                             |
-| Serialization    | BE-024 typed controller returns (FORCED), BE-049 Resources only (FORCED), BE-048 no `*_label` fields (GUARDED)                                                                                |
-| Models and enums | BE-043 enum casts (GUARDED), BE-044 string-backed enums (FORCED), BE-046 no string comparisons with enum attributes (GUARDED)                                                                 |
-| Collections      | BE-054 paginate every index (GUARDED), BE-055 cap `per_page` (GUARDED)                                                                                                                        |
-| Jobs             | BE-084 queue mail and notifications (GUARDED), BE-085 pass identifiers (GUARDED), BE-086 retry policy on every job (FORCED)                                                                   |
-| Logging          | BE-090 constant messages with context (FORCED), SEC-027 redaction (GUARDED)                                                                                                                   |
-| Tests            | BE-011 uncached config (FORCED), BE-013 coverage floor (GUARDED), BE-022 every route tested (GUARDED), BE-107 fail on incomplete and risky tests (GUARDED)                                    |
+| Area             | Rules (target)                                                                                                                                                                                  |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Baseline quality | BE-001 strict types (FORCED), BE-002 Pint (FORCED), BE-003 Larastan (FORCED), BE-005 baseline never grows (GUARDED), BE-098 described ignores (FORCED)                                          |
+| Routing          | BE-017 controller actions only (FORCED), SEC-002 GET and HEAD only for reads (GUARDED), SEC-006 rate-limit unauthenticated routes (GUARDED)                                                     |
+| Validation       | BE-018 FormRequest on every write (FORCED), BE-019 no inline validation (FORCED), BE-020 request naming (GUARDED)                                                                               |
+| Authorization    | SEC-003 real `authorize()` (GUARDED), SEC-004 every route resolves to a policy ability (GUARDED), SEC-005 authentication on non-public routes (GUARDED), BE-021 one site, one ability (GUARDED) |
+| Layering         | BE-029 no service location (GUARDED), BE-032 no repositories (GUARDED), BE-033 Actions are invokable (FORCED), BE-034 no raw SQL in HTTP (FORCED)                                               |
+| Serialization    | BE-024 typed controller returns (FORCED), BE-049 Resources only (FORCED), BE-048 no `*_label` fields (GUARDED)                                                                                  |
+| Models and enums | BE-043 enum casts (GUARDED), BE-044 string-backed enums (FORCED), BE-046 no string comparisons with enum attributes (GUARDED)                                                                   |
+| Collections      | BE-054 paginate every index (GUARDED), BE-055 cap `per_page` (GUARDED)                                                                                                                          |
+| Jobs             | BE-084 queue mail and notifications (GUARDED), BE-085 pass identifiers (GUARDED), BE-086 retry policy on every job (FORCED)                                                                     |
+| Logging          | BE-090 constant messages with context (FORCED), SEC-027 redaction (GUARDED)                                                                                                                     |
+| Tests            | BE-011 uncached config (FORCED), BE-013 coverage floor (GUARDED), BE-022 every route tested (GUARDED), BE-107 fail on incomplete and risky tests (GUARDED)                                      |
 
 ## Modules on this track
 
@@ -80,7 +83,7 @@ details ([ADR 0053](../decisions/0053-rfc-9457-problem-details.md)).
 - **CI**: Pint, Larastan, Pest with coverage, jscpd for PHP clones, `composer audit` and a pinned
   secret scan, as named steps of one reusable workflow ([ADR 0090](../decisions/0090-ci-contract.md)).
 
-## Working on this track in 0.1.0
+## Working on this track before its gates ship
 
 - PostToolUse runs Pint on each PHP file Claude edits, when Pint is installed. PHPStan per file is
   off by default because it is slow; turn it on with `hooks.postToolUse.phpstan`.

@@ -4,15 +4,18 @@ This guide takes a project from nothing to a first session under the Cross-Stack
 takes a few minutes. For the full adoption options (brownfield baselines, tiers, modules), read
 [Adopting](adopting.md) next.
 
-> **0.1.0 is an early release.** Six rules are GUARDED by shipped hooks and 379 are REVIEW guidance;
-> track gates land in later 0.x releases. The portable Agent Skill also works in Gemini CLI, Codex
+> **This is an early release.** Six rules are GUARDED by shipped hooks; seventeen Laravel rules,
+> the manifest and allowlist checks and the CI dependency audit have gates in the Laravel kit,
+> which `adopt` installs into a Laravel app; and 359 are REVIEW guidance. No gate checks Next.js
+> or Expo code yet, and the other track gates land in later 0.x releases. The
+> portable Agent Skill also works in Gemini CLI, Codex
 > and other compatible hosts. This guide covers the Claude Code plugin; see the [README](../README.md#use-with-gemini-cli-codex-and-other-coding-agents)
 > for the portable skill. See the [roadmap](../ROADMAP.md).
 
 ## Before you start
 
-- **Claude Code.** The plugin is validated in CI with Claude Code 2.1.282. A minimum supported
-  version is not stated yet.
+- **Claude Code 2.1.296 or later.** CI validates the marketplace and plugin with 2.1.296; earlier
+  versions are outside the release test baseline.
 - **Node.js 22.13 or later** on your `PATH`. Every hook runs with `node`, including in
   Laravel-only projects.
 - **A supported project** (or an empty folder for a new one):
@@ -106,8 +109,9 @@ ran.
   the managed `CLAUDE.md` block, the rule files and the plugin enablement, and explains each result.
   It changes nothing without asking.
 - `audit` is a read-only report of the project against the rules that apply to it, citing rule IDs.
-  In 0.1.0, it is the most direct way to review existing code against the catalog's 379 REVIEW
-  rules; six rules have a shipped GUARDED hook.
+  Until the track gates ship, it is the most direct way to review existing code against the
+  catalog's 359 REVIEW rules; it also reports which of the Laravel kit's twenty gates the project
+  has. Six rules have a shipped GUARDED hook.
 
 Use the plugin's skills by their full names: `/doctor` and `/upgrade` without the prefix are
 built-in Claude Code commands.

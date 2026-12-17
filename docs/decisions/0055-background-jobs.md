@@ -1,5 +1,6 @@
 ---
 status: accepted
+gates: planned
 date: 2026-09-25
 decision-makers: Qusai Abdullah
 ---
@@ -70,6 +71,10 @@ by reflection.
 - Bad, because job timeouts need the PCNTL extension on the worker host.
 
 ### Confirmation
+
+> **Gates: planned.** The rules this record governs stay REVIEW until their gates ship. A FORCED
+> or GUARDED label below is the level a rule reaches when its gate ships with its fixtures
+> ([0004](0004-fail-then-pass.md)).
 
 - A Pest arch test asserts that mailables and notifications implement `ShouldQueue`. GUARDED,
   because slow work called directly from a controller is not detected.

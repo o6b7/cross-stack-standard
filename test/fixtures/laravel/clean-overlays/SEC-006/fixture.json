@@ -1,0 +1,5 @@
+{
+  "$schema": "../../../../../schemas/fixture.schema.json",
+  "description": "Brownfield and the gate's scope. Login is public by design and passes throttle:login, whose limiter AppServiceProvider defines as five attempts a minute for each email address and client; the orders resource is behind auth:sanctum, which the rule leaves to the mutating-route rule; and the payment webhook, which the provider signs, has no rate limit yet and a dated entry in .cross-stack/allowlists/SEC-006.json. The entry is dated far ahead so that the fixture never expires; check-allowlists would refuse that date in a project.",
+  "hosts": ["laravel"]
+}

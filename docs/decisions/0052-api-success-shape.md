@@ -1,5 +1,6 @@
 ---
 status: accepted
+gates: planned
 date: 2026-09-25
 decision-makers: Qusai Abdullah
 ---
@@ -72,6 +73,10 @@ the envelope is built through the one API that keeps pagination metadata.
   when more than one locale is served ([0077](0077-i18n-module.md)).
 
 ### Confirmation
+
+> **Gates: planned.** The rules this record governs stay REVIEW until their gates ship. A FORCED
+> or GUARDED label below is the level a rule reaches when its gate ships with its fixtures
+> ([0004](0004-fail-then-pass.md)).
 
 - Contract test in the Feature suite: a listener on handled requests checks every 2xx JSON body for
   top-level keys within the configured shape, `links` and `meta` on paginated bodies, and no

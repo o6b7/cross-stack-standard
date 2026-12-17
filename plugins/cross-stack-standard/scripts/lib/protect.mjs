@@ -58,6 +58,7 @@ import os from "node:os";
 import path from "node:path";
 import { performance } from "node:perf_hooks";
 import process from "node:process";
+import vm from "node:vm";
 
 import { findOptOutLine, MEMORY_FILES } from "./opt-out.mjs";
 import { readTextCapped } from "./project.mjs";
@@ -82,6 +83,14 @@ export const PROJECT_PATHS_RULE_ID = "project-protect";
 
 /** Id prefix of the rules built from `hooks.preToolUse.protectCommands`. */
 export const PROJECT_COMMAND_RULE_PREFIX = "project-command";
+
+/**
+ * Longest one `hooks.preToolUse.protectCommands` pattern may run on one view of a command. A
+ * pattern with nested repetition can take exponentially long on a crafted command, and a regular
+ * expression cannot be stopped from the thread that runs it, so these patterns run in a node:vm
+ * context whose timeout stops them; the check then counts as incomplete and the hook asks.
+ */
+export const PROJECT_PATTERN_TIMEOUT_MS = 250;
 
 /** Directory names a containment walk does not enter (dependencies and build output). */
 export const WALK_PRUNED = Object.freeze([
@@ -136,10 +145,14 @@ const MAX_ALIAS_DEPTH = 5;
  * Thrown when a check cannot complete within its bounds; the hook then asks for confirmation.
  */
 export class ProtectionIncomplete extends Error {
-  /** @param {string} reason */
-  constructor(reason) {
+  /**
+   * @param {string} reason
+   * @param {string | null} [hint] How to avoid it, when the usual advice does not fit.
+   */
+  constructor(reason, hint = null) {
     super(reason);
     this.name = "ProtectionIncomplete";
+    this.hint = hint;
   }
 }
 
@@ -604,6 +617,8 @@ export function compileProtection(list, options = {}) {
       sourceMatcher: entry.sourceMatcher === "opt-out-line" ? "opt-out-line" : null,
       opaque: entry.opaque === true,
       targetEvidence: entry.targetEvidence === true,
+      // The project setting a pattern came from; such a pattern runs under a time limit.
+      setting: typeof entry.setting === "string" ? entry.setting : null,
     };
   };
   const commands = [];
@@ -616,11 +631,13 @@ export function compileProtection(list, options = {}) {
     if (rule !== null) commands.push(rule);
   }
   stringList(protectCommands).forEach((pattern, index) => {
-    const rule = tryCompile(`hooks.preToolUse.protectCommands[${index}]`, () =>
+    const setting = `hooks.preToolUse.protectCommands[${index}]`;
+    const rule = tryCompile(setting, () =>
       compileCommand({
         id: `${PROJECT_COMMAND_RULE_PREFIX}-${index + 1}`,
         description: "Matches a pattern listed in hooks.preToolUse.protectCommands",
         pattern,
+        setting,
       }),
     );
     if (rule !== null) commands.push(rule);
@@ -1285,8 +1302,9 @@ export function inspectFileEdit({
  * @typedef {object} LexedSegment
  * @property {Array<ShellWord | ShellOp>} tokens
  * @property {string} sep The operator that ends the segment (`;`, `&&`, `||`, `|`, `&`, …).
- * @property {Array<{ text: string, dialect: "bash" | "powershell" }>} nested Command strings
- *   found inside the segment (command substitutions).
+ * @property {Array<{ text: string, dialect: "bash" | "powershell", base?: number }>} nested
+ *   Command strings found inside the segment (command substitutions); `base` is where the text
+ *   starts in the lexed source when it is a verbatim slice of it.
  */
 
 function readBalanced(source, start, escapeChar) {
@@ -1368,6 +1386,7 @@ function readHeredocDelimiter(source, start) {
   let index = start;
   while (source[index] === " " || source[index] === "\t") index += 1;
   let delimiter = "";
+  let quoted = false;
   while (index < source.length && !/[\s;&|<>()]/.test(source[index])) {
     const char = source[index];
     if (char === "'" || char === '"') {
@@ -1375,15 +1394,17 @@ function readHeredocDelimiter(source, start) {
       const stop = end === -1 ? source.length : end;
       delimiter += source.slice(index + 1, stop);
       index = stop + 1;
+      quoted = true;
     } else if (char === "\\" && index + 1 < source.length) {
       delimiter += source[index + 1];
       index += 2;
+      quoted = true;
     } else {
       delimiter += char;
       index += 1;
     }
   }
-  return { delimiter: delimiter === "" ? null : delimiter, end: index };
+  return { delimiter: delimiter === "" ? null : delimiter, end: index, quoted };
 }
 
 /**
@@ -1402,8 +1423,14 @@ function createLexState() {
     glob: false,
     brace: false,
     subst: /** @type {string | null} */ (null),
+    /** The word holds an unquoted expansion or substitution: it may become several words. */
+    expands: false,
+    /** Position in the source of the construct being read; the lexers set it. */
+    at: 0,
+    wordStart: 0,
     append(text, pathText = text) {
       if (state.inWord) state.subst = null;
+      else state.wordStart = state.at;
       state.value += text;
       state.pathValue += pathText;
       state.inWord = true;
@@ -1412,11 +1439,13 @@ function createLexState() {
       if (char === "*" || char === "?" || char === "[") state.glob = true;
       else if (char === "{") state.brace = true;
       state.append(char, pathChar);
+      if (char === "$") state.expands = true;
     },
     substitution(text) {
       const fresh = !state.inWord;
       state.append(text.trim() === "pwd" ? "$PWD" : text);
       if (fresh) state.subst = text;
+      state.expands = true;
     },
     reset() {
       state.value = "";
@@ -1426,6 +1455,7 @@ function createLexState() {
       state.glob = false;
       state.brace = false;
       state.subst = null;
+      state.expands = false;
     },
     pushWord() {
       if (state.inWord) {
@@ -1438,8 +1468,11 @@ function createLexState() {
             quoted: state.quoted,
             glob: state.glob,
             brace: state.brace,
+            start: state.wordStart,
+            end: state.at,
           };
           if (state.subst !== null) word.subst = state.subst;
+          if (state.expands) word.expands = true;
           state.tokens.push(word);
         }
       }
@@ -1465,7 +1498,8 @@ function createLexState() {
 
 /**
  * Splits a Bash command into segments of words and redirection operators. A here-document body
- * becomes a word marked `heredoc` at the end of its segment.
+ * becomes a word marked `heredoc` at the end of its segment; when its delimiter is unquoted, the
+ * shell runs the body's `$(…)` and backtick substitutions, so they are nested commands of it.
  *
  * @param {string} source
  * @returns {LexedSegment[]}
@@ -1478,16 +1512,40 @@ export function lexBash(source) {
     let at = position;
     for (const heredoc of pending) {
       const lines = [];
+      const start = Math.min(at, n);
+      let stop = n;
       while (at < n) {
         let end = source.indexOf("\n", at);
         if (end === -1) end = n;
         let line = source.slice(at, end);
+        const lineStart = at;
         at = end + 1;
         if (line.endsWith("\r")) line = line.slice(0, -1);
-        if ((heredoc.stripTabs ? line.replace(/^\t+/, "") : line) === heredoc.delimiter) break;
+        if ((heredoc.stripTabs ? line.replace(/^\t+/, "") : line) === heredoc.delimiter) {
+          stop = lineStart;
+          break;
+        }
         lines.push(line);
       }
       const body = lines.join("\n");
+      if (!heredoc.quoted) {
+        for (let k = start; k < stop; k += 1) {
+          if (source[k] === "\\") k += 1;
+          else if (source[k] === "$" && source[k + 1] === "(") {
+            const read = readBalanced(source, k + 2, "\\");
+            heredoc.nested.push({ text: read.text, dialect: "bash", base: k + 2 });
+            k = Math.max(k, read.end - 1);
+          } else if (source[k] === "`") {
+            const read = readBacktick(source, k + 1);
+            heredoc.nested.push({
+              text: read.text,
+              dialect: "bash",
+              ...verbatimBase(source, k + 1, read),
+            });
+            k = Math.max(k, read.end - 1);
+          }
+        }
+      }
       heredoc.tokens.push({
         kind: "word",
         value: body,
@@ -1496,6 +1554,8 @@ export function lexBash(source) {
         glob: false,
         brace: false,
         heredoc: true,
+        start,
+        end: Math.max(start, stop),
       });
     }
     pending = [];
@@ -1505,6 +1565,7 @@ export function lexBash(source) {
   let i = 0;
   while (i < n) {
     const c = source[i];
+    s.at = i;
     if (c === " " || c === "\t" || c === "\r") {
       s.pushWord();
       i += 1;
@@ -1557,14 +1618,14 @@ export function lexBash(source) {
           k += 2;
         } else if (ch === "$" && source[k + 1] === "(") {
           const read = readBalanced(source, k + 2, "\\");
-          s.nested.push({ text: read.text, dialect: "bash" });
+          s.nested.push({ text: read.text, dialect: "bash", base: k + 2 });
           const shown = read.text.trim() === "pwd" ? "$PWD" : read.text;
           text += shown;
           pathText += shown;
           k = read.end;
         } else if (ch === "`") {
           const read = readBacktick(source, k + 1);
-          s.nested.push({ text: read.text, dialect: "bash" });
+          s.nested.push({ text: read.text, dialect: "bash", ...verbatimBase(source, k + 1, read) });
           const shown = read.text.trim() === "pwd" ? "$PWD" : read.text;
           text += shown;
           pathText += shown;
@@ -1584,17 +1645,17 @@ export function lexBash(source) {
       i = Math.min(k + 1, n);
     } else if (c === "$" && source[i + 1] === "(") {
       const read = readBalanced(source, i + 2, "\\");
-      s.nested.push({ text: read.text, dialect: "bash" });
+      s.nested.push({ text: read.text, dialect: "bash", base: i + 2 });
       s.substitution(read.text);
       i = read.end;
     } else if ((c === "<" || c === ">") && source[i + 1] === "(") {
       const read = readBalanced(source, i + 2, "\\");
-      s.nested.push({ text: read.text, dialect: "bash" });
+      s.nested.push({ text: read.text, dialect: "bash", base: i + 2 });
       s.pushWord();
       i = read.end;
     } else if (c === "`") {
       const read = readBacktick(source, i + 1);
-      s.nested.push({ text: read.text, dialect: "bash" });
+      s.nested.push({ text: read.text, dialect: "bash", ...verbatimBase(source, i + 1, read) });
       s.substitution(read.text);
       i = read.end;
     } else if (source.startsWith("${IFS}", i)) {
@@ -1629,8 +1690,15 @@ export function lexBash(source) {
       const stripTabs = source[i + 2] === "-";
       s.redirect("<<");
       const read = readHeredocDelimiter(source, i + (stripTabs ? 3 : 2));
-      if (read.delimiter !== null)
-        pending.push({ delimiter: read.delimiter, stripTabs, tokens: s.tokens });
+      if (read.delimiter !== null) {
+        pending.push({
+          delimiter: read.delimiter,
+          stripTabs,
+          quoted: read.quoted,
+          tokens: s.tokens,
+          nested: s.nested,
+        });
+      }
       i = read.end;
     } else if (source.startsWith("<&", i)) {
       s.redirect("<&");
@@ -1652,8 +1720,14 @@ export function lexBash(source) {
       i += 1;
     }
   }
+  s.at = n;
   s.endSegment("");
   return s.segments;
+}
+
+/** `{ base }` when a backtick substitution's text is the source between its backticks. */
+function verbatimBase(source, start, read) {
+  return source.slice(start, read.end - 1) === read.text ? { base: start } : {};
 }
 
 const POWERSHELL_ESCAPES = {
@@ -1680,6 +1754,7 @@ export function lexPowerShell(source) {
   let i = 0;
   while (i < n) {
     const c = source[i];
+    s.at = i;
     if (c === " " || c === "\t" || c === "\r") {
       s.pushWord();
       i += 1;
@@ -1754,7 +1829,7 @@ export function lexPowerShell(source) {
           k += 2;
         } else if (ch === "$" && source[k + 1] === "(") {
           const read = readBalanced(source, k + 2, "`");
-          s.nested.push({ text: read.text, dialect: "powershell" });
+          s.nested.push({ text: read.text, dialect: "powershell", base: k + 2 });
           text += read.text;
           pathText += read.text;
           k = read.end;
@@ -1769,7 +1844,7 @@ export function lexPowerShell(source) {
       i = Math.min(k + 1, n);
     } else if (c === "$" && source[i + 1] === "(") {
       const read = readBalanced(source, i + 2, "`");
-      s.nested.push({ text: read.text, dialect: "powershell" });
+      s.nested.push({ text: read.text, dialect: "powershell", base: i + 2 });
       s.substitution(read.text);
       i = read.end;
     } else if (c === "@" && source[i + 1] === "(") {
@@ -1798,9 +1873,11 @@ export function lexPowerShell(source) {
       i += 1;
     } else {
       s.literal(c, c === "\\" ? "/" : c);
+      if (c === "@") s.expands = true; // Splatting: `@args` passes each element as an argument.
       i += 1;
     }
   }
+  s.at = n;
   s.endSegment("");
   return s.segments;
 }
@@ -1923,6 +2000,11 @@ function commandStrings(words) {
  * @property {"bash" | "powershell"} dialect
  * @property {number} group Segments lexed from the same text share a group (pipelines).
  * @property {boolean} soft A quoted word read as a possible command; the path checks skip it.
+ * @property {number | null} base Where the text this segment was lexed from starts in the raw
+ *   command, when it is a verbatim slice of it (the command itself and its `$(…)` substitutions);
+ *   word offsets add to it. Null otherwise.
+ * @property {number | null} origin For a soft segment, the position among its parent's words of
+ *   the word it was read from.
  */
 
 function wordsOf(tokens) {
@@ -1945,14 +2027,24 @@ function createParser({ deadline = NO_DEADLINE } = {}) {
     chars -= text.length;
     return true;
   };
-  const visit = (text, dialect, depth, parent, soft) => {
+  const visit = (text, dialect, depth, parent, soft, base = null, origin = null) => {
     deadline.check();
     const segments = dialect === "powershell" ? lexPowerShell(text) : lexBash(text);
     const group = groups;
     groups += 1;
     for (let k = 0; k < segments.length; k += 1) {
       const segment = segments[k];
-      flat.push({ tokens: segment.tokens, sep: segment.sep, depth, parent, dialect, group, soft });
+      flat.push({
+        tokens: segment.tokens,
+        sep: segment.sep,
+        depth,
+        parent,
+        dialect,
+        group,
+        soft,
+        base,
+        origin,
+      });
       const index = flat.length - 1;
       if (depth >= MAX_NESTING) continue;
       const words = wordsOf(segment.tokens);
@@ -1993,14 +2085,16 @@ function createParser({ deadline = NO_DEADLINE } = {}) {
       }
       for (const inner of hard) {
         if (!nestedAllowed(inner.text)) break;
-        visit(inner.text, inner.dialect, depth + 1, index, soft);
+        const innerBase =
+          base !== null && typeof inner.base === "number" ? base + inner.base : null;
+        visit(inner.text, inner.dialect, depth + 1, index, soft, innerBase);
       }
       // Quoted words with spaces may be commands run elsewhere (ssh, docker, a message…): the
       // command patterns read them, the path checks do not.
       words.forEach((word, position) => {
         if (consumed.has(position) || word.heredoc || !/\s/.test(word.value)) return;
         if (!nestedAllowed(word.value)) return;
-        visit(word.value, dialect, depth + 1, index, true);
+        visit(word.value, dialect, depth + 1, index, true, null, position);
       });
     }
   };
@@ -2021,7 +2115,7 @@ function createParser({ deadline = NO_DEADLINE } = {}) {
  */
 export function parseCommand(command, dialect, options = {}) {
   const parser = createParser(options);
-  parser.visit(command, dialect, 0, -1, false);
+  parser.visit(command, dialect, 0, -1, false, 0);
   return parser.flat;
 }
 
@@ -2323,16 +2417,18 @@ function wildcardTarget(candidate, ctx, cwd, { containment, test, names: knownNa
 
 /**
  * GNU-style options: short clusters (`-rf`), long options with unambiguous prefixes, values
- * attached or in the next word, `--` ending the options.
+ * attached or in the next word, `--` ending the options. `exact` turns prefixes off, for
+ * programs that do not accept them (`curl --head` is not `--header`).
  *
  * @param {ShellWord[]} args
  * @param {number} start
- * @param {{ short?: string, long?: string[] }} [spec] Options that take a value.
+ * @param {{ short?: string, long?: string[], exact?: boolean }} [spec] Options that take a value.
  * @returns {{ options: Array<{ name: string, value: string | true, word: ShellWord }>, operands: ShellWord[], afterDashDash: number }}
  */
 function parseOptions(args, start, spec = {}) {
   const shortValues = spec.short ?? "";
   const longValues = spec.long ?? [];
+  const prefixes = spec.exact !== true;
   const options = [];
   const operands = [];
   let afterDashDash = -1;
@@ -2352,7 +2448,9 @@ function parseOptions(args, start, spec = {}) {
       const name = eq === -1 ? value.slice(2) : value.slice(2, eq);
       const canonical =
         longValues.find((long) => long === name) ??
-        (name.length >= 3 ? longValues.find((long) => long.startsWith(name)) : undefined);
+        (prefixes && name.length >= 3
+          ? longValues.find((long) => long.startsWith(name))
+          : undefined);
       if (eq !== -1) {
         options.push({ name: canonical ?? name, value: value.slice(eq + 1), word });
       } else if (canonical !== undefined && k + 1 < args.length) {
@@ -2387,6 +2485,15 @@ function hasOption(parsed, ...names) {
 
 function optionWords(parsed, ...names) {
   return parsed.options.filter((option) => names.includes(option.name)).map((o) => o.word);
+}
+
+/** The values of options as words of their own (`--output=FILE` gives `FILE`). */
+function optionValues(parsed, ...names) {
+  return parsed.options
+    .filter((option) => names.includes(option.name) && typeof option.value === "string")
+    .map((option) =>
+      option.word.value === option.value ? option.word : derivedWord(option.value, option.word),
+    );
 }
 
 const PS_SWITCHES = new Set([
@@ -2468,6 +2575,51 @@ const PS_CMDLETS = {
     names: ["path", "literalpath", "filter", "include", "exclude", "depth", "attributes"],
     positional: ["path", "filter"],
   },
+  webrequest: {
+    names: [
+      "uri",
+      "outfile",
+      "method",
+      "body",
+      "headers",
+      "infile",
+      "contenttype",
+      "sessionvariable",
+      "websession",
+      "credential",
+      "authentication",
+      "token",
+      "timeoutsec",
+      "maximumredirection",
+      "maximumretrycount",
+      "retryintervalsec",
+      "proxy",
+      "proxycredential",
+      "useragent",
+      "transferencoding",
+      "certificate",
+      "certificatethumbprint",
+      "form",
+      "custommethod",
+      "httpversion",
+    ],
+    positional: ["uri"],
+    switches: [
+      "usebasicparsing",
+      "usedefaultcredentials",
+      "disablekeepalive",
+      "skipcertificatecheck",
+      "skipheadervalidation",
+      "skiphttperrorcheck",
+      "allowunencryptedauthentication",
+      "allowinsecureredirect",
+      "preservehttpmethodonredirect",
+      "preserveauthorizationonredirect",
+      "proxyusedefaultcredentials",
+      "noproxy",
+      "resume",
+    ],
+  },
 };
 
 const PS_PARAMETER_ALIASES = { pspath: "literalpath", lp: "literalpath", fullname: "path" };
@@ -2478,13 +2630,14 @@ const PS_PARAMETER_ALIASES = { pspath: "literalpath", lp: "literalpath", fullnam
  *
  * @param {ShellWord[]} args
  * @param {number} start
- * @param {{ names: string[], positional: string[], aliases?: Record<string, string> }} spec
+ * @param {{ names: string[], positional: string[], aliases?: Record<string, string>, switches?: string[] }} spec
  * @returns {Map<string, ShellWord[]>}
  */
 function psParameters(args, start, spec) {
   const named = new Map();
   const positional = [];
-  const known = [...spec.names, ...PS_SWITCHES, ...PS_COMMON];
+  const switches = new Set([...PS_SWITCHES, ...(spec.switches ?? [])]);
+  const known = [...spec.names, ...switches, ...PS_COMMON];
   const resolve = (name) => {
     if (spec.aliases?.[name]) return spec.aliases[name];
     if (PS_PARAMETER_ALIASES[name]) return PS_PARAMETER_ALIASES[name];
@@ -2512,7 +2665,7 @@ function psParameters(args, start, spec) {
       }
       const canonical = resolve(name.toLowerCase());
       if (inline !== null && inline !== "") add(canonical, derivedWord(inline, args[k]));
-      else if (PS_SWITCHES.has(canonical) && !spec.names.includes(canonical)) add(canonical, null);
+      else if (switches.has(canonical) && !spec.names.includes(canonical)) add(canonical, null);
       else if (k + 1 < args.length) {
         add(canonical, args[k + 1]);
         k += 1;
@@ -2612,6 +2765,11 @@ const VERB_KINDS = new Map([
   ["dd", "dd"],
   ["patch", "patch"],
   ["find", "find"],
+  ["rg", "search"],
+  ["curl", "download"],
+  ["wget", "download"],
+  ["http", "download"],
+  ["https", "download"],
   ["git", "git"],
   ["node", "interpreter"],
   ["nodejs", "interpreter"],
@@ -2633,7 +2791,155 @@ const PS_VERB_KINDS = new Map([
   ["rmdir", "delete-ps"],
   ["tee", "tee-ps"],
   ["sc", "content-ps"],
+  ["invoke-webrequest", "download-ps"],
+  ["iwr", "download-ps"],
+  ["invoke-restmethod", "download-ps"],
+  ["irm", "download-ps"],
 ]);
+
+/** curl options that take a value; curl accepts no abbreviated long options. */
+const CURL_OPTIONS = {
+  exact: true,
+  short: "AbcCdDeEFHKmoPQrtTuUwxXyYz",
+  long: [
+    "output",
+    "output-dir",
+    "dump-header",
+    "cookie-jar",
+    "trace",
+    "trace-ascii",
+    "stderr",
+    "etag-save",
+    "libcurl",
+    "hsts",
+    "alt-svc",
+    "url",
+    "header",
+    "data",
+    "data-raw",
+    "data-binary",
+    "data-urlencode",
+    "data-ascii",
+    "json",
+    "form",
+    "form-string",
+    "request",
+    "user",
+    "user-agent",
+    "referer",
+    "proxy",
+    "proxy-user",
+    "cookie",
+    "write-out",
+    "max-time",
+    "connect-timeout",
+    "retry",
+    "range",
+    "upload-file",
+    "config",
+    "cacert",
+    "cert",
+    "key",
+    "resolve",
+    "connect-to",
+    "continue-at",
+    "oauth2-bearer",
+    "variable",
+  ],
+};
+/** curl options naming a file curl writes besides the download itself. */
+const CURL_FILE_OPTIONS = [
+  "D",
+  "dump-header",
+  "c",
+  "cookie-jar",
+  "trace",
+  "trace-ascii",
+  "stderr",
+  "etag-save",
+  "libcurl",
+  "hsts",
+  "alt-svc",
+];
+/** wget options that take a value (GNU getopt, so abbreviations work). */
+const WGET_OPTIONS = {
+  short: "OoaPeiBtTwQUlARDIX",
+  long: [
+    "output-document",
+    "output-file",
+    "append-output",
+    "directory-prefix",
+    "save-cookies",
+    "load-cookies",
+    "execute",
+    "input-file",
+    "base",
+    "tries",
+    "timeout",
+    "wait",
+    "quota",
+    "user-agent",
+    "level",
+    "accept",
+    "reject",
+    "domains",
+    "include-directories",
+    "exclude-directories",
+    "header",
+    "user",
+    "password",
+    "post-data",
+    "post-file",
+    "body-data",
+    "body-file",
+    "method",
+    "referer",
+    "limit-rate",
+  ],
+};
+/** HTTPie (`http`, `https`) options that take a value. */
+const HTTPIE_OPTIONS = {
+  exact: true,
+  short: "aAops",
+  long: ["output", "auth", "auth-type", "print", "style", "session", "session-read-only", "verify"],
+};
+/** ripgrep options that take a value; it accepts no abbreviated long options. */
+const RG_OPTIONS = {
+  exact: true,
+  short: "ABCEMTdefgjmrt",
+  long: [
+    "pre",
+    "pre-glob",
+    "after-context",
+    "before-context",
+    "context",
+    "encoding",
+    "max-columns",
+    "type-not",
+    "max-depth",
+    "regexp",
+    "file",
+    "glob",
+    "iglob",
+    "threads",
+    "max-count",
+    "replace",
+    "type",
+    "type-add",
+    "type-clear",
+    "color",
+    "colors",
+    "context-separator",
+    "field-context-separator",
+    "field-match-separator",
+    "path-separator",
+    "ignore-file",
+    "max-filesize",
+    "engine",
+    "sort",
+    "sortr",
+  ],
+};
 
 const PYTHON = /^(?:python|pypy)[0-9.]*$/;
 
@@ -2670,6 +2976,88 @@ const OPAQUE_PRODUCERS = new Set([
   "certutil",
 ]);
 
+/**
+ * Programs that never run their arguments as commands, when they start a segment: a verb word
+ * after them is a search pattern, part of a URL or a name (`grep -rn patch src`,
+ * `curl -X PATCH …`), not a command. Wrappers and echoing programs are not listed, so
+ * `sudo grep …` and `echo rm … | sh` are still read in full. What the program itself writes or
+ * runs is still read (`curl -o FILE`, `rg --pre rm`).
+ */
+const INERT_PROGRAMS = new Set([
+  "grep",
+  "egrep",
+  "fgrep",
+  "rg",
+  "ag",
+  "ack",
+  "ls",
+  "cat",
+  "head",
+  "tail",
+  "wc",
+  "stat",
+  "du",
+  "which",
+  "curl",
+  "wget",
+  "http",
+  "https",
+  "jq",
+]);
+const PS_INERT_PROGRAMS = new Set([
+  "invoke-restmethod",
+  "irm",
+  "invoke-webrequest",
+  "iwr",
+  "get-childitem",
+  "gci",
+  "dir",
+  "select-string",
+  "sls",
+  "get-content",
+  "gc",
+  "get-item",
+  "gi",
+  "test-path",
+  "resolve-path",
+]);
+/** Subcommands whose arguments are names or versions (`npm version patch`). */
+const INERT_SUBCOMMANDS = new Map([
+  ["npm", new Set(["version"])],
+  ["pnpm", new Set(["version"])],
+  ["yarn", new Set(["version"])],
+]);
+/**
+ * Git subcommands that never run their arguments (`git push origin fix/patch`); git's own
+ * effects are read by gitEffects whatever the subcommand.
+ */
+const INERT_GIT_SUBCOMMANDS = new Set([
+  "add",
+  "blame",
+  "branch",
+  "checkout",
+  "clone",
+  "commit",
+  "describe",
+  "diff",
+  "fetch",
+  "init",
+  "log",
+  "ls-files",
+  "merge",
+  "pull",
+  "push",
+  "remote",
+  "restore",
+  "rev-parse",
+  "shortlog",
+  "show",
+  "stash",
+  "status",
+  "switch",
+  "tag",
+]);
+
 /** Programs that list the entries of their operands (`ls dir | xargs rm -r`). */
 const LISTING_PRODUCERS = new Set(["ls", "dir"]);
 const PS_LISTING_PRODUCERS = new Set(["ls", "dir", "gci", "get-childitem", "gi", "get-item"]);
@@ -2696,6 +3084,18 @@ function verbName(word) {
   if (word.heredoc || /\s/.test(word.value) || word.value.length > MAX_VERB_CHARS) return null;
   const name = programName(word.value);
   return name === "" ? null : name;
+}
+
+/** Whether the program that starts a segment only takes arguments (see INERT_PROGRAMS). */
+function inertInvocation(args, start, dialect, git) {
+  const name = programName(args[start].value);
+  if (INERT_PROGRAMS.has(name)) return true;
+  if (dialect === "powershell" && PS_INERT_PROGRAMS.has(name)) return true;
+  if (name === "git") return git !== null && INERT_GIT_SUBCOMMANDS.has(git.sub);
+  const subcommands = INERT_SUBCOMMANDS.get(name);
+  if (subcommands === undefined) return false;
+  const sub = args.slice(start + 1).find((word) => !word.value.startsWith("-"));
+  return sub !== undefined && subcommands.has(sub.value);
 }
 
 function verbKind(name, dialect) {
@@ -3013,7 +3413,8 @@ function gitInvocation(args, start, ctx, cwds) {
           baseCwd,
           normaliseToolPath(expandVariables(dir, { ...ctx.vars, cwd: baseCwd }), ctx.platform),
         );
-  let sub = args[k].value;
+  const subWord = args[k];
+  let sub = subWord.value;
   let rest = args.slice(k + 1).map((word) => ({ word, alias: false }));
   const aliasCommands = [];
   const inline = new Map();
@@ -3045,7 +3446,8 @@ function gitInvocation(args, start, ctx, cwds) {
       .map((arg) => arg.word.value)
       .join(" ")}`,
   );
-  return { sub, args: rest, cwd, aliasCommands, match: shown };
+  const aliased = sub !== subWord.value || aliasCommands.length > 0;
+  return { sub, subWord, aliased, args: rest, cwd, aliasCommands, match: shown };
 }
 
 function configEnv(value, ctx) {
@@ -4014,8 +4416,113 @@ function analyseVerb(info, ctx, args, verbIndex, name) {
       }
       return;
     }
+    case "download": {
+      for (const word of downloadWrites(name, args, verbIndex)) target(word, "write");
+      if (dialect === "powershell" && (name === "curl" || name === "wget")) {
+        // Windows PowerShell 5.1 runs Invoke-WebRequest for these names.
+        const named = psParameters(args, verbIndex + 1, PS_CMDLETS.webrequest);
+        for (const word of psValues(named, "outfile")) target(word, "write");
+      }
+      return;
+    }
+    case "download-ps": {
+      const named = psParameters(args, verbIndex + 1, PS_CMDLETS.webrequest);
+      for (const word of psValues(named, "outfile")) target(word, "write");
+      return;
+    }
+    case "search": {
+      // rg --pre PROGRAM runs PROGRAM on every file it searches: `rg --pre rm x .` deletes them.
+      const parsed = parseOptions(args, verbIndex + 1, RG_OPTIONS);
+      const pre = optionValues(parsed, "pre").at(-1);
+      const effectKind = pre === undefined ? null : classifyCommand([pre], 0);
+      if (effectKind === null) return;
+      const patternGiven = hasOption(parsed, "e", "regexp", "f", "file", "files", "type-list");
+      const paths = parsed.operands.slice(patternGiven ? 0 : 1);
+      addEffect(info, {
+        kind: effectKind,
+        role: "found",
+        roots: paths.length > 0 ? paths : [derivedWord(".")],
+        filters: [],
+        complex: false,
+        depth: WALK_MAX_DEPTH,
+        verb,
+        match,
+      });
+      return;
+    }
     default:
   }
+}
+
+/**
+ * The file name a download tool saves a URL under: the last segment of its path, or null when
+ * the path names a directory.
+ *
+ * @param {string} url
+ */
+function urlFileName(url) {
+  const bare = url.replace(/[?#].*$/s, "").replace(/^[A-Za-z][A-Za-z0-9+.-]*:\/\/[^/]*/, "");
+  const name = bare.slice(bare.lastIndexOf("/") + 1);
+  return name === "" || name === "." || name === ".." ? null : name;
+}
+
+/** A file word placed inside a directory option's value (`--output-dir`, `-P`), unless absolute. */
+function inDirectory(dir, word) {
+  if (dir === null || dir.value === "" || /^(?:\/|[A-Za-z]:\/|~)/.test(word.pathValue)) {
+    return word;
+  }
+  return derivedWord(`${dir.value.replace(/[\\/]+$/, "")}/${word.value}`, word);
+}
+
+/** The files curl, wget or HTTPie writes (`-` is standard output). */
+function downloadWrites(name, args, verbIndex) {
+  let writes;
+  if (name === "curl") {
+    const parsed = parseOptions(args, verbIndex + 1, CURL_OPTIONS);
+    const dir = optionValues(parsed, "output-dir").at(-1) ?? null;
+    writes = [
+      ...optionValues(parsed, "o", "output").map((word) => inDirectory(dir, word)),
+      ...optionValues(parsed, ...CURL_FILE_OPTIONS),
+    ];
+    if (hasOption(parsed, "O", "remote-name", "remote-name-all")) {
+      for (const url of [...parsed.operands, ...optionValues(parsed, "url")]) {
+        const file = urlFileName(url.value);
+        if (file !== null) writes.push(inDirectory(dir, derivedWord(file, url)));
+      }
+    }
+  } else if (name === "wget") {
+    // -nc, -nd, -nH, -np, -nv and -nr are single options, not clusters of -n.
+    const noDirectories = args
+      .slice(verbIndex + 1)
+      .some((word) => word.value === "-nd" || word.value === "--no-directories");
+    const words = args.slice(verbIndex + 1).filter((word) => !/^-n[A-Za-z]$/.test(word.value));
+    const parsed = parseOptions(words, 0, WGET_OPTIONS);
+    writes = optionValues(
+      parsed,
+      "O",
+      "output-document",
+      "o",
+      "output-file",
+      "a",
+      "append-output",
+      "save-cookies",
+    );
+    // Without -O, wget saves an existing name as name.1, unless it resumes or refreshes the file
+    // in place (or recurses without directories).
+    const inPlace =
+      hasOption(parsed, "N", "timestamping", "c", "continue") ||
+      (noDirectories && hasOption(parsed, "r", "recursive", "p", "page-requisites"));
+    if (!hasOption(parsed, "O", "output-document") && inPlace) {
+      const dir = optionValues(parsed, "P", "directory-prefix").at(-1) ?? null;
+      for (const url of parsed.operands) {
+        const file = urlFileName(url.value);
+        if (file !== null) writes.push(inDirectory(dir, derivedWord(file, url)));
+      }
+    }
+  } else {
+    writes = optionValues(parseOptions(args, verbIndex + 1, HTTPIE_OPTIONS), "o", "output");
+  }
+  return writes.filter((word) => word.value !== "-");
 }
 
 /** Effects and git invocations of one segment. */
@@ -4028,15 +4535,13 @@ function analyseSegment(ctx, index, parser) {
   // Only the first git word and the first other verb of a segment start a command: later ones
   // are its arguments (`echo git commit -n` is still read as git, `sudo rm` as rm).
   const gitAt = args.findIndex((word) => verbName(word) === "git");
-  if (gitAt !== -1) {
-    const invocation = gitInvocation(args, gitAt, ctx, cwds);
-    if (invocation !== null) {
-      info.gits.push(invocation);
-      for (const text of invocation.aliasCommands) {
-        parser.visitNested(text, "bash", segment.depth + 1, index, segment.soft);
-      }
-      if (!segment.soft) gitEffects(info, ctx, invocation);
+  const invocation = gitAt === -1 ? null : gitInvocation(args, gitAt, ctx, cwds);
+  if (invocation !== null) {
+    info.gits.push(invocation);
+    for (const text of invocation.aliasCommands) {
+      parser.visitNested(text, "bash", segment.depth + 1, index, segment.soft);
     }
+    if (!segment.soft) gitEffects(info, ctx, invocation);
   }
   if (segment.soft) return info;
   for (const word of prep.redirects) {
@@ -4048,6 +4553,15 @@ function analyseSegment(ctx, index, parser) {
       verb: ">",
       match: snippet(renderSegment(segment.tokens).text),
     });
+  }
+  const first = args.findIndex((word) => !isAssignment(word.value));
+  if (
+    first !== -1 &&
+    inertInvocation(args, first, segment.dialect, gitAt === first ? invocation : null)
+  ) {
+    const name = verbName(args[first]);
+    if (name !== null && name !== "git") analyseVerb(info, ctx, args, first, name);
+    return info;
   }
   for (let i = 0; i < args.length; i += 1) {
     const name = verbName(args[i]);
@@ -4400,6 +4914,400 @@ function contentEvidence(rule, effect, target, ctx) {
 // ---------------------------------------------------------------------------------------------
 // Commands
 
+// ---------------------------------------------------------------------------------------------
+// What the command patterns read
+
+/**
+ * Programs that only read files or print text. A segment one of them starts runs nothing and
+ * changes nothing, provided the program is named bare (not a project script such as `./cat`),
+ * the segment writes no file (no `>` redirection other than to the null device) and it pipes
+ * only into another such segment. The command patterns skip its words (`grep -rn -- --no-verify
+ * docs`, `cat fingerprint.mjs`, `echo "$CLAUDE_PLUGIN_DATA"`); its `$(…)` substitutions run, so
+ * they are read as commands of their own.
+ */
+const READ_ONLY_PROGRAMS = new Set([
+  "basename",
+  "cat",
+  "cmp",
+  "column",
+  "cut",
+  "df",
+  "diff",
+  "dirname",
+  "du",
+  "echo",
+  "egrep",
+  "false",
+  "fgrep",
+  "grep",
+  "head",
+  "jq",
+  "ls",
+  "nl",
+  "printenv",
+  "printf",
+  "pwd",
+  "readlink",
+  "realpath",
+  "rg",
+  "stat",
+  "tail",
+  "test",
+  "true",
+  "type",
+  "wc",
+  "which",
+  "[",
+]);
+const PS_READ_ONLY_PROGRAMS = new Set([
+  "cat",
+  "dir",
+  "echo",
+  "gc",
+  "gci",
+  "get-childitem",
+  "get-content",
+  "get-item",
+  "get-location",
+  "gi",
+  "ls",
+  "measure",
+  "measure-object",
+  "pwd",
+  "resolve-path",
+  "select-string",
+  "sls",
+  "test-path",
+  "type",
+  "write-host",
+  "write-output",
+]);
+
+/** Options that make a read-only program run a command (`rg --pre`), or set a variable. */
+const READ_ONLY_EXEC_OPTION = /^(?:--pre(?:=|$)|-v$)/;
+
+/** Redirection targets that write no file. */
+const NULL_DEVICES = new Set(["/dev/null", "$null", "nul"]);
+
+/**
+ * Commands that can change what a program name runs: a function, an alias, a loaded builtin, a
+ * sourced file, or a variable such as PATH. While a command holds one, no segment is read-only.
+ */
+const REDEFINING_BASH = new Set([
+  ".",
+  "alias",
+  "declare",
+  "enable",
+  "export",
+  "function",
+  "hash",
+  "mapfile",
+  "read",
+  "readarray",
+  "readonly",
+  "shopt",
+  "source",
+  "typeset",
+]);
+const REDEFINING_POWERSHELL = new Set([
+  ".",
+  "filter",
+  "function",
+  "import-module",
+  "ipmo",
+  "nal",
+  "new-alias",
+  "new-item",
+  "ni",
+  "sal",
+  "set-alias",
+  "set-item",
+  "si",
+]);
+/** A Bash function definition (`cat() {`) or a PowerShell PATH assignment. */
+const DEFINES_FUNCTION = /[\w.:-]\s*\(\s*\)/;
+const PS_PATH_VARIABLE = /\$env:path\b/i;
+const PATH_ASSIGNMENT = /^(?:PATH|BASH_ENV|ENV|BASH_FUNC_[\w%]*)\+?=/;
+/**
+ * PowerShell runs a `(…)`, `@(…)` or `&` argument as a command, and the lexer reads its words as
+ * words of the segment: a PowerShell command holding one has no read-only segment.
+ */
+const PS_GROUPING = /(?<!\$)\(|[{}&]/;
+
+/** Whether a word may become several words, or none: an unquoted expansion, glob or brace. */
+function mayExpand(word) {
+  return word.expands === true || word.glob || word.brace;
+}
+
+/** Whether a segment can change what a program name runs (see {@link REDEFINING_BASH}). */
+function redefines(segment) {
+  const words = segment.tokens.filter((token) => token.kind === "word" && !token.heredoc);
+  if (words.some((word) => PATH_ASSIGNMENT.test(word.value))) return true;
+  const command = words.find((word) => !isAssignment(word.value));
+  if (command === undefined) return false;
+  const name = command.value.toLowerCase();
+  const set = segment.dialect === "powershell" ? REDEFINING_POWERSHELL : REDEFINING_BASH;
+  if (set.has(name)) return true;
+  return name === "printf" && words.some((word) => word.value === "-v");
+}
+
+/** Git subcommands whose `-m`/`--message` value is a message. */
+const GIT_MESSAGE_SUBCOMMANDS = new Set(["commit", "tag", "merge", "stash", "notes"]);
+/** Git subcommands that search history; their `--grep`, `--author`, `-S` and `-G` take patterns. */
+const GIT_SEARCH_SUBCOMMANDS = new Set([
+  "log",
+  "show",
+  "shortlog",
+  "rev-list",
+  "whatchanged",
+  "reflog",
+]);
+const GIT_SEARCH_LONG = new Set(["--grep", "--author", "--committer", "--grep-reflog"]);
+const GIT_CONFIG_WRITE =
+  /^(?:--(?:add|replace-all|unset|unset-all|rename-section|remove-section|edit)(?:=|$)|-e$|set$|unset$|rename-section$|remove-section$|edit$)/;
+const GIT_CONFIG_READ =
+  /^(?:--(?:get|get-all|get-regexp|get-urlmatch|get-color|get-colorbool|list)(?:=|$)|-l$)/;
+const GIT_CONFIG_VALUE_OPTIONS = new Set([
+  "--file",
+  "-f",
+  "--blob",
+  "--type",
+  "--default",
+  "--comment",
+  "--value",
+  "--url",
+]);
+/** gh subcommands whose `--title`, `--body` and `--notes` values are text. */
+const GH_TEXT_COMMANDS = new Set(["pr", "issue", "release"]);
+const GH_TEXT_OPTIONS = new Set(["--title", "-t", "--body", "-b", "--notes", "-n"]);
+
+/**
+ * The words of a git invocation that are text, never options or commands: commit, tag, merge,
+ * stash and notes messages (`-F -` reads one from a here-document), history search patterns,
+ * `git grep` patterns and paths, the names a read-only `git config` looks up, and
+ * `sparse-checkout` before `list`. Words are read by position, so an invocation expanded from an
+ * alias, or holding a word that may expand into several, has none.
+ *
+ * @param {ReturnType<typeof gitInvocation>} invocation
+ * @param {ReturnType<typeof prepareSegment>} prep
+ * @returns {Set<ShellWord>}
+ */
+function gitDataWords(invocation, prep) {
+  const data = new Set();
+  if (invocation === null || invocation.aliased) return data;
+  const words = invocation.args.map((arg) => arg.word);
+  if (words.some(mayExpand)) return data;
+  const { sub } = invocation;
+  const valueOf = (k) => {
+    if (k + 1 < words.length) data.add(words[k + 1]);
+    return k + 1;
+  };
+  if (GIT_MESSAGE_SUBCOMMANDS.has(sub)) {
+    let stdin = false;
+    for (let k = 0; k < words.length; k += 1) {
+      const value = words[k].value;
+      if (value === "--") break;
+      if (value === "-m" || value === "--message") k = valueOf(k);
+      else if (value.startsWith("--message=") || /^-m./s.test(value)) data.add(words[k]);
+      else if (sub === "commit" && /^-[A-Za-z]+m$/.test(value) && !/[FCctSu]/.test(value)) {
+        k = valueOf(k);
+      } else if (value === "-F" || value === "--file") {
+        stdin = stdin || words[k + 1]?.value === "-";
+        k += 1;
+      } else if (value === "--file=-") stdin = true;
+    }
+    if (stdin) for (const word of [...prep.heredocs, ...prep.hereStrings]) data.add(word);
+  } else if (GIT_SEARCH_SUBCOMMANDS.has(sub)) {
+    for (let k = 0; k < words.length; k += 1) {
+      const value = words[k].value;
+      if (value === "--") break;
+      if (GIT_SEARCH_LONG.has(value) || value === "-S" || value === "-G") k = valueOf(k);
+      else if (/^--(?:grep|author|committer|grep-reflog)=/.test(value) || /^-[SG]./s.test(value)) {
+        data.add(words[k]);
+      }
+    }
+  } else if (sub === "grep") {
+    for (const word of words) {
+      if (!/^(?:-O|--open-files-in-pager)/.test(word.value)) data.add(word);
+    }
+  } else if (sub === "config") {
+    const operands = [];
+    let read = false;
+    let write = false;
+    for (let k = 0; k < words.length; k += 1) {
+      const value = words[k].value;
+      if (GIT_CONFIG_WRITE.test(value) && (value.startsWith("-") || operands.length === 0)) {
+        write = true;
+      } else if (GIT_CONFIG_READ.test(value)) read = true;
+      else if (GIT_CONFIG_VALUE_OPTIONS.has(value)) k += 1;
+      else if (!value.startsWith("-")) operands.push(words[k]);
+    }
+    if (operands[0]?.value === "get" || operands[0]?.value === "list") read = true;
+    if (!write && (read || operands.length === 1)) for (const word of operands) data.add(word);
+  } else if (sub === "sparse-checkout") {
+    const action = words.find((word) => !word.value.startsWith("-"));
+    if (action?.value === "list" || action?.value === "check-rules") data.add(invocation.subWord);
+  }
+  return data;
+}
+
+/**
+ * What the command patterns read: the command without the segments that cannot run or change
+ * anything and without the words that are text, as both raw text (those words blanked where the
+ * lexer placed them, so a form the lexer misreads is still matched) and normalised text.
+ *
+ * - A read-only segment (see {@link READ_ONLY_PROGRAMS}) is skipped, unless the command can change
+ *   what a program name runs ({@link REDEFINING_BASH}).
+ * - Text words ({@link gitDataWords}, and `gh pr|issue|release` titles, bodies and notes) are
+ *   skipped.
+ * - A quoted word read as a possible command is skipped when the word it came from is skipped,
+ *   and so is everything nested in it.
+ *
+ * @param {InspectionContext & Record<string, any>} ctx
+ * @returns {{ raw: string, text: string, skips: (index: number) => boolean, excludes: (index: number, word: ShellWord) => boolean }}
+ */
+function patternView(ctx) {
+  const { segments, analyses, raw } = ctx;
+  const powershell = segments.some((segment) => segment.dialect === "powershell");
+  const trustNames =
+    !DEFINES_FUNCTION.test(raw) &&
+    !(powershell && PS_PATH_VARIABLE.test(raw)) &&
+    !segments.some((segment) => !segment.soft && redefines(segment));
+  const psGrouping = powershell && PS_GROUPING.test(raw);
+  const readOnlyMemo = new Map();
+  const readOnly = (index) => {
+    if (readOnlyMemo.has(index)) return readOnlyMemo.get(index);
+    readOnlyMemo.set(index, false);
+    const segment = segments[index];
+    const info = analyses[index];
+    let result = false;
+    if (trustNames && info) {
+      const { args, redirects } = info.prep;
+      const word = args[0] ?? null;
+      const programs =
+        segment.dialect === "powershell" ? PS_READ_ONLY_PROGRAMS : READ_ONLY_PROGRAMS;
+      result =
+        word !== null &&
+        !(segment.dialect === "powershell" && psGrouping) &&
+        !word.heredoc &&
+        !/[\\/]/.test(word.value) &&
+        programs.has(word.value.toLowerCase()) &&
+        !args.slice(1).some((arg) => READ_ONLY_EXEC_OPTION.test(arg.value)) &&
+        redirects.every((target) => NULL_DEVICES.has(target.value.toLowerCase())) &&
+        segment.tokens.every(
+          (token, k) =>
+            token.kind !== "op" ||
+            !token.value.includes(">") ||
+            token.value === ">&" ||
+            segment.tokens[k + 1]?.kind === "word",
+        );
+      if (result && (segment.sep === "|" || segment.sep === "|&")) {
+        const next = segments.findIndex((other, j) => j > index && other.group === segment.group);
+        result = next !== -1 && readOnly(next);
+      }
+    }
+    readOnlyMemo.set(index, result);
+    return result;
+  };
+
+  const skipped = new Array(segments.length).fill(false);
+  const data = new Array(segments.length).fill(null);
+  let any = false;
+  for (let index = 0; index < segments.length; index += 1) {
+    const segment = segments[index];
+    if (segment.group === -1) continue;
+    const parent = segment.parent;
+    const fromSkipped =
+      parent >= 0 &&
+      (skipped[parent] ||
+        (segment.soft &&
+          segment.origin !== null &&
+          (() => {
+            const word = wordsOf(segments[parent].tokens)[segment.origin];
+            return word !== undefined && data[parent]?.has(word) === true;
+          })()));
+    // A soft segment is text; one read from a skipped word or segment is never run.
+    if (fromSkipped && (segment.soft || skipped[parent] === "text")) {
+      skipped[index] = "text";
+    } else if (readOnly(index)) {
+      skipped[index] = "read";
+    }
+    if (skipped[index]) {
+      any = true;
+      continue;
+    }
+    const info = analyses[index];
+    if (!info) continue;
+    const words = new Set();
+    const args = info.prep.args;
+    const first = args.findIndex((word) => !isAssignment(word.value));
+    const name = first === -1 || /[\\/]/.test(args[first].value) ? null : verbName(args[first]);
+    if (name === "git" && info.gits[0]) {
+      for (const word of gitDataWords(info.gits[0], info.prep)) words.add(word);
+    } else if (
+      name === "gh" &&
+      GH_TEXT_COMMANDS.has(args[first + 1]?.value) &&
+      !args.slice(first + 1).some(mayExpand)
+    ) {
+      for (let k = first + 2; k < args.length; k += 1) {
+        if (GH_TEXT_OPTIONS.has(args[k].value) && k + 1 < args.length) {
+          words.add(args[k + 1]);
+          k += 1;
+        } else if (/^--(?:title|body|notes)=/.test(args[k].value)) words.add(args[k]);
+      }
+    }
+    if (words.size > 0) {
+      data[index] = words;
+      any = true;
+    }
+  }
+  // A soft segment read from a skipped segment's word is text too (`echo "git commit -n"`).
+  for (let index = 0; index < segments.length; index += 1) {
+    const segment = segments[index];
+    if (segment.group === -1 || skipped[index] || !segment.soft || segment.parent < 0) continue;
+    if (skipped[segment.parent] === "read" && segment.origin !== null) skipped[index] = "text";
+  }
+
+  const skips = (index) => skipped[index] !== false;
+  const excludes = (index, word) => skips(index) || data[index]?.has(word) === true;
+  if (!any) return { raw, text: ctx.whole(), skips, excludes };
+
+  // Raw text: blank the skipped words the lexer placed, then restore every word still read, so
+  // a substitution inside a blanked message is read again.
+  // UTF-16 units, as the lexer's offsets count them.
+  const chars = raw.split("");
+  const spanOf = (segment, word) =>
+    segment.base !== null && typeof word.start === "number" && typeof word.end === "number"
+      ? [segment.base + word.start, Math.min(segment.base + word.end, chars.length)]
+      : null;
+  const pass = (blank) => {
+    for (let index = 0; index < segments.length; index += 1) {
+      const segment = segments[index];
+      if (segment.group === -1) continue;
+      for (const token of segment.tokens) {
+        if (token.kind !== "word" || excludes(index, token) !== blank) continue;
+        const span = spanOf(segment, token);
+        if (span === null) continue;
+        for (let k = span[0]; k < span[1]; k += 1) {
+          chars[k] = blank ? (raw[k] === "\n" ? "\n" : " ") : raw[k];
+        }
+      }
+    }
+  };
+  pass(true);
+  pass(false);
+  const text = segments
+    .map((segment, index) => {
+      if (segment.group === -1 || skips(index)) return ` ${segment.sep || ";"}`;
+      const kept = segment.tokens.filter(
+        (token) => token.kind !== "word" || !excludes(index, token),
+      );
+      return `${renderSegment(kept).text} ${segment.sep || ";"}`;
+    })
+    .join(" ");
+  return { raw: chars.join(""), text, skips, excludes };
+}
+
 /**
  * Inspects a `Bash` or `PowerShell` command.
  *
@@ -4440,10 +5348,11 @@ export function inspectCommand({
   const deadline = createDeadline(budgetMs);
   resetPathCaches();
   const parser = createParser({ deadline });
-  parser.visit(command, dialect, 0, -1, false);
+  parser.visit(command, dialect, 0, -1, false, 0);
   const segments = parser.flat;
   const api = pathApi(platform);
   let wholeText = null;
+  let patternText = null;
   /** @type {InspectionContext & Record<string, any>} */
   const ctx = {
     protection,
@@ -4462,6 +5371,10 @@ export function inspectCommand({
     whole: () => {
       if (wholeText === null) wholeText = renderCommand(segments.filter((s) => s.group !== -1));
       return wholeText;
+    },
+    view: () => {
+      if (patternText === null) patternText = patternView(ctx);
+      return patternText;
     },
   };
   const scopeCwd = new Map([[-1, cwd]]);
@@ -4508,18 +5421,23 @@ export function inspectCommand({
 }
 
 function patternMatch(rule, ctx) {
+  const view = ctx.view();
   if (rule.pattern !== null) {
-    const raw = rule.pattern.exec(ctx.raw);
-    const match = raw ?? rule.pattern.exec(ctx.whole());
+    const exec = (text) =>
+      rule.setting === null ? rule.pattern.exec(text) : limitedExec(rule, text);
+    const raw = exec(view.raw);
+    const match = raw ?? exec(view.text);
     // A pattern made of lookaheads matches no text; the command itself is shown then.
     if (match !== null) return { path: null, match: match[0] || ctx.raw };
   }
   if (rule.words !== null) {
-    for (const segment of ctx.segments) {
-      if (segment.group === -1) continue;
+    for (let index = 0; index < ctx.segments.length; index += 1) {
+      const segment = ctx.segments[index];
+      if (segment.group === -1 || view.skips(index)) continue;
       const matched = [];
       for (const token of segment.tokens) {
         if (token.kind !== "word" || token.heredoc || token.value.length > MAX_PATH_CHARS) continue;
+        if (view.excludes(index, token)) continue;
         if (rule.words[matched.length].test(token.value)) {
           matched.push(token.value);
           if (matched.length === rule.words.length) return { path: null, match: matched.join(" ") };
@@ -4528,6 +5446,40 @@ function patternMatch(rule, ctx) {
     }
   }
   return null;
+}
+
+/** The node:vm context the project's patterns run in, made on first use. */
+let patternSandbox = null;
+
+/**
+ * `rule.pattern.exec(text)` within {@link PROJECT_PATTERN_TIMEOUT_MS}.
+ *
+ * @param {{ pattern: RegExp, setting: string }} rule
+ * @param {string} text
+ * @returns {RegExpExecArray | null}
+ * @throws {ProtectionIncomplete} When the pattern runs past the limit.
+ */
+function limitedExec(rule, text) {
+  patternSandbox ??= {
+    context: vm.createContext({ pattern: null, text: "" }),
+    script: new vm.Script("pattern.exec(text)"),
+  };
+  const { context, script } = patternSandbox;
+  context.pattern = rule.pattern;
+  context.text = text;
+  try {
+    return script.runInContext(context, { timeout: PROJECT_PATTERN_TIMEOUT_MS });
+  } catch (error) {
+    if (error?.code !== "ERR_SCRIPT_EXECUTION_TIMEOUT") throw error;
+    throw new ProtectionIncomplete(
+      `${rule.setting} ran past its ${PROJECT_PATTERN_TIMEOUT_MS} ms limit on this command`,
+      `Simplify ${rule.setting} in .cross-stack/standard.json: nested repetition such as ` +
+        "(a+)+ can take exponentially long.",
+    );
+  } finally {
+    context.pattern = null;
+    context.text = "";
+  }
 }
 
 function matcherMatch(rule, analyses, ctx) {

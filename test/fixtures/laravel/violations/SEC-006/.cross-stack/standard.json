@@ -1,0 +1,13 @@
+{
+  "version": "0.0.0",
+  "tracks": ["laravel"],
+  "rules": {
+    "SEC-005": {
+      "publicRoutes": [
+        "POST api/v1/login",
+        "POST api/v1/password/forgot",
+        "POST api/v1/webhooks/payments"
+      ]
+    }
+  }
+}

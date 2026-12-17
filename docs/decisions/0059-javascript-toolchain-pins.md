@@ -1,5 +1,6 @@
 ---
 status: accepted
+gates: planned
 date: 2026-09-25
 decision-makers: Qusai Abdullah
 ---
@@ -71,6 +72,10 @@ Chosen option: "Pin to what the framework configs and typed linting support toda
 - Bad, because Next.js projects need an `@types/node` bump to use Vitest 5.
 
 ### Confirmation
+
+> **Gates: planned.** The rules this record governs stay REVIEW until their gates ship. A FORCED
+> or GUARDED label below is the level a rule reaches when its gate ships with its fixtures
+> ([0004](0004-fail-then-pass.md)).
 
 - The kit's pin checks, run by `doctor --ci` in each track's `check` chain, compare the resolved
   `eslint`, `typescript` and `@types/node` versions and the `engines` field with these pins. FORCED,

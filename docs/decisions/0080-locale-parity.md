@@ -1,5 +1,6 @@
 ---
 status: accepted
+gates: planned
 date: 2026-09-25
 decision-makers: Qusai Abdullah
 ---
@@ -69,6 +70,10 @@ locale data rather than a hand-kept table.
 - Bad, because keys built at run time cannot be checked for existence.
 
 ### Confirmation
+
+> **Gates: planned.** The rules this record governs stay REVIEW until their gates ship. A FORCED
+> or GUARDED label below is the level a rule reaches when its gate ships with its fixtures
+> ([0004](0004-fail-then-pass.md)).
 
 - The checker runs in each track's `check` chain. Violation fixtures cover a missing key, an empty
   string, an untranslated copy, a placeholder mismatch in each syntax and a plural-category

@@ -4,10 +4,12 @@ Arabic and other right-to-left languages are a first-class part of the Standard,
 afterthought. This page explains the `i18n` module, what it requires on each track, and exactly
 what is enforced today.
 
-> **Status in 0.1.0.** None of the rules on this page is enforced by a gate yet. All are REVIEW:
-> Claude follows them through the skill and `/cross-stack-standard:audit` reports them. Of the 43
-> rules in the `i18n` module, 13 target FORCED, 24 target GUARDED and 6 stay REVIEW by design. The
-> Target column below shows where each rule is headed; the [roadmap](../ROADMAP.md) shows when.
+> **Status.** One rule on this page has a gate: I18N-009, no locale plumbing while the module is
+> off, is GUARDED by a Pest test in the Laravel kit, which `adopt` installs into a Laravel app.
+> The others are REVIEW: Claude follows them through the skill and
+> `/cross-stack-standard:audit` reports them. Of the 43 rules in the `i18n` module, 13 target
+> FORCED, 24 target GUARDED and 6 stay REVIEW by design. The Target column below shows where each
+> rule is headed; the [roadmap](../ROADMAP.md) shows when.
 
 ## Turning it on
 
@@ -147,7 +149,7 @@ validation errors correctly.
 - **On-device RTL flows** with Maestro, to prove the mobile direction switch on a device
   ([ADR 0101](decisions/0101-maestro-on-device-flows.md)).
 
-## What you can do in 0.1.0
+## What you can do before the gates ship
 
 1. Declare `locales` in the manifest, so the skill scopes these rules to your project.
 2. Ask Claude for localized work as usual; the skill makes it cite the rule IDs above.

@@ -4,15 +4,15 @@
 
 Rules for the Laravel track: a JSON API with its architecture, validation, authorization, persistence and tests.
 
-151 rules: 0 FORCED, 0 GUARDED, 151 REVIEW; 132 awaiting promotion to a gated level. Target levels: 48 FORCED, 84 GUARDED, 19 REVIEW. Back to the [rule index](README.md).
+151 rules: 2 FORCED, 15 GUARDED, 134 REVIEW; 115 awaiting promotion to a gated level. Target levels: 44 FORCED, 88 GUARDED, 19 REVIEW. Back to the [rule index](README.md).
 
 | ID | Title | Tier | Enforcement | Target |
 | --- | --- | --- | --- | --- |
-| [BE-001](#be-001) | Declare strict_types=1 in every namespaced PHP file | 1 | REVIEW | FORCED |
-| [BE-002](#be-002) | Format PHP with Pint against a committed configuration that names its preset | 1 | REVIEW | FORCED |
-| [BE-003](#be-003) | Pass Larastan at the project's level, with every parameter, return and property typed | 1 | REVIEW | FORCED |
-| [BE-004](#be-004) | Keep the effective Larastan level, analysed paths and unmatched-ignore reporting at the floor | 1 | REVIEW | GUARDED |
-| [BE-005](#be-005) | Never let the PHPStan baseline grow | 1 | REVIEW | GUARDED |
+| [BE-001](#be-001) | Declare strict_types=1 in every namespaced PHP file | 1 | FORCED | FORCED |
+| [BE-002](#be-002) | Format PHP with Pint against a committed configuration that names its preset | 1 | GUARDED | GUARDED |
+| [BE-003](#be-003) | Pass Larastan at the project's level, with every parameter, return and property typed | 1 | GUARDED | GUARDED |
+| [BE-004](#be-004) | Keep the effective Larastan level, analysed paths and unmatched-ignore reporting at the floor | 1 | GUARDED | GUARDED |
+| [BE-005](#be-005) | Never let the PHPStan baseline grow | 1 | GUARDED | GUARDED |
 | [BE-006](#be-006) | Never lower the PHPStan level, and raise it by the recorded due date | 2 | REVIEW | GUARDED |
 | [BE-007](#be-007) | Pass the Pest php preset: no debug, diagnostic or raw output calls such as var_dump, dump or echo | 2 | REVIEW | GUARDED |
 | [BE-008](#be-008) | Leave no untracked TODO, FIXME, HACK or XXX marker: each one carries a ticket reference | 2 | REVIEW | GUARDED |
@@ -105,7 +105,7 @@ Rules for the Laravel track: a JSON API with its architecture, validation, autho
 | [BE-095](#be-095) | Poll for live surfaces; add server broadcasting packages only with a recorded decision | 2 | REVIEW | GUARDED |
 | [BE-096](#be-096) | Record audit events only through the audit-trail mechanism declared in the stack table | 2 | REVIEW | REVIEW |
 | [BE-097](#be-097) | Name regression tests after the invariant they protect | 2 | REVIEW | REVIEW |
-| [BE-098](#be-098) | Write every inline PHPStan suppression as @phpstan-ignore with an identifier and a reason | 1 | REVIEW | FORCED |
+| [BE-098](#be-098) | Write every inline PHPStan suppression as @phpstan-ignore with an identifier and a reason | 1 | FORCED | FORCED |
 | [BE-099](#be-099) | Export the OpenAPI document with scramble:export --fail-on-unknown on every CI run | 1 | REVIEW | GUARDED |
 | [BE-100](#be-100) | Strip server-owned fields from body, query and JSON input, nested keys included | 1 | REVIEW | GUARDED |
 | [BE-101](#be-101) | Stamp the tenant on create from the acting user, else the pinned context; refuse neither | 1 | REVIEW | GUARDED |
@@ -114,21 +114,21 @@ Rules for the Laravel track: a JSON API with its architecture, validation, autho
 | [BE-104](#be-104) | Apply tenant feature gates to every tenant user, admins included; exempt only the platform bypass | 2 | REVIEW | GUARDED |
 | [BE-105](#be-105) | Let the authenticated user's tenant take precedence over a pinned tenant context | 2 | REVIEW | GUARDED |
 | [BE-106](#be-106) | Reference tenants with restrict-on-delete foreign keys and non-nullable business tenant columns | 2 | REVIEW | FORCED |
-| [BE-107](#be-107) | Fail the test run on incomplete and risky tests | 1 | REVIEW | GUARDED |
-| [SEC-001](#sec-001) | Call no insecure PHP functions such as eval, exec, md5, sha1, unserialize or rand | 1 | REVIEW | GUARDED |
-| [SEC-002](#sec-002) | Map GET and HEAD routes only to index, show or allowlisted read actions | 1 | REVIEW | GUARDED |
-| [SEC-003](#sec-003) | Declare authorize() in every FormRequest and never return a constant true from it | 1 | REVIEW | FORCED |
-| [SEC-004](#sec-004) | Resolve every non-public route to an existing policy ability, and allowlist public routes | 1 | REVIEW | GUARDED |
-| [SEC-005](#sec-005) | Require authentication on every non-public API route | 1 | REVIEW | FORCED |
-| [SEC-006](#sec-006) | Rate-limit every unauthenticated API route with a bounded limiter | 1 | REVIEW | GUARDED |
+| [BE-107](#be-107) | Fail the test run on incomplete and risky tests | 1 | GUARDED | GUARDED |
+| [SEC-001](#sec-001) | Call no insecure PHP functions such as eval, exec, md5, sha1, unserialize or rand | 1 | GUARDED | GUARDED |
+| [SEC-002](#sec-002) | Map GET and HEAD routes only to index, show, web create or edit, or allowlisted read actions | 1 | GUARDED | GUARDED |
+| [SEC-003](#sec-003) | Declare authorize() in every FormRequest and never return a constant true from it | 1 | GUARDED | GUARDED |
+| [SEC-004](#sec-004) | Resolve every non-public API route to a policy ability that its model's policy defines | 1 | GUARDED | GUARDED |
+| [SEC-005](#sec-005) | Require authentication on every non-public API route | 1 | GUARDED | GUARDED |
+| [SEC-006](#sec-006) | Rate-limit every unauthenticated API route with a bounded limiter | 1 | GUARDED | GUARDED |
 | [SEC-007](#sec-007) | Rate-limit every mutating authenticated API route with a bounded limiter | 2 | REVIEW | GUARDED |
 | [SEC-008](#sec-008) | Cap attempts per minute on the login, password change and password reset routes | 2 | REVIEW | GUARDED |
 | [SEC-009](#sec-009) | Return the access token at the documented response path from the token login route | 2 | REVIEW | FORCED |
 | [SEC-010](#sec-010) | Revoke the current access token on logout | 1 | REVIEW | FORCED |
 | [SEC-011](#sec-011) | Give access tokens a finite expiration at or below the configured bound | 1 | REVIEW | FORCED |
-| [SEC-012](#sec-012) | Expose no exception message, class or trace in error responses when debug is off | 1 | REVIEW | GUARDED |
-| [SEC-013](#sec-013) | Persist only validated input in write actions, never raw request input | 1 | REVIEW | GUARDED |
-| [SEC-014](#sec-014) | Pair a key-only guarded model with the strip middleware, creating hook and validated writes | 1 | REVIEW | GUARDED |
+| [SEC-012](#sec-012) | Expose no exception message, class or trace in error responses when debug is off | 1 | GUARDED | GUARDED |
+| [SEC-013](#sec-013) | Persist only validated input in write actions, never raw request input | 1 | GUARDED | GUARDED |
+| [SEC-014](#sec-014) | Pair a key-only guarded model with the strip middleware, creating hook and validated writes | 1 | GUARDED | GUARDED |
 | [SEC-015](#sec-015) | Apply the tenant scope to every model whose table has the tenant column, with no exceptions | 1 | REVIEW | FORCED |
 | [SEC-016](#sec-016) | Give every table the tenant column unless it is a declared global table | 1 | REVIEW | FORCED |
 | [SEC-017](#sec-017) | Scope every model with a sub-tenant column by the sub-tenant trait or a dated allowlist entry | 1 | REVIEW | FORCED |
@@ -154,7 +154,7 @@ Rules for the Laravel track: a JSON API with its architecture, validation, autho
 | [I18N-006](#i18n-006) | Keep server lang files in parity across the configured locales | 1 | REVIEW | FORCED |
 | [I18N-007](#i18n-007) | Define every statically referenced server translation key in every configured locale | 1 | REVIEW | GUARDED |
 | [I18N-008](#i18n-008) | Translate the attribute name of every validated field in every configured locale | 2 | REVIEW | GUARDED |
-| [I18N-009](#i18n-009) | Leave no server locale plumbing behind while the i18n module is off | 1 | REVIEW | GUARDED |
+| [I18N-009](#i18n-009) | Leave no server locale plumbing behind while the i18n module is off | 1 | GUARDED | GUARDED |
 | [I18N-011](#i18n-011) | Store each model's multilingual content with one declared strategy, never a mix | 2 | REVIEW | REVIEW |
 | [I18N-043](#i18n-043) | Answer in the requested configured locale, falling back to the default for an unlisted one | 2 | REVIEW | GUARDED |
 | [CI-001](#ci-001) | Run format, analysis, tests with the coverage floor and baseline growth in the Laravel chain | 1 | REVIEW | GUARDED |
@@ -164,34 +164,34 @@ Rules for the Laravel track: a JSON API with its architecture, validation, autho
 
 **Declare strict_types=1 in every namespaced PHP file.**
 
-Every file in the application and database namespaces declares strict_types=1, checked by a Pest architecture test, and Pint's declare_strict_types fixer adds the declaration to route and config files as well.
+A Pest test reads every namespaced PHP file that Pint formats by default with PHP's tokenizer, files of functions and classes Composer cannot load included, and fails on one that does not declare strict_types=1 as PHP reads it; Pint's declare_strict_types fixer adds the declaration.
 
 | Property | Value |
 | --- | --- |
-| Enforcement | REVIEW |
+| Enforcement | FORCED |
 | Target enforcement | FORCED |
-| Gate | planned — pest: `[BE-001] every namespaced PHP file declares strict types` |
+| Gate | pest: `[BE-001] every namespaced PHP file declares strict types` |
 | Tier | 1 — invariant 7: The project is declared and green |
 | Module | core |
 | Profiles | n/a |
 | Enabled by default | yes |
-| Configurable | `rules.BE-001.namespaces` (planned) |
+| Configurable | — |
 | Decision | [ADR 0089](../decisions/0089-formatter-config-and-strict-types.md) |
 | Since | 0.1.0 |
-| Violation fixture | planned — `test/fixtures/laravel/violations/BE-001/` |
-| Adoption | Allowlist: brownfield files get dated ->ignoring() entries that only shrink and the Pint fixer runs on changed files, never a mass rewrite, because strict types turn scalar coercion into type errors. |
+| Violation fixture | `test/fixtures/laravel/violations/BE-001/` |
+| Adoption | Allowlist: a brownfield file that keeps loose typing gets a dated entry with its path in .cross-stack/allowlists/BE-001.json and leaves the list once it is converted and its tests pass; Pint's declare_strict_types fixer is switched on when the list is empty, because before that it would rewrite every file at once, and strict types turn scalar coercion into type errors. |
 
 ## BE-002
 
 **Format PHP with Pint against a committed configuration that names its preset.**
 
-A committed pint.json names the laravel preset plus individually justified rules, pint --test runs as its own check step, and the edit hook and pre-commit format changed files automatically.
+The Laravel workflow's format step runs composer lint, pint --test with the committed pint.json (the laravel preset plus individually justified rules), as its own CI step; the kit's composer check runs it too, and the edit hook formats each PHP file Claude changes.
 
 | Property | Value |
 | --- | --- |
-| Enforcement | REVIEW |
-| Target enforcement | FORCED |
-| Gate | planned — ci: `format` / `laravel-quality` |
+| Enforcement | GUARDED |
+| Target enforcement | GUARDED |
+| Gate | ci: `format` / `laravel-quality` |
 | Tier | 1 — invariant 7: The project is declared and green |
 | Module | core |
 | Profiles | n/a |
@@ -199,20 +199,25 @@ A committed pint.json names the laravel preset plus individually justified rules
 | Configurable | — |
 | Decision | [ADR 0089](../decisions/0089-formatter-config-and-strict-types.md) |
 | Since | 0.1.0 |
-| Violation fixture | planned — `test/fixtures/laravel/violations/BE-002/` |
+| Violation fixture | `test/fixtures/laravel/violations/BE-002/` |
 | Adoption | Nothing needed: adopt runs Pint once over the project and commits the result before the check is enabled. |
+
+Known evasions:
+
+- exclude, notPath or notName settings in pint.json, which leave files out of the run
+- a preset other than laravel, or a rule of the preset turned off, in pint.json
 
 ## BE-003
 
 **Pass Larastan at the project's level, with every parameter, return and property typed.**
 
-phpstan analyse with the Larastan extension passes at the project's level (8 for greenfield projects, at least 6 for brownfield ones), so a missing type fails the run and existing errors live only in the shrink-only baseline.
+The Laravel workflow's analyse step runs composer analyse, PHPStan with Larastan at the level phpstan.neon.dist sets (held at the floor by BE-004), as its own CI step, so a missing type fails the run; existing errors live only in the shrink-only baseline (BE-005).
 
 | Property | Value |
 | --- | --- |
-| Enforcement | REVIEW |
-| Target enforcement | FORCED |
-| Gate | planned — ci: `analyse` / `laravel-quality` |
+| Enforcement | GUARDED |
+| Target enforcement | GUARDED |
+| Gate | ci: `analyse` / `laravel-quality` |
 | Tier | 1 — invariant 7: The project is declared and green |
 | Module | core |
 | Profiles | n/a |
@@ -220,29 +225,34 @@ phpstan analyse with the Larastan extension passes at the project's level (8 for
 | Configurable | — |
 | Decision | [ADR 0038](../decisions/0038-larastan-levels-shrink-only-baseline.md) |
 | Since | 0.1.0 |
-| Violation fixture | planned — `test/fixtures/laravel/violations/BE-003/` |
+| Violation fixture | `test/fixtures/laravel/violations/BE-003/` |
 | Adoption | Baseline: brownfield projects start at level 6 with existing errors recorded in phpstan-baseline.neon. |
+
+Known evasions:
+
+- an error hidden by an existing ignoreErrors pattern broad enough to match it
+- a parameter, return or property declared mixed, which PHPStan accepts as typed below level 9
 
 ## BE-004
 
 **Keep the effective Larastan level, analysed paths and unmatched-ignore reporting at the floor.**
 
-The check reads the merged parameters and the composer analyse script, and fails when the level is below the floor for the project type, app, database, routes or tests is not analysed, an exclusion has no dated allowlist entry, reportUnmatchedIgnoredErrors is off, or the script passes --level, -l, -c, --configuration or narrowed paths.
+The check reads the effective parameters with phpstan dump-parameters, a local phpstan.neon included, and the composer analyse script, and fails when the level is below rules.BE-004.minLevel, app, database, routes or tests is not analysed, an exclusion has no dated allowlist entry in force, reportUnmatchedIgnoredErrors is off, or the script passes --level, -l, -c, --configuration or paths.
 
 | Property | Value |
 | --- | --- |
-| Enforcement | REVIEW |
+| Enforcement | GUARDED |
 | Target enforcement | GUARDED |
-| Gate | planned — script: `check-phpstan-config` / `floor` |
+| Gate | script: `check-phpstan-config` / `floor` |
 | Tier | 1 — invariant 7: The project is declared and green |
 | Module | core |
 | Profiles | n/a |
 | Enabled by default | yes |
-| Configurable | `rules.BE-004.minLevel` (planned) |
+| Configurable | `rules.BE-004.minLevel` |
 | Decision | [ADR 0038](../decisions/0038-larastan-levels-shrink-only-baseline.md) |
 | Since | 0.1.0 |
-| Violation fixture | planned — `test/fixtures/laravel/violations/BE-004/` |
-| Adoption | Nothing needed: adopt writes the floor for the project type and keeps an existing configuration that is stricter. |
+| Violation fixture | `test/fixtures/laravel/violations/BE-004/` |
+| Adoption | Allowlist: an existing exclusion gets a dated entry whose match is its path from the project root; adopt sets rules.BE-004.minLevel to 6 for a project adopted with a baseline and keeps an existing configuration that is stricter. |
 
 Known evasions:
 
@@ -253,13 +263,13 @@ Known evasions:
 
 **Never let the PHPStan baseline grow.**
 
-The check counts every baseline entry, failing on one without a count, every ignoreErrors entry in the effective configuration and every inline ignore, and fails when the total exceeds the base branch's in pull-request CI; the sanctioned baseline:update script regenerates the baseline and fails if the total grew.
+The check sums the baseline's counts, failing on an entry without one, the other ignoreErrors entries of the configuration and the files it includes from the app, and the lines with an inline @phpstan-ignore; with --base in pull-request CI it fails when the total exceeds the base's, and baseline:update regenerates the baseline and fails if the total grew since the last commit.
 
 | Property | Value |
 | --- | --- |
-| Enforcement | REVIEW |
+| Enforcement | GUARDED |
 | Target enforcement | GUARDED |
-| Gate | planned — script: `check-baselines` / `phpstan` |
+| Gate | script: `check-baselines` / `phpstan` |
 | Tier | 1 — invariant 8: Gates are never weakened |
 | Module | core |
 | Profiles | n/a |
@@ -267,13 +277,15 @@ The check counts every baseline entry, failing on one without a count, every ign
 | Configurable | — |
 | Decision | [ADR 0038](../decisions/0038-larastan-levels-shrink-only-baseline.md) |
 | Since | 0.1.0 |
-| Violation fixture | planned — `test/fixtures/laravel/violations/BE-005/` |
+| Violation fixture | `test/fixtures/laravel/violations/BE-005/` |
 | Adoption | Baseline: adopt generates the baseline with --allow-empty-baseline, and only baseline:update rewrites it afterwards. |
 
 Known evasions:
 
-- a change pushed without a pull request, where no base-branch comparison runs
+- growth committed before the check runs and pushed without a pull request, since without --base the check compares the working tree only with the last commit
 - an existing ignoreErrors pattern broad enough to absorb a new error with the same message
+- an ignoreErrors entry in a file the configuration includes from outside the app's directory, or through a %parameter% path
+- the manifest removed in one commit and restored in a later one together with a larger baseline, since a base without the manifest starts the budget
 
 ## BE-006
 
@@ -2411,13 +2423,13 @@ Reviewers check that scenario and regression tests are named after the invariant
 
 **Write every inline PHPStan suppression as @phpstan-ignore with an identifier and a reason.**
 
-The check fails when the effective configuration does not set reportIgnoresWithoutComments: true, so PHPStan rejects an ignore without a reason, and when a @phpstan-ignore-line or @phpstan-ignore-next-line comment without an identifier appears.
+The check reads the effective parameters and fails when reportIgnoresWithoutComments is not true, so PHPStan rejects an ignore without a reason, and on every @phpstan-ignore-line or @phpstan-ignore-next-line, which names no identifier, in a file PHPStan analyses, found as PHPStan finds it; a scan it cannot finish fails too.
 
 | Property | Value |
 | --- | --- |
-| Enforcement | REVIEW |
+| Enforcement | FORCED |
 | Target enforcement | FORCED |
-| Gate | planned — script: `check-phpstan-config` / `ignore-comments` |
+| Gate | script: `check-phpstan-config` / `ignore-comments` |
 | Tier | 1 — invariant 8: Gates are never weakened |
 | Module | core |
 | Profiles | n/a |
@@ -2425,7 +2437,7 @@ The check fails when the effective configuration does not set reportIgnoresWitho
 | Configurable | — |
 | Decision | [ADR 0005](../decisions/0005-explicit-exceptions.md) |
 | Since | 0.1.0 |
-| Violation fixture | planned — `test/fixtures/laravel/violations/BE-098/` |
+| Violation fixture | `test/fixtures/laravel/violations/BE-098/` |
 | Adoption | Baseline: existing undescribed ignores become baseline entries that only shrink. |
 
 ## BE-099
@@ -2632,13 +2644,13 @@ A test reads the migrated schema and fails when the users table or a business ta
 
 **Fail the test run on incomplete and risky tests.**
 
-The check fails unless the root phpunit element sets failOnIncomplete="true" and failOnRisky="true" and the test script passes --fail-on-incomplete, and it fails on --do-not-fail-on-incomplete or --do-not-fail-on-risky in the composer scripts and shipped workflows, while failOnSkipped stays off for legitimate environment skips.
+The check fails unless the PHPUnit configuration the test script names (else phpunit.xml, .xml.dist or .dist.xml) sets failOnIncomplete="true" and failOnRisky="true" and the test script passes --fail-on-incomplete, and on --do-not-fail-on-incomplete or --do-not-fail-on-risky in a composer script or GitHub Actions workflow; failOnSkipped stays off for environment skips.
 
 | Property | Value |
 | --- | --- |
-| Enforcement | REVIEW |
+| Enforcement | GUARDED |
 | Target enforcement | GUARDED |
-| Gate | planned — script: `check-security-suites` / `runner-flags` |
+| Gate | script: `check-security-suites` / `runner-flags` |
 | Tier | 1 — invariant 8: Gates are never weakened |
 | Module | core |
 | Profiles | n/a |
@@ -2646,7 +2658,7 @@ The check fails unless the root phpunit element sets failOnIncomplete="true" and
 | Configurable | — |
 | Decision | [ADR 0039](../decisions/0039-backend-testing-floor.md) |
 | Since | 0.1.0 |
-| Violation fixture | planned — `test/fixtures/laravel/violations/BE-107/` |
+| Violation fixture | `test/fixtures/laravel/violations/BE-107/` |
 | Adoption | Nothing needed: adopt merges both attributes into phpunit.xml and the flag into the test script. |
 
 Known evasions:
@@ -2658,13 +2670,13 @@ Known evasions:
 
 **Call no insecure PHP functions such as eval, exec, md5, sha1, unserialize or rand.**
 
-The Pest security preset scans the application namespace for insecure functions such as eval, exec, shell_exec, system, md5, sha1, uniqid, rand, mt_rand, unserialize, extract and assert, with exceptions only through dated ->ignoring() allowlist entries.
+Pest's security preset fails the classes of the application's Composer namespaces on eval, exec, shell_exec, system, passthru, md5, sha1, uniqid, rand, mt_rand, str_shuffle, shuffle, array_rand, tempnam, unserialize, extract, mb_parse_str, create_function, dl and assert; a digest that protects nothing, such as a cache key or an ETag, uses hash() with a named algorithm instead.
 
 | Property | Value |
 | --- | --- |
-| Enforcement | REVIEW |
+| Enforcement | GUARDED |
 | Target enforcement | GUARDED |
-| Gate | planned — pest: `[SEC-001] application code uses no insecure PHP functions` |
+| Gate | pest: `[SEC-001] application code uses no insecure PHP functions` |
 | Tier | 1 — invariant 4: Untrusted input is hardened at the boundary |
 | Module | core |
 | Profiles | n/a |
@@ -2672,26 +2684,31 @@ The Pest security preset scans the application namespace for insecure functions 
 | Configurable | — |
 | Decision | [ADR 0036](../decisions/0036-pest-replaces-phpunit-runner.md) |
 | Since | 0.1.0 |
-| Violation fixture | planned — `test/fixtures/laravel/violations/SEC-001/` |
-| Adoption | Allowlist: ship the exact ->ignoring() list (rand() in factories, echo in seeders and commands), each entry with the rule ID and an expiry date; brownfield hits get dated entries. |
+| Violation fixture | `test/fixtures/laravel/violations/SEC-001/` |
+| Adoption | Allowlist: the kit's test leaves factories and seeders out, where rand() and shuffle() pick sample data, and a brownfield hit gets a dated entry naming its class or namespace in .cross-stack/allowlists/SEC-001.json. |
 
 Known evasions:
 
 - dynamic invocation through call_user_func or a variable function
 - the backtick shell operator
-- an insecure function missing from the preset list
+- an insecure function the preset does not list, such as proc_open, popen or parse_str
+- md5 or sha1 called through hash() where the digest protects something
+- code outside the classes Composer loads from the application's namespaces, such as routes, config, migrations, files of functions and misnamed classes
+- a class that fails to load, such as one whose parent class comes from a package that is not installed, which Pest's architecture layer skips
+- code in the Database\\Factories and Database\\Seeders namespaces, which the kit's test leaves out
+- a class whose name starts with an allowlisted class or namespace name
 
 ## SEC-002
 
-**Map GET and HEAD routes only to index, show or allowlisted read actions.**
+**Map GET and HEAD routes only to index, show, web create or edit, or allowlisted read actions.**
 
-A route-table test maps every GET and HEAD route to an index, show or allowlisted read-only action, because RFC 9110 defines both methods as safe and browsers, caches and crawlers send them without the user's intent, so a state-changing GET invites request forgery.
+A route-table test over the routes the app registers when the tests boot it maps every GET and HEAD route whose action the app defines, except the fallback route, to index or show, or on a web route to the create or edit form of Route::resource(), as RFC 9110 makes both methods safe and browsers, caches and crawlers send them unprompted, so a state-changing GET invites forgery.
 
 | Property | Value |
 | --- | --- |
-| Enforcement | REVIEW |
+| Enforcement | GUARDED |
 | Target enforcement | GUARDED |
-| Gate | planned — pest: `[SEC-002] GET and HEAD routes map only to read actions` |
+| Gate | pest: `[SEC-002] GET and HEAD routes map only to read actions` |
 | Tier | 1 — invariant 4: Untrusted input is hardened at the boundary |
 | Module | core |
 | Profiles | n/a |
@@ -2699,24 +2716,26 @@ A route-table test maps every GET and HEAD route to an index, show or allowliste
 | Configurable | — |
 | Decision | [ADR 0042](../decisions/0042-api-routing.md) |
 | Since | 0.1.0 |
-| Violation fixture | planned — `test/fixtures/laravel/violations/SEC-002/` |
-| Adoption | Allowlist: ship the framework's GET email-verification route and any existing GET logout route as default entries with reasons, and check only application controller actions. |
+| Violation fixture | `test/fixtures/laravel/violations/SEC-002/` |
+| Adoption | Allowlist: a GET route that changes state by design, such as a signed email-verification link, or a read-only action under another name gets a dated entry in .cross-stack/allowlists/SEC-002.json that names it by its method and its URI as route:list shows it. |
 
 Known evasions:
 
-- a write performed inside an index or show action
+- a write performed inside an action the gate accepts: index or show, create or edit on a web route, or the fallback route's action
+- a route registered only outside the testing environment or behind a setting the tests leave off
+- a route whose action lives in a Composer package
 
 ## SEC-003
 
 **Declare authorize() in every FormRequest and never return a constant true from it.**
 
-A custom PHPStan rule fails a FormRequest that does not declare authorize(), which Laravel treats as authorized, and one whose inferred return type is the constant true (return true, return !false, return (bool) 1); a helper returning bool passes, so SEC-004's policy-ability meta-test does the real authorization check.
+Two custom PHPStan rules fail a FormRequest that declares no authorize(), which Laravel then treats as authorized, and an authorize() whose every return is the constant true as PHPStan infers it (return true, return !false, a helper typed true) or Response::allow(); a helper typed bool passes, so SEC-004's policy-ability test does the real authorization check.
 
 | Property | Value |
 | --- | --- |
-| Enforcement | REVIEW |
-| Target enforcement | FORCED |
-| Gate | planned — phpstan: `crossStack.noBareAuthorizeTrue` |
+| Enforcement | GUARDED |
+| Target enforcement | GUARDED |
+| Gate | phpstan: `crossStack.noBareAuthorizeTrue` |
 | Tier | 1 — invariant 2: Server authority |
 | Module | core |
 | Profiles | n/a |
@@ -2724,83 +2743,103 @@ A custom PHPStan rule fails a FormRequest that does not declare authorize(), whi
 | Configurable | — |
 | Decision | [ADR 0043](../decisions/0043-single-authorization-site.md) |
 | Since | 0.1.0 |
-| Violation fixture | planned — `test/fixtures/laravel/violations/SEC-003/` |
+| Violation fixture | `test/fixtures/laravel/violations/SEC-003/` |
 | Adoption | Baseline: existing hits go into the shrink-only PHPStan baseline; new requests cannot add one. |
+
+Known evasions:
+
+- a helper method, property or closure typed bool that always returns true
+- a policy ability that grants every caller
+- an authorize() inherited from a form request that a Composer package defines
 
 ## SEC-004
 
-**Resolve every non-public route to an existing policy ability, and allowlist public routes.**
+**Resolve every non-public API route to a policy ability that its model's policy defines.**
 
-A policy-ability meta-test extracts the ability and model of every non-public route from its FormRequest, controller Gate calls, can middleware or attribute, and asserts that the model's policy defines that method; public routes come from a dated allowlist.
+A route-table test reads the abilities of every API route that is not public by design from its can middleware or #\[Authorize\] attribute, its action's Gate, authorize() and can() calls and its form request's authorize(), and asserts that the policy of each model the source states defines the ability's method; an ability named at runtime or with no model fails.
 
 | Property | Value |
 | --- | --- |
-| Enforcement | REVIEW |
+| Enforcement | GUARDED |
 | Target enforcement | GUARDED |
-| Gate | planned — pest: `[SEC-004] every non-public route resolves to an existing policy ability` |
+| Gate | pest: `[SEC-004] every non-public API route resolves to an existing policy ability` |
 | Tier | 1 — invariant 2: Server authority |
 | Module | core |
 | Profiles | n/a |
 | Enabled by default | yes |
-| Configurable | `rules.SEC-005.publicRoutes` (planned) |
+| Configurable | `rules.SEC-005.publicRoutes` |
 | Decision | [ADR 0043](../decisions/0043-single-authorization-site.md) |
 | Since | 0.1.0 |
-| Violation fixture | planned — `test/fixtures/laravel/violations/SEC-004/` |
-| Adoption | Allowlist: adopt generates a dated entry (reason plus expiry) for each existing route without a policy, shares the public-route list with SEC-005 and never offers a silent skip. |
+| Violation fixture | `test/fixtures/laravel/violations/SEC-004/` |
+| Adoption | Allowlist: adopt generates a dated entry (reason plus expiry) for each existing API route without a policy ability, reads public-by-design routes from rules.SEC-005.publicRoutes and never offers a silent skip. |
 
 Known evasions:
 
-- a dynamic ability string
-- a Gate::define closure instead of a policy
 - authorize() called on a dead branch
 - Gate::allows() called with its result ignored
+- a policy ability that grants every caller
+- a policy ability checked on a model the source does not state, such as one a repository returns
+- a route whose action lives in a Composer package
+- an API route outside the api middleware group whose URI does not start with api/
+- a route registered only outside the testing environment or behind a setting the tests leave off
 
 ## SEC-005
 
 **Require authentication on every non-public API route.**
 
-A route-table test over the resolved middleware stack (global plus gathered route middleware, groups expanded, a non-empty route set asserted) requires the configured authentication middleware on every API route outside the public allowlist, and an unauthenticated request gets 401.
+A route-table test requires an authentication middleware in the resolved stack (global plus route middleware, groups expanded) of every API route that is not public by design, sends a JSON request without credentials through that stack, which must get 401 before the action, and fails when the app registers no API route.
 
 | Property | Value |
 | --- | --- |
-| Enforcement | REVIEW |
-| Target enforcement | FORCED |
-| Gate | planned — pest: `[SEC-005] every non-public API route requires authentication` |
+| Enforcement | GUARDED |
+| Target enforcement | GUARDED |
+| Gate | pest: `[SEC-005] every non-public API route requires authentication` |
 | Tier | 1 — invariant 2: Server authority |
 | Module | core |
 | Profiles | n/a |
 | Enabled by default | yes |
-| Configurable | `rules.SEC-005.authMiddleware` (planned), `rules.SEC-005.publicRoutes` (planned) |
+| Configurable | `rules.SEC-005.authMiddleware`, `rules.SEC-005.publicRoutes` |
 | Decision | [ADR 0043](../decisions/0043-single-authorization-site.md) |
 | Since | 0.1.0 |
-| Violation fixture | planned — `test/fixtures/laravel/violations/SEC-005/` |
-| Adoption | Allowlist: the shipped default list holds the framework's public routes (health, sanctum/csrf-cookie, broadcasting/auth) so a fresh install passes; brownfield public routes get dated entries. |
+| Violation fixture | `test/fixtures/laravel/violations/SEC-005/` |
+| Adoption | Allowlist: the framework's own public routes pass as installed, the app lists its public-by-design routes such as login in rules.SEC-005.publicRoutes, and a route that should require authentication but does not yet gets a dated entry in .cross-stack/allowlists/SEC-005.json. |
+
+Known evasions:
+
+- a route registered only outside the testing environment or behind a setting the tests leave off
+- an API route outside the api middleware group whose URI does not start with api/
+- an authentication middleware that lets some requests without credentials through, though not the bare JSON request the test sends
 
 ## SEC-006
 
 **Rate-limit every unauthenticated API route with a bounded limiter.**
 
-A route-table test over the resolved middleware stack requires a middleware derived from the framework's ThrottleRequests on every API route without authentication, resolves each named limiter through the RateLimiter and fails on Limit::none() or no limit, with exceptions only through dated allowlist entries.
+A route-table test requires a middleware derived from ThrottleRequests on every API route without authentication, public-by-design routes included, resolves its limit for a request without credentials as the framework does, named limiters through the RateLimiter, and fails on Limit::none(), on a decay under one second, which never throttles, on no limit and on a limiter that is not defined.
 
 | Property | Value |
 | --- | --- |
-| Enforcement | REVIEW |
+| Enforcement | GUARDED |
 | Target enforcement | GUARDED |
-| Gate | planned — pest: `[SEC-006] every unauthenticated API route is rate-limited` |
+| Gate | pest: `[SEC-006] every unauthenticated API route is rate-limited` |
 | Tier | 1 — invariant 4: Untrusted input is hardened at the boundary |
 | Module | core |
 | Profiles | n/a |
 | Enabled by default | yes |
-| Configurable | `rules.SEC-005.publicRoutes` (planned) |
+| Configurable | `rules.SEC-005.authMiddleware` |
 | Decision | [ADR 0050](../decisions/0050-rate-limiting.md) |
 | Since | 0.1.0 |
-| Violation fixture | planned — `test/fixtures/laravel/violations/SEC-006/` |
-| Adoption | Allowlist: reads the same shipped public-route list as SEC-005, so the framework's own public routes do not fail a fresh install. |
+| Violation fixture | `test/fixtures/laravel/violations/SEC-006/` |
+| Adoption | Allowlist: the framework's own public routes are left out, so a fresh install passes, and a route that has no rate limit yet, such as a webhook that checks a signature instead, gets a dated entry in .cross-stack/allowlists/SEC-006.json. |
 
 Known evasions:
 
 - a finite limit set so high that it never throttles
 - a limiter key callback that gives every request its own bucket
+- a limiter that sets a limit for the request the test sends but none for others
+- a limit whose after callback counts no response
+- a subclass of the framework's ThrottleRequests that changes how it counts or limits requests
+- a route registered only outside the testing environment or behind a setting the tests leave off
+- an API route outside the api middleware group whose URI does not start with api/
 
 ## SEC-007
 
@@ -2921,13 +2960,13 @@ When the API issues its own bearer tokens, declared by configuring the token log
 
 **Expose no exception message, class or trace in error responses when debug is off.**
 
-With debug off, a renderer test raises a generic exception through an API route and asserts a generic body with no exception message, class name or stack trace, in any response format, and with the api-contract module on also a problem-details response.
+With debug off, a Pest test raises a runtime exception and a query exception through an api/ route and a web route, asks for JSON, HTML and any format, and fails unless every response is a server error whose body holds no exception message, class name, file name or stack trace.
 
 | Property | Value |
 | --- | --- |
-| Enforcement | REVIEW |
+| Enforcement | GUARDED |
 | Target enforcement | GUARDED |
-| Gate | planned — pest: `[SEC-012] error responses hide exception internals when debug is off` |
+| Gate | pest: `[SEC-012] error responses hide exception internals when debug is off` |
 | Tier | 1 — invariant 4: Untrusted input is hardened at the boundary |
 | Module | core |
 | Profiles | n/a |
@@ -2935,25 +2974,26 @@ With debug off, a renderer test raises a generic exception through an API route 
 | Configurable | — |
 | Decision | [ADR 0053](../decisions/0053-rfc-9457-problem-details.md) |
 | Since | 0.1.0 |
-| Violation fixture | planned — `test/fixtures/laravel/violations/SEC-012/` |
-| Adoption | Nothing needed: the kit's central renderer satisfies it; a project renderer that copies exception messages switches to generic details first. |
+| Violation fixture | `test/fixtures/laravel/violations/SEC-012/` |
+| Adoption | Nothing needed: Laravel's default exception handler satisfies it; a project renderer that copies exception messages into responses switches to generic details first. |
 
 Known evasions:
 
-- an HttpException message passed through verbatim
-- a custom exception handler that bypasses the central renderer
+- an HttpException's message, which Laravel's handler passes through, such as abort(500, $e->getMessage()) or the 404 for a missing model, which names the model class
+- a renderer that leaks only for an exception type or a request the test does not send
+- code that catches an exception and answers with its details itself, bypassing the exception handler
 
 ## SEC-013
 
 **Persist only validated input in write actions, never raw request input.**
 
-A type-aware PHPStan rule fails raw request accessors (all, input, only, except, post, json, collect and magic properties) inside controller write actions, so only validated() or safe() data reaches models.
+A route-table test reads the action of every POST, PUT, PATCH and DELETE route the app defines and fails raw request input in it: input(), all(), only(), get() and the other input methods on a typed request, on request() or on the Request facade, request('name'), magic properties and $request\['name'\], so only validated() or safe() data reaches models.
 
 | Property | Value |
 | --- | --- |
-| Enforcement | REVIEW |
+| Enforcement | GUARDED |
 | Target enforcement | GUARDED |
-| Gate | planned — phpstan: `crossStack.rawRequestInput` |
+| Gate | pest: `[SEC-013] write routes read only validated input` |
 | Tier | 1 — invariant 4: Untrusted input is hardened at the boundary |
 | Module | core |
 | Profiles | n/a |
@@ -2961,38 +3001,46 @@ A type-aware PHPStan rule fails raw request accessors (all, input, only, except,
 | Configurable | — |
 | Decision | [ADR 0047](../decisions/0047-model-conventions.md) |
 | Since | 0.1.0 |
-| Violation fixture | planned — `test/fixtures/laravel/violations/SEC-013/` |
-| Adoption | Baseline: existing hits go into the shrink-only PHPStan baseline; new write actions must use validated() or safe(). |
+| Violation fixture | `test/fixtures/laravel/violations/SEC-013/` |
+| Adoption | Allowlist: an existing write route whose action reads raw input gets a dated entry in .cross-stack/allowlists/SEC-013.json that names it by its method and its URI as route:list shows it; new write actions read validated() or safe(). |
 
 Known evasions:
 
-- raw input read in a service and merged with validated()
+- raw input read in a helper method, a service or a job that the action calls
 - query-string reads inside a write action
+- headers, cookies and uploaded files read inside a write action
+- a request property read by a computed name, such as $request->{$field}
+- a request held in an untyped variable or reached through the container, such as $input = $request or app('request')
+- a route registered only outside the testing environment or behind a setting the tests leave off
 
 ## SEC-014
 
 **Pair a key-only guarded model with the strip middleware, creating hook and validated writes.**
 
-When the configured base model guards only its key, a test asserts that the server-owned-field strip middleware is in the resolved API group, a creating hook stamps the configured server-owned fields from the authenticated context and the raw-input rule (SEC-013) is enabled, and with the tenancy module also that the hook refuses a foreign tenant id.
+When a model under the app's PSR-4 directories guards only its key or nothing, a test requires server-owned columns in rules.SEC-014.serverOwnedFields, the SEC-013 test, the strip middleware on every write route, removing each field from body, query and JSON input, and a creating hook that stamps each column its table has from the authenticated user.
 
 | Property | Value |
 | --- | --- |
-| Enforcement | REVIEW |
+| Enforcement | GUARDED |
 | Target enforcement | GUARDED |
-| Gate | planned — pest: `[SEC-014] a key-only guarded model has the strip middleware, creating hook and validated writes` |
+| Gate | pest: `[SEC-014] a key-only guarded model has the strip middleware, creating hook and validated writes` |
 | Tier | 1 — invariant 4: Untrusted input is hardened at the boundary |
 | Module | core |
 | Profiles | n/a |
 | Enabled by default | yes |
-| Configurable | `rules.SEC-014.baseModel` (planned), `rules.SEC-014.serverOwnedFields` (planned) |
+| Configurable | `rules.SEC-014.serverOwnedFields`, `rules.SEC-014.stripMiddleware` |
 | Decision | [ADR 0047](../decisions/0047-model-conventions.md) |
 | Since | 0.1.0 |
-| Violation fixture | planned — `test/fixtures/laravel/violations/SEC-014/` |
-| Adoption | Nothing needed: a project whose models list their fillable attributes passes, and one that guards only the key gets the strip middleware and the creating hook from the kit. |
+| Violation fixture | `test/fixtures/laravel/violations/SEC-014/` |
+| Adoption | Allowlist: a project whose models list their fillable attributes passes; one whose models guard only their key names its server-owned columns, takes the strip middleware and the creating-hook trait from the kit, and gives a write route or a model that is not covered yet a dated entry in .cross-stack/allowlists/SEC-014.json. |
 
 Known evasions:
 
-- a model that extends Model directly instead of the base model
+- a model declared outside the PSR-4 directories that composer.json autoloads, such as one in a classmap directory or a file the app requires
+- Model::unguard() or Model::unguarded() called while a request is handled instead of when the app boots
+- a model whose table the test database does not have, such as one that no migration creates
+- a server-owned field nested under another key of the input, such as order.user_id, which the strip middleware keeps
+- a write route registered only outside the testing environment or behind a setting the tests leave off
 
 ## SEC-015
 
@@ -3584,13 +3632,13 @@ Known evasions:
 
 **Leave no server locale plumbing behind while the i18n module is off.**
 
-When the i18n module is off, a test fails on a second locale directory under lang/, setLocale() calls or a locale middleware in app/ and bootstrap/, and \*\_&lt;locale> columns in the migrated schema, so a project wires localization completely or not at all.
+While the i18n module is off, a Pest test fails on strings for a second locale under lang/, on code in app/, routes/ and bootstrap/ that switches or negotiates the locale or localizes models, and on per-locale columns, locale columns and translation tables in the migrated test database, so a project wires localization completely or not at all.
 
 | Property | Value |
 | --- | --- |
-| Enforcement | REVIEW |
+| Enforcement | GUARDED |
 | Target enforcement | GUARDED |
-| Gate | planned — pest: `[I18N-009] ships no server locale plumbing without the i18n module` |
+| Gate | pest: `[I18N-009] ships no server locale plumbing without the i18n module` |
 | Tier | 1 — invariant 7: The project is declared and green |
 | Module | core |
 | Profiles | n/a |
@@ -3598,13 +3646,17 @@ When the i18n module is off, a test fails on a second locale directory under lan
 | Configurable | — |
 | Decision | [ADR 0077](../decisions/0077-i18n-module.md) |
 | Since | 0.1.0 |
-| Violation fixture | planned — `test/fixtures/laravel/violations/I18N-009/` |
-| Adoption | Fix first: remove leftover locale fragments or switch the module on; a project that published only the default locale's lang files already passes. |
+| Violation fixture | `test/fixtures/laravel/violations/I18N-009/` |
+| Adoption | Fix first: remove leftover locale fragments or switch the module on, and give a fragment kept on purpose a dated entry in .cross-stack/allowlists/I18N-009.json; a project that published only the default locale's lang files already passes. |
 
 Known evasions:
 
-- locale fragments the scan does not recognise, such as per-locale branches in plain PHP
-- locale-suffixed columns whose suffix is outside the scanned language codes
+- locale handling the scan does not recognise, such as a branch on Accept-Language without a locale call
+- a per-locale column whose suffix is not a scanned language code, or that has neither its base column nor another locale's copy beside it
+- a localizing trait or contract that the app reaches only through a parent class or a package
+- code outside app/, routes/ and bootstrap/, or under a linked directory
+- translations stored in a column or a table the scan does not name, such as a JSON column of translations
+- tables of a database connection other than the default one
 
 ## I18N-011
 

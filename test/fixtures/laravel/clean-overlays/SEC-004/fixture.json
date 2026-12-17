@@ -1,0 +1,5 @@
+{
+  "$schema": "../../../../../schemas/fixture.schema.json",
+  "description": "Each way an endpoint names its policy ability. routes/api.php serves orders behind auth:sanctum: GET orders checks viewAny on Order::class with the Gate in its action, GET orders/{order} has the can middleware on the bound order, POST and PATCH take form requests whose authorize() checks create on Order::class and update on the order route parameter, and DELETE has the #[Authorize] attribute; OrderPolicy defines every one of these methods. Login is public by design, listed in rules.SEC-005.publicRoutes, and POST orders/import, which has no policy ability yet, has a dated entry in .cross-stack/allowlists/SEC-004.json. The entry is dated far ahead so that the fixture never expires; check-allowlists would refuse that date in a project.",
+  "hosts": ["laravel"]
+}

@@ -1,5 +1,6 @@
 ---
 status: accepted
+gates: planned
 date: 2026-09-25
 decision-makers: Qusai Abdullah
 ---
@@ -87,6 +88,10 @@ real exit code.
 - Bad, because eval scenarios are manual, so REVIEW behaviour is checked less often than gates.
 
 ### Confirmation
+
+> **Gates: planned.** The rules this record governs stay REVIEW until their gates ship. A FORCED
+> or GUARDED label below is the level a rule reaches when its gate ships with its fixtures
+> ([0004](0004-fail-then-pass.md)).
 
 CI runs `node scripts/run-fixtures.mjs` and then `node scripts/check-registry.mjs --fixture-report`
 on the report; a FORCED or GUARDED rule without a passing clean run and a failing violation run

@@ -16,16 +16,20 @@
  *    stderr, no handler loaded and no child process — also when the input could not be parsed
  *    (the project directory from `CLAUDE_PROJECT_DIR` is checked then) and when a module
  *    needed only after the guard is missing.
- * 4. Unreadable input or an unknown event: fail open (exit 0 with a JSON `systemMessage`).
+ * 4. Unreadable input or an unknown event: fail open (exit 0 with a JSON `systemMessage`),
+ *    except that unreadable PreToolUse input asks, since its tool call cannot be checked.
  * 5. Load the remaining modules, resolve the hooks settings (manifest + environment), arm the
  *    watchdog, load the event's handler from handlers/ and write its result.
  *
  * Fail open, always: an exception, a rejected promise, or a handler that runs past its watchdog
  * ends the run with exit 0 and a `systemMessage` notice, after stopping every tool it started.
- * The one exception is PreToolUse: when the protection cannot run to completion (its modules
- * cannot be loaded, an unexpected error, or the watchdog), the run fails closed with the
- * decision `ask`, so a tool call is never waved through unchecked. Only a handler's deliberate exit 2 reports a problem to Claude. The
- * script never touches the network.
+ * The one exception is PreToolUse: when the protection cannot run to completion (unreadable
+ * input, its modules cannot be loaded, an unexpected error, or the watchdog), the run fails closed with the
+ * decision `ask`, so a tool call is never waved through unchecked. Once the input has been read,
+ * a call to the Agent tool, whose hook only sets a default model and protects nothing, fails
+ * open like the other events; before that, the tool is unknown and the run still asks.
+ * Only a handler's deliberate exit 2 reports a problem to Claude. The script never touches the
+ * network.
  *
  * Paths: the manifest (and with it the project root, where `.cross-stack/` lives) comes from
  * the project directory and its parents up to the repository root, never from the working
@@ -64,6 +68,7 @@ const DEBUG_ENV = "CROSS_STACK_STANDARD_DEBUG"; // lib/log.mjs DEBUG_ENV
 const TRUE_WORDS = new Set(["1", "true", "yes", "on"]); // lib/manifest.mjs parseSwitch
 const NOTICE_PREFIX = "Cross-Stack Standard: "; // lib/io.mjs NOTICE_PREFIX
 const MAX_NOTICE_CHARS = 600; // lib/io.mjs MAX_NOTICE_CHARS
+const AGENT_TOOL = "Agent"; // lib/agent-models.mjs AGENT_TOOL
 
 /**
  * What every handler receives.
@@ -95,6 +100,8 @@ const state = {
   optedOut: null,
   /** @type {string | null} */
   event: null,
+  /** @type {string | null} The input's `tool_name`, once the input has been read. */
+  toolName: null,
   finished: false,
   /** @type {any} lib/io.mjs, once loaded. */
   io: null,
@@ -191,6 +198,16 @@ function currentEvent() {
 }
 
 /**
+ * True when a failure of this run must fail closed: a PreToolUse call to any tool but Agent,
+ * including a call whose tool is not known yet because the input was not read.
+ *
+ * @param {string | null | undefined} event
+ */
+function failsClosed(event) {
+  return event === "PreToolUse" && state.toolName !== AGENT_TOOL;
+}
+
+/**
  * The PreToolUse answer when the protection check could not run to completion: `ask`, so the
  * tool call is not waved through unchecked (a failure must never weaken the protection).
  *
@@ -216,8 +233,8 @@ function protectionIncomplete(detail, remedy) {
 }
 
 /**
- * After an unexpected error: `ask` for PreToolUse, a notice (fail open) for every other event;
- * silent for an opted-out project.
+ * After an unexpected error: `ask` for PreToolUse (except an Agent call), a notice (fail open)
+ * for every other event; silent for an opted-out project.
  *
  * @param {unknown} error
  */
@@ -229,7 +246,7 @@ function crash(error) {
   }
   debugStack(error);
   const event = currentEvent();
-  if (event === "PreToolUse") {
+  if (failsClosed(event)) {
     finish(protectionIncomplete(describe(error), `Set ${DEBUG_ENV}=1 for details.`));
     return;
   }
@@ -244,8 +261,8 @@ function crash(error) {
 
 /**
  * The result when the plugin's own modules cannot be loaded: silent once opted out; `ask` for
- * PreToolUse (the protection could not run, so the tool call is not waved through); a notice
- * otherwise.
+ * PreToolUse (the protection could not run, so the tool call is not waved through) except an
+ * Agent call; a notice otherwise.
  *
  * @param {string | null | undefined} event
  * @param {unknown} error
@@ -256,7 +273,7 @@ function loadFailed(event, error) {
   if (state.optedOut === true) return {};
   debugStack(error);
   const detail = describe(error);
-  if (event === "PreToolUse") {
+  if (failsClosed(event)) {
     return protectionIncomplete(detail, "Reinstalling the plugin restores it.");
   }
   const where = typeof event === "string" && event !== "" ? `${event} hook` : "hook";
@@ -269,7 +286,7 @@ function loadFailed(event, error) {
 function armWatchdog(event, ms) {
   setTimeout(() => {
     stopTools();
-    if (event === "PreToolUse") {
+    if (failsClosed(event)) {
       finish(
         protectionIncomplete(
           `it ran past its ${Math.ceil(ms / 1000)} s time limit`,
@@ -312,6 +329,7 @@ async function main(argEvent) {
   const io = state.io;
   const parsed = io.parseHookInput(await io.readStdin());
   const input = parsed.ok ? parsed.input : {};
+  state.toolName = typeof input.tool_name === "string" ? input.tool_name : null;
   const paths = project.resolveRunPaths({ input, env, processCwd: process.cwd() });
 
   const guard = optOut.isOptedOut({
@@ -325,6 +343,12 @@ async function main(argEvent) {
   if (guard.optedOut) return {};
 
   if (!parsed.ok) {
+    if (failsClosed(argEvent)) {
+      return protectionIncomplete(
+        `the hook input could not be read: ${parsed.reason}`,
+        "Confirm the call only if you expected it.",
+      );
+    }
     return failOpen(`the hook input could not be read (${parsed.reason}); this run was skipped.`);
   }
   const event = typeof argEvent === "string" && argEvent !== "" ? argEvent : input.hook_event_name;
